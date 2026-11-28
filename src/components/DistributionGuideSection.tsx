@@ -9,11 +9,13 @@ import {
 interface DistributionGuideSectionProps {
   selectedGovernorateId: string;
   onSelectGovernorate: (govId: string) => void;
+  onNavigateSeoPath?: (path: string) => void;
 }
 
 export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> = ({
   selectedGovernorateId,
   onSelectGovernorate,
+  onNavigateSeoPath,
 }) => {
   const utilityOrder: UtilityCompanyId[] = ['JEPCO', 'IDECO', 'EDCO'];
 
@@ -105,15 +107,20 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
             {JORDAN_GOVERNORATES.map((gov) => {
               const active = gov.id === selectedGovernorateId;
               return (
-                <button
+                <a
                   key={gov.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectGovernorate(gov.id);
+                  href={`/solar/${gov.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (onNavigateSeoPath) {
+                      onNavigateSeoPath(`/solar/${gov.id}`);
+                    } else {
+                      onSelectGovernorate(gov.id);
+                    }
                     const el = document.getElementById('calculator');
                     el?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className={`text-right p-3 rounded-xl border transition-all cursor-pointer ${
+                  className={`block text-right p-3 rounded-xl border transition-all cursor-pointer ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-amber-400 hover:bg-amber-50/40'
@@ -134,7 +141,7 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
                   >
                     {gov.utilityId} · {gov.optimalTiltDeg}°
                   </div>
-                </button>
+                </a>
               );
             })}
           </div>

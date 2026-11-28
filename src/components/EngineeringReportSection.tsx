@@ -129,11 +129,11 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                 onClick={onOpenReportModal}
                 className="px-6 py-3 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
-                تحميل التقرير الهندسي والمالي المفصل (PDF)
+                إصدار التقرير الهندسي المفصل (PDF)
               </button>
               <span className="text-xs text-slate-500 flex items-center gap-1.5">
                 <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                <span>يُرسل بصيغة PDF مخصصة لنظامك ({formatNumber(result.systemSizeKwp, 1)} kWp)</span>
+                <span>تفعيل فوري عبر CliQ (15 د.أ) أو معاينة عينة تجريبية ({formatNumber(result.systemSizeKwp, 1)} kWp)</span>
               </span>
             </div>
           </div>
@@ -157,7 +157,7 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent pointer-events-none" />
               <div className="absolute bottom-3 right-4 left-4 flex items-center justify-between text-white text-xs">
                 <span>نموذج تقرير {result.governorate.nameAr} — {result.utility.shortName}</span>
-                <span className="font-mono-num">12 صفحة هندسية</span>
+                <span className="font-mono-num">7 صفحات هندسية A4</span>
               </div>
             </div>
 

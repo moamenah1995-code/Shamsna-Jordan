@@ -2,15 +2,25 @@ import React from 'react';
 
 interface NavbarProps {
   onOpenLeadModal: () => void;
+  onOpenRoofMapTab: () => void;
+  onNavigateHome: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenLeadModal }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  onOpenLeadModal,
+  onOpenRoofMapTab,
+  onNavigateHome,
+}) => {
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single text element wordmark */}
         <a
-          href="#"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateHome();
+          }}
           className="font-display text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-600 rounded-sm"
         >
           شمسنا الأردن
@@ -29,6 +39,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLeadModal }) => {
           </a>
           <a
             href="#site-analyzer"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenRoofMapTab();
+            }}
             className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
           >
             تحليل السطح والخريطة
@@ -40,10 +54,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenLeadModal }) => {
             التقرير المفصل
           </a>
           <a
-            href="#utilities-guide"
+            href="#engineering-trust"
             className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
           >
-            شركات التوزيع
+            الإشراف الهندسي
           </a>
           <a
             href="#faq"

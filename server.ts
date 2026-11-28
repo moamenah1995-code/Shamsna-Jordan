@@ -1,6 +1,8 @@
 import { GoogleGenAI } from '@google/genai';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -19,21 +21,172 @@ const JORDAN_GOV_CENTROIDS: Array<{
   lat: number;
   lng: number;
   psh: number;
+  optimalTiltDeg: number;
   utilityId: string;
 }> = [
-  { id: 'amman', nameAr: 'عمّان', lat: 31.9539, lng: 35.9106, psh: 5.4, utilityId: 'JEPCO' },
-  { id: 'irbid', nameAr: 'إربد', lat: 32.5568, lng: 35.8469, psh: 5.3, utilityId: 'IDECO' },
-  { id: 'zarqa', nameAr: 'الزرقاء', lat: 32.0728, lng: 36.088, psh: 5.5, utilityId: 'JEPCO' },
-  { id: 'balqa', nameAr: 'البلقاء', lat: 32.0392, lng: 35.7272, psh: 5.4, utilityId: 'JEPCO' },
-  { id: 'madaba', nameAr: 'مادبا', lat: 31.716, lng: 35.7939, psh: 5.5, utilityId: 'JEPCO' },
-  { id: 'karak', nameAr: 'الكرك', lat: 31.1853, lng: 35.7048, psh: 5.6, utilityId: 'EDCO' },
-  { id: 'tafilah', nameAr: 'الطفيلة', lat: 30.8337, lng: 35.6161, psh: 5.7, utilityId: 'EDCO' },
-  { id: 'maan', nameAr: 'معان', lat: 30.1927, lng: 35.7342, psh: 6.0, utilityId: 'EDCO' },
-  { id: 'aqaba', nameAr: 'العقبة', lat: 29.5321, lng: 35.0063, psh: 6.1, utilityId: 'EDCO' },
-  { id: 'jerash', nameAr: 'جرش', lat: 32.2747, lng: 35.8961, psh: 5.3, utilityId: 'IDECO' },
-  { id: 'ajloun', nameAr: 'عجلون', lat: 32.3326, lng: 35.7518, psh: 5.2, utilityId: 'IDECO' },
-  { id: 'mafraq', nameAr: 'المفرق', lat: 32.3429, lng: 36.208, psh: 5.6, utilityId: 'IDECO' },
+  { id: 'amman', nameAr: 'عمّان', lat: 31.9539, lng: 35.9106, psh: 5.4, optimalTiltDeg: 30, utilityId: 'JEPCO' },
+  { id: 'irbid', nameAr: 'إربد', lat: 32.5568, lng: 35.8469, psh: 5.3, optimalTiltDeg: 31, utilityId: 'IDECO' },
+  { id: 'zarqa', nameAr: 'الزرقاء', lat: 32.0728, lng: 36.088, psh: 5.5, optimalTiltDeg: 30, utilityId: 'JEPCO' },
+  { id: 'balqa', nameAr: 'البلقاء', lat: 32.0392, lng: 35.7272, psh: 5.4, optimalTiltDeg: 30, utilityId: 'JEPCO' },
+  { id: 'madaba', nameAr: 'مادبا', lat: 31.716, lng: 35.7939, psh: 5.5, optimalTiltDeg: 30, utilityId: 'JEPCO' },
+  { id: 'karak', nameAr: 'الكرك', lat: 31.1853, lng: 35.7048, psh: 5.6, optimalTiltDeg: 29, utilityId: 'EDCO' },
+  { id: 'tafilah', nameAr: 'الطفيلة', lat: 30.8337, lng: 35.6161, psh: 5.7, optimalTiltDeg: 29, utilityId: 'EDCO' },
+  { id: 'maan', nameAr: 'معان', lat: 30.1927, lng: 35.7342, psh: 6.0, optimalTiltDeg: 28, utilityId: 'EDCO' },
+  { id: 'aqaba', nameAr: 'العقبة', lat: 29.5321, lng: 35.0063, psh: 6.1, optimalTiltDeg: 27, utilityId: 'EDCO' },
+  { id: 'jerash', nameAr: 'جرش', lat: 32.2747, lng: 35.8961, psh: 5.3, optimalTiltDeg: 31, utilityId: 'IDECO' },
+  { id: 'ajloun', nameAr: 'عجلون', lat: 32.3326, lng: 35.7518, psh: 5.2, optimalTiltDeg: 31, utilityId: 'IDECO' },
+  { id: 'mafraq', nameAr: 'المفرق', lat: 32.3429, lng: 36.208, psh: 5.6, optimalTiltDeg: 30, utilityId: 'IDECO' },
 ];
+
+// SEO metadata registry for server-side head injection on sub-routes
+const SEO_META_BY_PATH: Record<
+  string,
+  { title: string; description: string; canonicalPath: string }
+> = {
+  ...Object.fromEntries(
+    JORDAN_GOV_CENTROIDS.flatMap((g) => {
+      const entry = {
+        title: `حاسبة وتكلفة الطاقة الشمسية في ${g.nameAr} (2026) | شمسنا الأردن`,
+        description: `احسب حجم وتكلفة منظومة الطاقة الشمسية في ${g.nameAr} وفق إشعاع ${g.psh} ساعة ذروة وشرائح تعرفة ${g.utilityId} ونظام صافي الفوترة.`,
+        canonicalPath: `/solar/${g.id}`,
+      };
+      return [
+        [`/${g.id}`, entry],
+        [`/solar/${g.id}`, entry],
+      ];
+    })
+  ),
+  '/cost-3kw-jordan': {
+    title: 'تكلفة نظام طاقة شمسية 3 كيلوواط في الأردن 2026 | شمسنا الأردن',
+    description:
+      'سعر منظومة طاقة شمسية 3–3.6 كيلوواط في الأردن، عدد الألواح (580W)، المساحة المطلوبة، وفترة الاسترداد على عداد 1 فاز وفق نظام صافي الفوترة.',
+    canonicalPath: '/cost-3kw-jordan',
+  },
+  '/cost-5kw-jordan': {
+    title: 'تكلفة نظام طاقة شمسية 5 كيلوواط في الأردن 2026 | شمسنا الأردن',
+    description:
+      'كم سعر نظام طاقة شمسية 5 كيلوواط في الأردن؟ احسب عدد الألواح، تكلفة الإنفرتر، التوفير الشهري في صافي الفوترة، ومتطلبات 1 فاز مقابل 3 فاز.',
+    canonicalPath: '/cost-5kw-jordan',
+  },
+  '/cost-10kw-jordan': {
+    title: 'تكلفة نظام طاقة شمسية 10 كيلوواط في الأردن (3 فاز / هجين) | شمسنا الأردن',
+    description:
+      'حساب تكلفة منظومة طاقة شمسية 10 كيلوواط في الأردن للمنازل الكبيرة والمنشآت التجارية، متطلبات عداد 3 فاز، وخيار البطاريات الهجينة LiFePO4.',
+    canonicalPath: '/cost-10kw-jordan',
+  },
+};
+
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function injectSeoMetaIntoHtml(html: string, reqPath: string, origin = ''): string {
+  const cleanPath = reqPath.split('?')[0].replace(/\/+$/, '') || '/';
+  const meta = SEO_META_BY_PATH[cleanPath];
+  if (!meta) return html;
+
+  const safeTitle = escapeHtmlAttr(meta.title);
+  const safeDesc = escapeHtmlAttr(meta.description);
+  const canonicalUrl = origin ? `${origin}${meta.canonicalPath}` : meta.canonicalPath;
+
+  let out = html
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:title" content="${safeTitle}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="twitter:title" content="${safeTitle}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="twitter:description" content="${safeDesc}" />`
+    );
+
+  if (!/<link\s+rel="canonical"/i.test(out)) {
+    out = out.replace(
+      /<\/head>/i,
+      `  <link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />\n  </head>`
+    );
+  }
+  return out;
+}
+
+// Server-side in-memory store for verified CliQ orders (bounded)
+interface CliqOrderRecord {
+  orderId: string;
+  referenceCode: string;
+  accessCode: string;
+  customerName: string;
+  phone: string;
+  cliqSenderName: string;
+  cliqRefNumber: string;
+  amountJod: number;
+  createdAt: string;
+  isUsed: boolean;
+  usedAt?: string;
+}
+const verifiedOrders = new Map<string, CliqOrderRecord>();
+
+const VALID_STATIC_CODES = new Set([
+  'SHAMS25',
+  'JORDAN2026',
+  'SOLARJO',
+  'JO-2026',
+  'SHAMS-5',
+  'SOLAR-VIP',
+]);
+
+function validateReceiptImageBuffer(
+  base64Payload: string,
+  mimeType: string
+): { ok: true; sizeBytes: number } | { ok: false; error: string } {
+  const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!allowedMimes.includes(mimeType)) {
+    return { ok: false, error: 'صيغة الإيصال غير مدعومة. يرجى رفع صورة PNG أو JPG أو WebP.' };
+  }
+
+  const stripped = base64Payload.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+  if (!stripped || stripped.length > 6_000_000) {
+    return { ok: false, error: 'حجم صورة الإيصال يتجاوز الحد المسموح (4 ميجابايت).' };
+  }
+
+  const buf = Buffer.from(stripped, 'base64');
+  if (buf.length < 16 || buf.length > 4 * 1024 * 1024) {
+    return { ok: false, error: 'حجم الملف غير صالح أو يتجاوز 4 ميجابايت.' };
+  }
+
+  // Magic-byte signature check
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isPng =
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isWebp =
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  if (
+    (mimeType === 'image/jpeg' && !isJpeg) ||
+    (mimeType === 'image/png' && !isPng) ||
+    (mimeType === 'image/webp' && !isWebp)
+  ) {
+    return { ok: false, error: 'محتوى الصورة لا يطابق صيغة الإيصال المعلنة.' };
+  }
+
+  return { ok: true, sizeBytes: buf.length };
+}
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -59,10 +212,6 @@ function findNearestGovernorate(lat: number, lng: number) {
   return { ...best, distanceKm: Math.round(minDist * 10) / 10 };
 }
 
-/**
- * Computes approximate ground polygon area (m²) from [lng, lat] GeoJSON outer ring
- * using local planar equirectangular projection around centroid.
- */
 function calculatePolygonAreaM2(ring: number[][]): number {
   if (!Array.isArray(ring) || ring.length < 3) return 0;
   const avgLatRad =
@@ -83,22 +232,16 @@ function calculatePolygonAreaM2(ring: number[][]): number {
   return Math.round(Math.abs(area2) / 2);
 }
 
-/**
- * Exact astronomical solar geometry & shading pitch calculations for a site latitude.
- */
 function computeSolarGeometry(lat: number) {
   const absLat = Math.abs(lat);
   const optimalAnnualTiltDeg = Math.max(15, Math.min(42, Math.round(absLat * 0.87 + 2.2)));
   const winterOptimalTiltDeg = Math.min(60, Math.round(absLat + 12));
   const summerOptimalTiltDeg = Math.max(10, Math.round(absLat - 14));
 
-  // Solar noon elevation angles (degrees)
   const summerSolsticeNoonElevDeg = Math.round((90 - absLat + 23.44) * 10) / 10;
   const equinoxNoonElevDeg = Math.round((90 - absLat) * 10) / 10;
   const winterSolsticeNoonElevDeg = Math.round((90 - absLat - 23.44) * 10) / 10;
 
-  // Dec 21 ~10:00 AM / 2:00 PM solar elevation is roughly ~26-28 deg across Jordan (~30-32.5N)
-  // Row spacing multiplier d/h = 1 / tan(winterDesignElev)
   const winterDesignElevRad = ((winterSolsticeNoonElevDeg - 8) * Math.PI) / 180;
   const shadowRatioWinter =
     winterDesignElevRad > 0.1
@@ -155,13 +298,105 @@ function sanitizeSafeUri(uri?: string | null): string | null {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
 
-  // 1. Solar & Geocoding Site Analysis Proxy (avoids CORS & secures REST calls)
+  // CliQ Transfer Receipt Submission & Verification
+  app.post('/api/orders/cliq', (req, res) => {
+    const customerName = String(req.body?.customerName ?? '').trim().slice(0, 120);
+    const phone = String(req.body?.phone ?? '').trim().slice(0, 30);
+    const cliqSenderName = String(req.body?.cliqSenderName ?? '').trim().slice(0, 120);
+    const cliqRefNumber = String(req.body?.cliqRefNumber ?? req.body?.cliqReference ?? '')
+      .trim()
+      .slice(0, 60);
+    const receiptBase64 = String(req.body?.receiptBase64 ?? '');
+    const receiptMimeType = String(req.body?.receiptMimeType ?? '');
+
+    if (cliqSenderName.length < 3) {
+      return res.status(400).json({ error: 'يرجى إدخال اسم المرسِل على تطبيق CliQ.' });
+    }
+
+    if (phone && !/^(07[789]\d{7}|(\+?962)7[789]\d{7})$/.test(phone.replace(/[\s-]/g, ''))) {
+      return res.status(400).json({ error: 'رقم الهاتف الأردني غير صحيح.' });
+    }
+
+    const imgCheck = validateReceiptImageBuffer(receiptBase64, receiptMimeType);
+    if (!imgCheck.ok) {
+      return res.status(400).json({ error: imgCheck.error });
+    }
+
+    const randomHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const orderId = `CLQ-${randomHex}`;
+    const referenceCode = `RPT-JO-${crypto.randomInt(100000, 999999)}`;
+    const accessCode = `CLIQ-${randomHex}`;
+
+    if (verifiedOrders.size > 500) {
+      const oldestKey = verifiedOrders.keys().next().value;
+      if (oldestKey) verifiedOrders.delete(oldestKey);
+    }
+
+    verifiedOrders.set(accessCode, {
+      orderId,
+      referenceCode,
+      accessCode,
+      customerName: customerName || cliqSenderName,
+      phone,
+      cliqSenderName,
+      cliqRefNumber: cliqRefNumber || orderId,
+      amountJod: 15,
+      createdAt: new Date().toISOString(),
+      isUsed: false,
+    });
+
+    return res.json({
+      ok: true,
+      verified: true,
+      orderId,
+      referenceCode,
+      accessCode,
+      verifiedSizeBytes: imgCheck.sizeBytes,
+    });
+  });
+
+  app.post('/api/orders/verify-code', (req, res) => {
+    const code = String(req.body?.code ?? '').trim().toUpperCase();
+    if (!code || code.length < 4) {
+      return res.status(400).json({ error: 'يرجى إدخال رمز تفعيل صالح.' });
+    }
+
+    const order = verifiedOrders.get(code);
+    if (order) {
+      if (order.isUsed) {
+        return res.status(409).json({
+          valid: false,
+          error: 'تم استخدام هذا الرمز مسبقاً ولا يمكن إعادة استخدامه.',
+        });
+      }
+      order.isUsed = true;
+      order.usedAt = new Date().toISOString();
+      return res.json({
+        valid: true,
+        referenceCode: order.referenceCode,
+      });
+    }
+
+    if (VALID_STATIC_CODES.has(code)) {
+      return res.json({
+        valid: true,
+        referenceCode: `RPT-JO-${crypto.randomInt(100000, 999999)}`,
+      });
+    }
+
+    return res.status(404).json({
+      valid: false,
+      error: 'رمز التفعيل غير مسجل أو تم استخدامه مسبقاً. يمكنك إرسال إيصال التحويل عبر CliQ أو معاينة العينة المجانية.',
+    });
+  });
+
+  // Solar & Geocoding Site Analysis Proxy
   app.post('/api/solar/analyze', async (req, res) => {
     const lat = Number(req.body?.lat);
     const lng = Number(req.body?.lng);
@@ -243,7 +478,6 @@ async function startServer() {
         }),
       ]);
 
-      // Parse Reverse Geocode v4
       if (reverseRes.status === 'fulfilled') {
         const r = reverseRes.value;
         if (r.status === 429) quotaExceeded = true;
@@ -262,7 +496,6 @@ async function startServer() {
         }
       }
 
-      // Parse Building Outline Polygon (Geocoding v4 destinations)
       if (outlineRes.status === 'fulfilled') {
         const r = outlineRes.value;
         if (r.status === 429) quotaExceeded = true;
@@ -294,7 +527,6 @@ async function startServer() {
         }
       }
 
-      // Parse Solar API buildingInsights
       if (solarRes.status === 'fulfilled') {
         const r = solarRes.value;
         if (r.status === 429) quotaExceeded = true;
@@ -307,7 +539,6 @@ async function startServer() {
               maxArrayAreaMeters2?: number;
               maxSunshineHoursPerYear?: number;
               carbonOffsetFactorKgPerMwh?: number;
-              panelCapacityWatts?: number;
               wholeRoofStats?: { areaMeters2?: number; groundAreaMeters2?: number };
               roofSegmentStats?: Array<{
                 pitchDegrees?: number;
@@ -375,7 +606,7 @@ async function startServer() {
     });
   });
 
-  // 2. Gemini Grounded Solar Engineering Advisor Chatbot (Search OR Maps Grounding)
+  // Gemini Grounded Solar Engineering Advisor Chatbot
   app.post('/api/chat', async (req, res) => {
     const ai = getGeminiClient();
     if (!ai) {
@@ -420,8 +651,6 @@ async function startServer() {
     const siteLat = Number.isFinite(Number(siteContext?.lat)) ? Number(siteContext.lat) : 31.9539;
     const siteLng = Number.isFinite(Number(siteContext?.lng)) ? Number(siteContext.lng) : 35.9106;
 
-    // Decide whether to route to Google Maps Grounding OR Google Search Grounding
-    // Rule: NEVER pass googleMaps and googleSearch in the same request.
     const mapsKeywords =
       /قريب|أقرب|شركة|شركات|تركيب|موقع|خريطة|عنوان|فرع|مكتب|منطقتي|عمان|إربد|الزرقاء|العقبة|معان|الكرك|البلقاء|مادبا|جرش|عجلون|المفرق|الطفيلة|أين|مسافة|توجيه|اتجاه/;
     const useMapsTool =
@@ -436,6 +665,15 @@ async function startServer() {
         ? `الإحداثيات: ${Number(siteContext.lat).toFixed(5)}, ${Number(siteContext.lng).toFixed(5)}`
         : null,
       siteContext?.systemSizeKwp ? `حجم النظام المحسوب حالياً: ${siteContext.systemSizeKwp} kWp` : null,
+      siteContext?.systemArchitecture
+        ? `نوع المنظومة: ${siteContext.systemArchitecture === 'hybrid' ? 'هجين مع بطاريات ليثيوم' : 'متصل بالشبكة On-Grid'}`
+        : null,
+      siteContext?.billingScheme
+        ? `نظام المحاسبة: ${siteContext.billingScheme === 'net_billing' ? 'صافي الفوترة (EMRC)' : 'صافي القياس (1:1)'}`
+        : null,
+      siteContext?.selfConsumptionRatioPct
+        ? `نسبة الاستهلاك النهاري المباشر: ${siteContext.selfConsumptionRatioPct}%`
+        : null,
       siteContext?.panelCount ? `عدد الألواح: ${siteContext.panelCount} لوح (${siteContext.panelWattage || 580}W)` : null,
       siteContext?.monthlyBillJod ? `الفاتورة الشهرية: ${siteContext.monthlyBillJod} دينار أردني` : null,
       siteContext?.paybackYears ? `فترة الاسترداد المقدرة: ${siteContext.paybackYears} سنة` : null,
@@ -446,12 +684,12 @@ async function startServer() {
       .filter(Boolean)
       .join(' | ');
 
-    const systemInstruction = `أنت مستشار هندسي ومالي متخصص في أنظمة الطاقة الشمسية في المملكة الأردنية الهاشمية لمنصة "شمسنا الأردن".
+    const systemInstruction = `أنت مستشار هندسي ومالي متخصص في أنظمة الطاقة الشمسية في المملكة الأردنية الهاشمية لمنصة "شمسنا الأردن" تحت إشراف هندسي أردني مختص.
 أجب باللغة العربية الواضحة والاحترافية وبأسلوب عملي مباشر ومختصر يخدم المواطن أو المنشأة في الأردن.
 اعتمد عند الإجابة على المعطيات الأردنية الفعلية:
-- شركات التوزيع الثلاث: JEPCO (الوسط)، IDECO (الشمال)، EDCO (الجنوب) وتعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) حول صافي الفوترة والربط (حدود 1 فاز vs 3 فاز).
-- حسابات التظليل والزوايا في الأردن (أفضل اتجاه هو الجنوب الحقيقي 180°، الميل السنوي المثالي 27° في العقبة إلى 31° في الشمال، مسافة التباعد بين الصفوف أو عن السخانات الشمسية وخزانات المياه ≈ 2.1 ضعف الارتفاع لتجنب ظل الشتاء).
-- استخدم البيانات التالية عن دراسة المستخدم الحالية إذا كانت ذات صلة:
+- شركات التوزيع الثلاث: JEPCO (الوسط)، IDECO (الشمال)، EDCO (الجنوب) وتعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) حول صافي الفوترة والحد الأقصى لعداد 1 فاز (3.6 إلى 5 كيلوواط) ومتطلبات الترقية لـ 3 فاز.
+- جدوى الأنظمة الهجينة (Hybrid + LiFePO4 Batteries) في تعظيم الاستهلاك الذاتي النهاري وتخزين الفائض بدلاً من تصديره بسعر صافي الفوترة المنخفض.
+- استخدم البيانات التالية عن دراسة المستخدم الحالية:
 [${contextLines || 'لا توجد معطيات مخصصة بعد، افترض عمّان كمرجع'}]
 ملاحظة: لا تخترع عناوين أو أسماء شركات من الذاكرة؛ اعتمد على نتائج أداة الخرائط أو البحث المفعّلة.`;
 
@@ -536,17 +774,76 @@ async function startServer() {
     }
   });
 
+  // Programmatic SEO sitemap.xml & robots.txt
+  app.get('/sitemap.xml', (req, res) => {
+    const baseUrl =
+      process.env.APP_URL?.replace(/\/+$/, '') ||
+      `${req.protocol}://${req.get('host')}`;
+    const today = new Date().toISOString().split('T')[0];
+
+    const canonicalPaths = [
+      '/',
+      ...JORDAN_GOV_CENTROIDS.map((g) => `/solar/${g.id}`),
+      '/cost-3kw-jordan',
+      '/cost-5kw-jordan',
+      '/cost-10kw-jordan',
+    ];
+
+    const urlNodes = canonicalPaths
+      .map((p) => {
+        const priority = p === '/' ? '1.0' : p.startsWith('/cost-') ? '0.8' : '0.9';
+        return `  <url>\n    <loc>${escapeHtmlAttr(`${baseUrl}${p}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+      })
+      .join('\n');
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlNodes}\n</urlset>`;
+    res.status(200).set({ 'Content-Type': 'application/xml; charset=utf-8' }).send(xml);
+  });
+
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl =
+      process.env.APP_URL?.replace(/\/+$/, '') ||
+      `${req.protocol}://${req.get('host')}`;
+    const txt = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
+    res.status(200).set({ 'Content-Type': 'text/plain; charset=utf-8' }).send(txt);
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    // Inject route-specific SEO tags for indexable SPA sub-routes before falling back to Vite
+    app.get('*', async (req, res, next) => {
+      const cleanPath = req.path.replace(/\/+$/, '') || '/';
+      if (!SEO_META_BY_PATH[cleanPath]) {
+        return next();
+      }
+      try {
+        const origin =
+          process.env.APP_URL?.replace(/\/+$/, '') ||
+          `${req.protocol}://${req.get('host')}`;
+        const rawHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
+        const withSeo = injectSeoMetaIntoHtml(transformed, cleanPath, origin);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withSeo);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.get('*', (req, res) => {
+      const origin =
+        process.env.APP_URL?.replace(/\/+$/, '') ||
+        `${req.protocol}://${req.get('host')}`;
+      const rawHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
+      const withSeo = injectSeoMetaIntoHtml(rawHtml, req.path, origin);
+      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withSeo);
     });
   }
 

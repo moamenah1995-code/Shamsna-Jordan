@@ -11,6 +11,26 @@ import {
 
 export type { MountingType, SectorType };
 
+export type Governorate =
+  | 'amman'
+  | 'irbid'
+  | 'zarqa'
+  | 'aqaba'
+  | 'mafraq'
+  | 'balqa'
+  | 'madaba'
+  | 'karak'
+  | 'jerash'
+  | 'ajloun'
+  | 'tafilah'
+  | 'maan';
+export type BillingScheme = 'net_billing' | 'net_metering';
+export type SystemArchitecture = 'on_grid' | 'hybrid';
+export type GridLimitStatus =
+  | 'single_phase_ok'
+  | 'single_phase_borderline'
+  | 'three_phase_required';
+
 export interface SolarCalculationInput {
   mode: 'bill' | 'kwh';
   value: number; // JOD if mode === 'bill', kWh if mode === 'kwh'
@@ -19,6 +39,11 @@ export interface SolarCalculationInput {
   mounting: MountingType;
   panelWattage?: number; // Default 580W
   effectivePrOverride?: number;
+  coverageTargetPct?: number; // 40..100%
+  billingScheme?: BillingScheme;
+  selfConsumptionRatioPct?: number;
+  systemArchitecture?: SystemArchitecture;
+  batteryKwh?: number;
 }
 
 export interface SolarCalculationResult {
@@ -52,6 +77,11 @@ export interface CalculatorInput {
   sector: SectorType;
   mountingType: MountingType;
   panelWattage: PanelWattage;
+  billingScheme?: BillingScheme;
+  selfConsumptionRatioPct?: number;
+  coverageTargetPct?: number;
+  systemArchitecture?: SystemArchitecture;
+  batteryKwh?: number;
   azimuthDeg?: number;
   tiltDeg?: number;
   shadingLossPct?: number;
@@ -69,6 +99,10 @@ export interface YearlyCashFlowPoint {
   systemCostBaselineJod: number;
   netPositionJod: number;
   generationKwh: number;
+  annualCostWithoutSolarJod: number;
+  annualCostWithSolarJod: number;
+  cumulativeCostWithoutSolarJod: number;
+  cumulativeCostWithSolarJod: number;
 }
 
 export interface SensitivityScenario {
@@ -81,11 +115,45 @@ export interface SensitivityScenario {
   totalSavings25YearsJod: number;
 }
 
+export interface OnGridVsHybridComparison {
+  onGridCostAvgJod: number;
+  onGridPaybackYears: number;
+  onGridAnnualSavingsJod: number;
+  onGridSelfSufficiencyPct: number;
+  hybridCostAvgJod: number;
+  hybridPaybackYears: number;
+  hybridAnnualSavingsJod: number;
+  hybridBatteryKwh: number;
+  hybridSelfSufficiencyPct: number;
+  hybridBackupAutonomyHours: number;
+  costDeltaJod: number;
+  paybackDeltaYears: number;
+}
+
 export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   governorate: GovernorateData;
   utility: UtilityCompanyData;
   panelWattage: PanelWattage;
   performanceRatio: number;
+  billingScheme: BillingScheme;
+  selfConsumptionRatioPct: number;
+  coverageTargetPct: number;
+  systemArchitecture: SystemArchitecture;
+  inverterCapacityKw: number;
+  hybridInverterExtraCostJod: number;
+  batteryKwh: number;
+  batteryUsableKwh: number;
+  batteryCostJod: number;
+  selfSufficiencyPct: number;
+  backupAutonomyHours: number;
+  gridLimitStatus: GridLimitStatus;
+  threePhaseUpgradeCostJod: number;
+  exportTariffJodPerKwh: number;
+  selfConsumedKwhPerYear: number;
+  exportedKwhPerYear: number;
+  gridImportKwhPerYear: number;
+  annualExportCreditJod: number;
+  onGridComparison: OnGridVsHybridComparison;
   orientationEfficiencyPct: number;
   shadingLossPct: number;
   azimuthDeg: number;
@@ -104,6 +172,7 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   npv25YearsJod: number;
   irrPercent: number;
   twentyFiveYearNetProfitJod: number;
+  roi25YearsPercentage: number;
   year25EfficiencyPct: number;
   totalDegradationImpactJod: number;
   cashFlow25Years: YearlyCashFlowPoint[];
@@ -115,9 +184,14 @@ const ANNUAL_DEGRADATION_RATE = 0.005; // 0.5% annual panel degradation
 const BASE_TARIFF_ESCALATION = 0.02; // Conservative 2% annual tariff/consumption drift
 const DISCOUNT_RATE = 0.06;
 
+// EMRC Jordan Net Billing indicative buyback credit rate (JOD / exported kWh)
+export function getExportTariffRateJod(sector: SectorType): number {
+  return sector === 'commercial' ? 0.065 : 0.055;
+}
+
 // 1. حساب الفاتورة بالدينار الأردني من الاستهلاك (kWh)
 export function calculateBillFromKwh(kwh: number, sector: SectorType): number {
-  if (kwh <= 0) return 0;
+  if (kwh <= 0) return sector === 'commercial' ? 5.0 : 2.5;
   let energyCost = 0;
 
   if (sector === 'residential_subsidized') {
@@ -155,24 +229,19 @@ export function calculateKwhFromBill(billJod: number, sector: SectorType): numbe
   if (netBill <= 0) return 0;
 
   if (sector === 'residential_subsidized') {
-    // شريحة 1: حتى 300 kWh = 15 دينار
     if (netBill <= 15) {
       return Math.round(netBill / 0.05);
     }
-    // شريحة 2: حتى 600 kWh = 15 + 30 = 45 دينار
     if (netBill <= 45) {
       return Math.round(300 + (netBill - 15) / 0.1);
     }
-    // شريحة 3: أعلى من 45 دينار
     return Math.round(600 + (netBill - 45) / 0.2);
   } else if (sector === 'residential_unsubsidized') {
-    // حتى 1000 kWh = 120 دينار
     if (netBill <= 120) {
       return Math.round(netBill / 0.12);
     }
     return Math.round(1000 + (netBill - 120) / 0.15);
   } else {
-    // Commercial: حتى 2000 kWh = 240 دينار
     if (netBill <= 240) {
       return Math.round(netBill / 0.12);
     }
@@ -180,10 +249,133 @@ export function calculateKwhFromBill(billJod: number, sector: SectorType): numbe
   }
 }
 
+const BATTERY_DOD = 0.9; // عمق التفريغ الآمن لبطاريات LiFePO4 (90%)
+const BATTERY_EFFICIENCY = 0.95; // كفاءة الشحن والتفريغ (95%)
+const LITHIUM_COST_PER_KWH_JOD = 185; // متوسط سعر بطارية الليثيوم في الأردن (د.أ/ك.و.س)
+const HYBRID_INVERTER_EXTRA_1P_JOD = 450; // فرق الإنفيرتر الهجين 1 فاز (<= 6 kW)
+const HYBRID_INVERTER_EXTRA_3P_JOD = 750; // فرق الإنفيرتر الهجين 3 فاز (> 6 kW)
+
+export function suggestBatteryCapacity(monthlyKwh: number): number {
+  if (monthlyKwh <= 450) return 5;
+  if (monthlyKwh <= 850) return 10;
+  return 15;
+}
+
+export function getRecommendedBatteryKwh(systemSizeKwp: number, monthlyKwh?: number): number {
+  if (typeof monthlyKwh === 'number' && monthlyKwh > 0) {
+    return suggestBatteryCapacity(monthlyKwh);
+  }
+  if (systemSizeKwp <= 4.5) return 5;
+  if (systemSizeKwp <= 8.5) return 10;
+  return 15;
+}
+
+export function getStandardInverterSizeKw(systemSizeKwp: number): number {
+  const standardInverters = [3.6, 5, 6, 8, 10, 12, 15, 20, 25, 30];
+  return (
+    standardInverters.find((size) => size >= systemSizeKwp * 0.9) ??
+    Math.ceil(systemSizeKwp)
+  );
+}
+
+export function computeBatteryUsableKwh(batteryNominalKwh: number): number {
+  if (batteryNominalKwh <= 0) return 0;
+  return Number((batteryNominalKwh * BATTERY_DOD * BATTERY_EFFICIENCY).toFixed(2));
+}
+
+export function computeHybridSelfSufficiencyPct(
+  monthlyKwh: number,
+  batteryUsableKwh: number,
+  sector: SectorType
+): number {
+  const baseDirect = sector === 'commercial' ? 0.5 : 0.35;
+  if (batteryUsableKwh <= 0) return Math.round(baseDirect * 100);
+  const dailyConsumption = Math.max(1, monthlyKwh / 30);
+  const batteryBoost = Math.min(0.55, batteryUsableKwh / dailyConsumption);
+  return Math.round(Math.min(0.92, baseDirect + batteryBoost) * 100);
+}
+
+export function computeNetBillingAnnualSavings(params: {
+  monthlyKwh: number;
+  monthlyBillJod: number;
+  annualGenerationKwh: number;
+  sector: SectorType;
+  billingScheme: BillingScheme;
+  selfConsumptionRatioPct: number;
+}) {
+  const {
+    monthlyKwh,
+    monthlyBillJod,
+    annualGenerationKwh,
+    sector,
+    billingScheme,
+    selfConsumptionRatioPct,
+  } = params;
+
+  const fixedFeesMonthly = sector === 'commercial' ? 5.0 : 2.5;
+  const minAnnualBill = fixedFeesMonthly * 12;
+  const annualBillBefore = monthlyBillJod * 12;
+  const annualConsumptionKwh = monthlyKwh * 12;
+  const exportTariffJodPerKwh = getExportTariffRateJod(sector);
+
+  if (billingScheme === 'net_metering') {
+    const netAnnualImportKwh = Math.max(0, annualConsumptionKwh - annualGenerationKwh);
+    const residualMonthly =
+      netAnnualImportKwh > 0
+        ? calculateBillFromKwh(netAnnualImportKwh / 12, sector)
+        : fixedFeesMonthly;
+    const annualPostSolarBill = Math.max(minAnnualBill, residualMonthly * 12);
+    const annualSavingsJod = Math.max(0, Math.round(annualBillBefore - annualPostSolarBill));
+    const selfConsumedKwhPerYear = Math.min(annualConsumptionKwh, annualGenerationKwh);
+    return {
+      annualSavingsJod,
+      postSolarMonthlyBillJod: Number((annualPostSolarBill / 12).toFixed(1)),
+      selfConsumedKwhPerYear: Math.round(selfConsumedKwhPerYear),
+      exportedKwhPerYear: Math.max(0, Math.round(annualGenerationKwh - selfConsumedKwhPerYear)),
+      gridImportKwhPerYear: Math.round(netAnnualImportKwh),
+      annualExportCreditJod: 0,
+      exportTariffJodPerKwh,
+    };
+  }
+
+  // EMRC Jordan Net Billing calculation
+  // Daytime direct self-consumption offsets top brackets first
+  const ratio = Math.max(0.15, Math.min(0.95, selfConsumptionRatioPct / 100));
+  const selfConsumedKwhPerYear = Math.min(
+    annualConsumptionKwh,
+    Math.round(annualGenerationKwh * ratio)
+  );
+  const exportedKwhPerYear = Math.max(0, Math.round(annualGenerationKwh - selfConsumedKwhPerYear));
+  const gridImportKwhPerYear = Math.max(0, Math.round(annualConsumptionKwh - selfConsumedKwhPerYear));
+
+  const monthlyImportBill =
+    gridImportKwhPerYear > 0
+      ? calculateBillFromKwh(gridImportKwhPerYear / 12, sector)
+      : fixedFeesMonthly;
+  const annualImportBill = monthlyImportBill * 12;
+
+  const annualExportCreditJod = Math.round(exportedKwhPerYear * exportTariffJodPerKwh);
+  const annualPostSolarBill = Math.max(minAnnualBill, annualImportBill - annualExportCreditJod);
+  const annualSavingsJod = Math.max(0, Math.round(annualBillBefore - annualPostSolarBill));
+
+  return {
+    annualSavingsJod,
+    postSolarMonthlyBillJod: Number((annualPostSolarBill / 12).toFixed(1)),
+    selfConsumedKwhPerYear,
+    exportedKwhPerYear,
+    gridImportKwhPerYear,
+    annualExportCreditJod,
+    exportTariffJodPerKwh,
+  };
+}
+
 // 3. المحرك الهندسي والمالي الأساسي
 export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarCalculationResult {
-  const performanceRatio = input.effectivePrOverride ?? PERFORMANCE_RATIO; // معامل الأداء الهندسي في الأردن (0.81 افتراضياً)
-  const panelWatt = input.panelWattage || 580; // ألواح حديثة بقدرة 580 واط
+  const performanceRatio = input.effectivePrOverride ?? PERFORMANCE_RATIO;
+  const panelWatt = input.panelWattage || 580;
+  const coverageRatio = Math.max(0.3, Math.min(1.0, (input.coverageTargetPct ?? 100) / 100));
+  const billingScheme: BillingScheme = input.billingScheme ?? 'net_billing';
+  const systemArchitecture: SystemArchitecture = input.systemArchitecture ?? 'on_grid';
 
   const monthlyKwh =
     input.mode === 'bill'
@@ -193,19 +385,15 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   const monthlyBillJod =
     input.mode === 'bill' ? input.value : calculateBillFromKwh(monthlyKwh, input.sector);
 
-  const dailyKwh = monthlyKwh / 30;
-  const rawKwp = dailyKwh / (input.psh * performanceRatio);
-  // تقريب حجم النظام لأقرب 0.5 كيلوواط
+  const targetDailyKwh = (monthlyKwh * coverageRatio) / 30;
+  const rawKwp = targetDailyKwh / (input.psh * performanceRatio);
   const systemSizeKwp = Math.max(1.5, Math.ceil(rawKwp * 2) / 2);
 
   const panelCount = Math.ceil((systemSizeKwp * 1000) / panelWatt);
-  // كل لوح يحتاج ~2.6 متر مربع شاملة مسافات التباعد والظل (أو أوسع قليلاً للهيكل المرتفع/المظلة)
   const requiredAreaM2 = Math.round(panelCount * (input.mounting === 'elevated' ? 2.3 : 2.6));
 
-  // تسعير السوق الأردني بالدينار لكل كيلوواط (JOD/kWp)
   let minRatePerKwp = 420;
   let maxRatePerKwp = 500;
-
   if (systemSizeKwp <= 5) {
     minRatePerKwp = 480;
     maxRatePerKwp = 580;
@@ -214,22 +402,61 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
     maxRatePerKwp = 440;
   }
 
-  // إضافة تكلفة الهيكل المرتفع (المظلة) إن وجد
   const elevationAdder = input.mounting === 'elevated' ? 75 : 0;
+  const batteryKwh =
+    systemArchitecture === 'hybrid'
+      ? input.batteryKwh ?? getRecommendedBatteryKwh(systemSizeKwp, monthlyKwh)
+      : 0;
+  const batteryUsableKwh = computeBatteryUsableKwh(batteryKwh);
+  const inverterCapacityKw = getStandardInverterSizeKw(systemSizeKwp);
+  const hybridInverterDelta =
+    systemArchitecture === 'hybrid'
+      ? inverterCapacityKw <= 6
+        ? HYBRID_INVERTER_EXTRA_1P_JOD
+        : HYBRID_INVERTER_EXTRA_3P_JOD
+      : 0;
+  const batteryCostExact = batteryKwh * LITHIUM_COST_PER_KWH_JOD;
+  const batteryMinCost = Math.round(batteryCostExact * 0.92);
+  const batteryMaxCost = Math.round(batteryCostExact * 1.08);
+  const threePhaseUpgrade = systemSizeKwp > 5 ? 320 : 0;
 
-  const estimatedCostMinJod = Math.round(systemSizeKwp * (minRatePerKwp + elevationAdder));
-  const estimatedCostMaxJod = Math.round(systemSizeKwp * (maxRatePerKwp + elevationAdder));
-  const estimatedCostAvgJod = Math.round((estimatedCostMinJod + estimatedCostMaxJod) / 2);
+  const estimatedCostMinJod = Math.round(
+    systemSizeKwp * (minRatePerKwp + elevationAdder) + hybridInverterDelta + batteryMinCost + threePhaseUpgrade
+  );
+  const estimatedCostMaxJod = Math.round(
+    systemSizeKwp * (maxRatePerKwp + elevationAdder) + hybridInverterDelta + batteryMaxCost + threePhaseUpgrade
+  );
+  const estimatedCostAvgJod = Math.round(
+    (systemSizeKwp * ((minRatePerKwp + maxRatePerKwp) / 2 + elevationAdder)) +
+      hybridInverterDelta +
+      batteryCostExact +
+      threePhaseUpgrade
+  );
 
-  // التوفير السنوي (مع الأخذ بالاعتبار أن الفاتورة بعد التركيب تنخفض للحد الأدنى/الرسوم الثابتة ~3 دينار للمنزلي و6 للتجاري)
-  const residualMonthlyBill = input.sector === 'commercial' ? 6 : 3;
-  const annualSavingsJod = Math.max(0, Math.round((monthlyBillJod - residualMonthlyBill) * 12));
+  const defaultSelfRatio =
+    systemArchitecture === 'hybrid'
+      ? computeHybridSelfSufficiencyPct(monthlyKwh, batteryUsableKwh, input.sector)
+      : input.sector === 'commercial'
+        ? 55
+        : 38;
+  const selfRatio = input.selfConsumptionRatioPct ?? defaultSelfRatio;
+
+  const annualGenerationKwh = Math.round(systemSizeKwp * input.psh * 360 * performanceRatio);
+  const billingCalc = computeNetBillingAnnualSavings({
+    monthlyKwh,
+    monthlyBillJod,
+    annualGenerationKwh,
+    sector: input.sector,
+    billingScheme,
+    selfConsumptionRatioPct: selfRatio,
+  });
 
   const paybackYears =
-    annualSavingsJod > 0 ? Number((estimatedCostAvgJod / annualSavingsJod).toFixed(1)) : 0;
+    billingCalc.annualSavingsJod > 0
+      ? Number((estimatedCostAvgJod / billingCalc.annualSavingsJod).toFixed(1))
+      : 0;
 
-  // معامل الانبعاثات لشبكة الكهرباء الأردنية (~0.62 kg CO2 / kWh)
-  const co2SavedTonsPerYear = Number(((monthlyKwh * 12 * 0.62) / 1000).toFixed(2));
+  const co2SavedTonsPerYear = Number(((annualGenerationKwh * 0.62) / 1000).toFixed(2));
 
   return {
     monthlyKwh,
@@ -240,7 +467,7 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
     estimatedCostMinJod,
     estimatedCostMaxJod,
     estimatedCostAvgJod,
-    annualSavingsJod,
+    annualSavingsJod: billingCalc.annualSavingsJod,
     paybackYears,
     co2SavedTonsPerYear,
   };
@@ -271,7 +498,10 @@ function run25YearCashFlow(
   baseAnnualSavingsJod: number,
   systemSizeKwp: number,
   annualGenerationKwh: number,
-  escalationRate: number
+  escalationRate: number,
+  isHybrid: boolean,
+  batteryCostJod: number,
+  baseAnnualBillJod: number = baseAnnualSavingsJod
 ) {
   const cashFlow: YearlyCashFlowPoint[] = [
     {
@@ -284,31 +514,56 @@ function run25YearCashFlow(
       systemCostBaselineJod: initialCostJod,
       netPositionJod: -initialCostJod,
       generationKwh: 0,
+      annualCostWithoutSolarJod: 0,
+      annualCostWithSolarJod: initialCostJod,
+      cumulativeCostWithoutSolarJod: 0,
+      cumulativeCostWithSolarJod: initialCostJod,
     },
   ];
 
   let cumulativeSavings = 0;
   let cumulativeIdealSavings = 0;
+  let cumulativeCostWithoutSolar = 0;
+  let cumulativeCostWithSolar = initialCostJod;
   let npv = -initialCostJod;
   const annualInflows: number[] = [];
   let breakEvenYear = 25;
   let foundBreakEven = false;
 
+  const pvCapexOnly = Math.max(0, initialCostJod - batteryCostJod);
+
   for (let year = 1; year <= 25; year++) {
-    // تدهور كفاءة الألواح بنسبة 0.5% سنوياً: 100% في السنة الأولى، 99.5% في الثانية...
     const degradationFactor = Math.pow(1 - ANNUAL_DEGRADATION_RATE, year - 1);
     const panelEfficiencyPct = Number((degradationFactor * 100).toFixed(1));
     const tariffFactor = Math.pow(1 + escalationRate, year - 1);
-    const maintenanceCost = Math.round(systemSizeKwp * 8); // تنظيف وصيانة وقائية سنوية
-    const inverterReplacement = year === 12 ? Math.round(initialCostJod * 0.12) : 0;
+    const maintenanceCost = Math.round(systemSizeKwp * 8);
+    const inverterReplacement = year === 12 ? Math.round(pvCapexOnly * 0.12) : 0;
+    const batteryRefresh = isHybrid && year === 12 ? Math.round(batteryCostJod * 0.65) : 0;
 
     const grossSavings = baseAnnualSavingsJod * degradationFactor * tariffFactor;
     const idealGrossSavings = baseAnnualSavingsJod * tariffFactor;
 
-    const netYearSavings = Math.max(0, Math.round(grossSavings - maintenanceCost - inverterReplacement));
+    const annualWithoutSolar = Math.round(baseAnnualBillJod * tariffFactor);
+    const annualWithSolar = Math.max(
+      0,
+      Math.round(
+        baseAnnualBillJod * tariffFactor -
+          grossSavings +
+          maintenanceCost +
+          inverterReplacement +
+          batteryRefresh
+      )
+    );
+    cumulativeCostWithoutSolar += annualWithoutSolar;
+    cumulativeCostWithSolar += annualWithSolar;
+
+    const netYearSavings = Math.max(
+      0,
+      Math.round(grossSavings - maintenanceCost - inverterReplacement - batteryRefresh)
+    );
     const netIdealYearSavings = Math.max(
       0,
-      Math.round(idealGrossSavings - maintenanceCost - inverterReplacement)
+      Math.round(idealGrossSavings - maintenanceCost - inverterReplacement - batteryRefresh)
     );
 
     cumulativeSavings += netYearSavings;
@@ -331,6 +586,10 @@ function run25YearCashFlow(
       systemCostBaselineJod: initialCostJod,
       netPositionJod: cumulativeSavings - initialCostJod,
       generationKwh: Math.round(annualGenerationKwh * degradationFactor),
+      annualCostWithoutSolarJod: annualWithoutSolar,
+      annualCostWithSolarJod: annualWithSolar,
+      cumulativeCostWithoutSolarJod: cumulativeCostWithoutSolar,
+      cumulativeCostWithSolarJod: cumulativeCostWithSolar,
     });
   }
 
@@ -350,11 +609,9 @@ export function estimateOrientationEfficiency(
   tiltDeg: number,
   optimalTiltDeg: number
 ): number {
-  // Deviation from True South (180°) in Jordan (Northern Hemisphere)
   const azDiff = Math.abs((((azimuthDeg - 180) + 540) % 360) - 180);
   const tiltDiff = Math.abs(tiltDeg - optimalTiltDeg);
 
-  // Empirical PV incidence loss model for Jordan (~31N latitude)
   const azimuthPenalty = Math.pow(azDiff / 180, 1.35) * 0.28;
   const tiltPenalty = (tiltDiff / 45) * 0.08 * Math.max(0.4, 1 - azDiff / 180);
 
@@ -365,6 +622,10 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const governorate =
     JORDAN_GOVERNORATES.find((g) => g.id === input.governorateId) ?? JORDAN_GOVERNORATES[0];
   const utility = JORDAN_UTILITIES[governorate.utilityId];
+
+  const billingScheme: BillingScheme = input.billingScheme ?? 'net_billing';
+  const systemArchitecture: SystemArchitecture = input.systemArchitecture ?? 'on_grid';
+  const coverageTargetPct = Math.max(40, Math.min(100, input.coverageTargetPct ?? 100));
 
   const azimuthDeg = input.azimuthDeg ?? 180;
   const tiltDeg = input.tiltDeg ?? governorate.optimalTiltDeg;
@@ -378,40 +639,195 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     (PERFORMANCE_RATIO * orientationFactor * (1 - shadingLossPct / 100)).toFixed(3)
   );
 
+  const baseInputValue = input.inputMode === 'bill' ? input.monthlyBillJod : input.monthlyKwh;
+  const provisionalKwh =
+    input.inputMode === 'bill'
+      ? calculateKwhFromBill(baseInputValue, input.sector)
+      : Math.round(baseInputValue);
+  const recommendedBattery = suggestBatteryCapacity(provisionalKwh);
+  const activeBatteryKwh =
+    systemArchitecture === 'hybrid' ? input.batteryKwh ?? recommendedBattery : 0;
+  const batteryUsableKwh = computeBatteryUsableKwh(activeBatteryKwh);
+  const selfSufficiencyPct =
+    systemArchitecture === 'hybrid'
+      ? computeHybridSelfSufficiencyPct(provisionalKwh, batteryUsableKwh, input.sector)
+      : input.sector === 'commercial'
+        ? 50
+        : 35;
+
+  const defaultSelfRatio =
+    systemArchitecture === 'hybrid'
+      ? selfSufficiencyPct
+      : input.sector === 'commercial'
+        ? 55
+        : 38;
+  const selfConsumptionRatioPct = Math.max(
+    15,
+    Math.min(95, input.selfConsumptionRatioPct ?? defaultSelfRatio)
+  );
+
   const core = calculateJordanSolarSystem({
     mode: input.inputMode,
-    value: input.inputMode === 'bill' ? input.monthlyBillJod : input.monthlyKwh,
+    value: baseInputValue,
     psh: governorate.psh,
     sector: input.sector,
     mounting: input.mountingType,
     panelWattage: input.panelWattage,
     effectivePrOverride: effectivePr,
+    coverageTargetPct,
+    billingScheme,
+    selfConsumptionRatioPct,
+    systemArchitecture,
+    batteryKwh: activeBatteryKwh,
   });
+
+  const inverterCapacityKw = getStandardInverterSizeKw(core.systemSizeKwp);
+  const hybridInverterExtraCostJod =
+    systemArchitecture === 'hybrid'
+      ? inverterCapacityKw <= 6
+        ? HYBRID_INVERTER_EXTRA_1P_JOD
+        : HYBRID_INVERTER_EXTRA_3P_JOD
+      : 0;
+  const batteryKwh = activeBatteryKwh;
+  const batteryCostJod =
+    systemArchitecture === 'hybrid' ? Math.round(batteryKwh * LITHIUM_COST_PER_KWH_JOD) : 0;
+  const backupAutonomyHours =
+    systemArchitecture === 'hybrid' ? Number((batteryUsableKwh / 0.6).toFixed(1)) : 0;
+
+  const gridLimitStatus: GridLimitStatus =
+    core.systemSizeKwp <= 3.6
+      ? 'single_phase_ok'
+      : core.systemSizeKwp <= 5.0
+        ? 'single_phase_borderline'
+        : 'three_phase_required';
+  const threePhaseUpgradeCostJod = core.systemSizeKwp > 5.0 ? 320 : 0;
 
   const monthlyGenerationKwh = Math.round(core.systemSizeKwp * governorate.psh * 30 * effectivePr);
   const annualGenerationKwh = monthlyGenerationKwh * 12;
 
-  const residualMonthlyBill = input.sector === 'commercial' ? 6 : 3;
-  const monthlySavingsJod = Math.round((core.annualSavingsJod / 12) * 10) / 10;
-  const postSolarMonthlyBillJod = Math.min(core.monthlyBillJod, residualMonthlyBill);
+  const billingCalc = computeNetBillingAnnualSavings({
+    monthlyKwh: core.monthlyKwh,
+    monthlyBillJod: core.monthlyBillJod,
+    annualGenerationKwh,
+    sector: input.sector,
+    billingScheme,
+    selfConsumptionRatioPct,
+  });
 
-  const paybackWholeYears = Math.floor(core.paybackYears);
-  let paybackRemainingMonths = Math.round((core.paybackYears - paybackWholeYears) * 12);
+  const actualPaybackYears =
+    billingCalc.annualSavingsJod > 0
+      ? Number((core.estimatedCostAvgJod / billingCalc.annualSavingsJod).toFixed(1))
+      : core.paybackYears;
+
+  // Compute On-Grid vs. Hybrid comparison snapshot for the results comparison card
+  const onGridCompareRatio =
+    systemArchitecture === 'on_grid'
+      ? selfConsumptionRatioPct
+      : input.sector === 'commercial'
+        ? 55
+        : 38;
+  const onGridCore = calculateJordanSolarSystem({
+    mode: input.inputMode,
+    value: baseInputValue,
+    psh: governorate.psh,
+    sector: input.sector,
+    mounting: input.mountingType,
+    panelWattage: input.panelWattage,
+    effectivePrOverride: effectivePr,
+    coverageTargetPct,
+    billingScheme,
+    selfConsumptionRatioPct: onGridCompareRatio,
+    systemArchitecture: 'on_grid',
+  });
+  const onGridSavings = computeNetBillingAnnualSavings({
+    monthlyKwh: core.monthlyKwh,
+    monthlyBillJod: core.monthlyBillJod,
+    annualGenerationKwh,
+    sector: input.sector,
+    billingScheme,
+    selfConsumptionRatioPct: onGridCompareRatio,
+  });
+  const onGridPaybackYears =
+    onGridSavings.annualSavingsJod > 0
+      ? Number((onGridCore.estimatedCostAvgJod / onGridSavings.annualSavingsJod).toFixed(1))
+      : onGridCore.paybackYears;
+
+  const hybridCompareBatteryKwh =
+    systemArchitecture === 'hybrid' ? batteryKwh : recommendedBattery;
+  const hybridCompareUsableKwh = computeBatteryUsableKwh(hybridCompareBatteryKwh);
+  const hybridCompareRatio = computeHybridSelfSufficiencyPct(
+    core.monthlyKwh,
+    hybridCompareUsableKwh,
+    input.sector
+  );
+  const hybridCore = calculateJordanSolarSystem({
+    mode: input.inputMode,
+    value: baseInputValue,
+    psh: governorate.psh,
+    sector: input.sector,
+    mounting: input.mountingType,
+    panelWattage: input.panelWattage,
+    effectivePrOverride: effectivePr,
+    coverageTargetPct,
+    billingScheme,
+    selfConsumptionRatioPct: hybridCompareRatio,
+    systemArchitecture: 'hybrid',
+    batteryKwh: hybridCompareBatteryKwh,
+  });
+  const hybridSavings = computeNetBillingAnnualSavings({
+    monthlyKwh: core.monthlyKwh,
+    monthlyBillJod: core.monthlyBillJod,
+    annualGenerationKwh,
+    sector: input.sector,
+    billingScheme,
+    selfConsumptionRatioPct: hybridCompareRatio,
+  });
+  const hybridPaybackYears =
+    hybridSavings.annualSavingsJod > 0
+      ? Number((hybridCore.estimatedCostAvgJod / hybridSavings.annualSavingsJod).toFixed(1))
+      : hybridCore.paybackYears;
+
+  const onGridComparison: OnGridVsHybridComparison = {
+    onGridCostAvgJod: onGridCore.estimatedCostAvgJod,
+    onGridPaybackYears,
+    onGridAnnualSavingsJod: onGridSavings.annualSavingsJod,
+    onGridSelfSufficiencyPct: onGridCompareRatio,
+    hybridCostAvgJod: hybridCore.estimatedCostAvgJod,
+    hybridPaybackYears,
+    hybridAnnualSavingsJod: hybridSavings.annualSavingsJod,
+    hybridBatteryKwh: hybridCompareBatteryKwh,
+    hybridSelfSufficiencyPct: hybridCompareRatio,
+    hybridBackupAutonomyHours: Number((hybridCompareUsableKwh / 0.6).toFixed(1)),
+    costDeltaJod: Math.max(0, hybridCore.estimatedCostAvgJod - onGridCore.estimatedCostAvgJod),
+    paybackDeltaYears: Number(
+      Math.max(0, hybridPaybackYears - onGridPaybackYears).toFixed(1)
+    ),
+  };
+
+  const monthlySavingsJod = Math.round((billingCalc.annualSavingsJod / 12) * 10) / 10;
+  const postSolarMonthlyBillJod = Math.min(core.monthlyBillJod, billingCalc.postSolarMonthlyBillJod);
+
+  const paybackWholeYears = Math.floor(actualPaybackYears);
+  let paybackRemainingMonths = Math.round((actualPaybackYears - paybackWholeYears) * 12);
   let adjustedWholeYears = paybackWholeYears;
   if (paybackRemainingMonths === 12) {
     adjustedWholeYears += 1;
     paybackRemainingMonths = 0;
   }
 
+  const annualBillJod = core.monthlyBillJod * 12;
+
   const baseSimulation = run25YearCashFlow(
     core.estimatedCostAvgJod,
-    core.annualSavingsJod,
+    billingCalc.annualSavingsJod,
     core.systemSizeKwp,
     annualGenerationKwh,
-    BASE_TARIFF_ESCALATION
+    BASE_TARIFF_ESCALATION,
+    systemArchitecture === 'hybrid',
+    batteryCostJod,
+    annualBillJod
   );
 
-  // Sensitivity scenarios for Paid Report preview
   const scenarioConfigs = [
     { id: 'flat', labelAr: 'ثبات التعرفة الكهربائية (0% سنوياً)', rate: 0 },
     { id: 'base', labelAr: 'السيناريو الأساسي (+2% سنوياً)', rate: 0.02 },
@@ -421,12 +837,15 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const sensitivityScenarios: SensitivityScenario[] = scenarioConfigs.map((cfg) => {
     const sim = run25YearCashFlow(
       core.estimatedCostAvgJod,
-      core.annualSavingsJod,
+      billingCalc.annualSavingsJod,
       core.systemSizeKwp,
       annualGenerationKwh,
-      cfg.rate
+      cfg.rate,
+      systemArchitecture === 'hybrid',
+      batteryCostJod,
+      annualBillJod
     );
-    const yr1Net = sim.cashFlow[1]?.annualSavingsJod || core.annualSavingsJod;
+    const yr1Net = sim.cashFlow[1]?.annualSavingsJod || billingCalc.annualSavingsJod;
     const scenarioPayback =
       yr1Net > 0 ? Number((core.estimatedCostAvgJod / yr1Net).toFixed(1)) : core.paybackYears;
 
@@ -446,12 +865,40 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       ? Math.round(input.availableRoofAreaM2)
       : null;
 
+  const twentyFiveYearNetProfitJod =
+    baseSimulation.totalSavings25YearsJod - core.estimatedCostAvgJod;
+  const roi25YearsPercentage =
+    core.estimatedCostAvgJod > 0
+      ? Math.round((twentyFiveYearNetProfitJod / core.estimatedCostAvgJod) * 100)
+      : 0;
+
   return {
     ...core,
+    annualSavingsJod: billingCalc.annualSavingsJod,
+    paybackYears: actualPaybackYears,
     governorate,
     utility,
     panelWattage: input.panelWattage,
     performanceRatio: effectivePr,
+    billingScheme,
+    selfConsumptionRatioPct,
+    coverageTargetPct,
+    systemArchitecture,
+    inverterCapacityKw,
+    hybridInverterExtraCostJod,
+    batteryKwh,
+    batteryUsableKwh,
+    batteryCostJod,
+    selfSufficiencyPct,
+    backupAutonomyHours,
+    gridLimitStatus,
+    threePhaseUpgradeCostJod,
+    exportTariffJodPerKwh: billingCalc.exportTariffJodPerKwh,
+    selfConsumedKwhPerYear: billingCalc.selfConsumedKwhPerYear,
+    exportedKwhPerYear: billingCalc.exportedKwhPerYear,
+    gridImportKwhPerYear: billingCalc.gridImportKwhPerYear,
+    annualExportCreditJod: billingCalc.annualExportCreditJod,
+    onGridComparison,
     orientationEfficiencyPct: Math.round(orientationFactor * 100),
     shadingLossPct,
     azimuthDeg,
@@ -470,7 +917,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     treesEquivalent: Math.round(core.co2SavedTonsPerYear * 46),
     npv25YearsJod: baseSimulation.npv25YearsJod,
     irrPercent: baseSimulation.irrPercent,
-    twentyFiveYearNetProfitJod: baseSimulation.totalSavings25YearsJod - core.estimatedCostAvgJod,
+    twentyFiveYearNetProfitJod,
+    roi25YearsPercentage,
     year25EfficiencyPct: baseSimulation.year25EfficiencyPct,
     totalDegradationImpactJod: baseSimulation.totalDegradationImpactJod,
     cashFlow25Years: baseSimulation.cashFlow,
@@ -605,10 +1053,11 @@ const JORDAN_MONTHLY_SEASONALITY: Array<{ nameAr: string; days: number; factor: 
 export function getMonthlyProductionSimulation(
   systemSizeKwp: number,
   psh: number,
-  monthlyConsumptionKwh: number
+  monthlyConsumptionKwh: number,
+  effectivePr = PERFORMANCE_RATIO
 ): MonthlyProductionPoint[] {
   return JORDAN_MONTHLY_SEASONALITY.map((m, idx) => {
-    const dailyKwh = systemSizeKwp * psh * PERFORMANCE_RATIO * m.factor;
+    const dailyKwh = systemSizeKwp * psh * effectivePr * m.factor;
     const estimatedGenerationKwh = Math.round(dailyKwh * m.days);
     const estimatedConsumptionKwh = Math.round(monthlyConsumptionKwh);
     return {

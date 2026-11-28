@@ -1,14 +1,29 @@
 import React, { useState } from 'react';
-import { ArrowDownLeft, Sun } from 'lucide-react';
+import { ArrowDownLeft, CheckCircle2, RotateCcw, Sun } from 'lucide-react';
+import type { SeoPageConfig } from '../data/seoPages';
 
 interface HeroSectionProps {
   onScrollToCalculator: () => void;
   onOpenReportModal: () => void;
+  activeSeoPage: SeoPageConfig | null;
+  onNavigateSeoPath: (path: string) => void;
 }
+
+const QUICK_SEO_LINKS: Array<{ path: string; label: string }> = [
+  { path: '/solar/amman', label: 'عمّان' },
+  { path: '/solar/irbid', label: 'إربد' },
+  { path: '/solar/zarqa', label: 'الزرقاء' },
+  { path: '/solar/aqaba', label: 'العقبة' },
+  { path: '/cost-3kw-jordan', label: 'نظام 3 كيلوواط' },
+  { path: '/cost-5kw-jordan', label: 'نظام 5 كيلوواط' },
+  { path: '/cost-10kw-jordan', label: 'نظام 10 كيلوواط' },
+];
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onScrollToCalculator,
   onOpenReportModal,
+  activeSeoPage,
+  onNavigateSeoPath,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -19,21 +34,58 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           {/* Text Column */}
           <div className="lg:col-span-6 flex flex-col justify-between py-1">
             <div>
-              <p className="text-xs sm:text-sm font-medium text-amber-700 mb-4 flex flex-wrap items-center gap-2">
-                <span>معايير الإشعاع الشمسي في الأردن</span>
+              <div className="text-xs sm:text-sm font-medium text-amber-700 mb-3 flex flex-wrap items-center gap-2">
+                <span>صافي الفوترة EMRC</span>
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <span>تعرفة الكهرباء الأردنية</span>
                 <span aria-hidden="true" className="text-slate-300">·</span>
                 <span>12 محافظة</span>
-              </p>
+                {activeSeoPage && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSeoPath('/')}
+                      className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                      <span>الصفحة الرئيسية</span>
+                    </button>
+                  </>
+                )}
+              </div>
 
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold text-slate-900 leading-[1.25] tracking-tight text-balance mb-5">
-                احسب حجم نظام الطاقة الشمسية وتكلفته وفترة الاسترداد في الأردن
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.55rem] font-extrabold text-slate-900 leading-[1.25] tracking-tight text-balance mb-4">
+                {activeSeoPage
+                  ? activeSeoPage.h1
+                  : 'احسب حجم نظام الطاقة الشمسية وتكلفته وفترة الاسترداد في الأردن'}
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-7">
-                أداة هندسية ومالية فورية تحوّل فاتورتك الشهرية أو استهلاكك بالكيلوواط إلى دراسة دقيقة: عدد الألواح، المساحة المطلوبة، التكلفة بالدينار الأردني، ومنحنى التوفير لـ 25 عاماً.
+              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-5">
+                {activeSeoPage
+                  ? activeSeoPage.subtitleAr
+                  : 'أداة هندسية ومالية فورية تحوّل فاتورتك الشهرية أو استهلاكك بالكيلوواط إلى دراسة دقيقة: صافي الفوترة، النظام الهجين أو المتصل بالشبكة، وحدود 1 فاز و3 فاز لـ 25 عاماً.'}
               </p>
+
+              {activeSeoPage && (
+                <div className="space-y-2.5 mb-6">
+                  {activeSeoPage.localNote && (
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                      {activeSeoPage.localNote}
+                    </p>
+                  )}
+                  {activeSeoPage.highlights.length > 0 && (
+                    <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                      {activeSeoPage.highlights.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-4">
                 <button
@@ -50,8 +102,31 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   onClick={onOpenReportModal}
                   className="px-4 py-3 text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  معاينة التقرير الهندسي المفصل
+                  إصدار التقرير الهندسي المفصل (PDF)
                 </button>
+              </div>
+
+              {/* Clean SEO Quick Links */}
+              <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
+                <span className="font-semibold text-slate-700">أدلة سريعة:</span>
+                {QUICK_SEO_LINKS.map((item) => {
+                  const isActive = activeSeoPage?.path === item.path;
+                  return (
+                    <a
+                      key={item.path}
+                      href={item.path}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateSeoPath(item.path);
+                      }}
+                      className={`hover:text-amber-700 transition-colors ${
+                        isActive ? 'font-bold text-amber-700 underline underline-offset-4' : ''
+                      }`}
+                    >
+                      {item.label}
+                    </a>
+                  );
+                })}
               </div>
             </div>
 

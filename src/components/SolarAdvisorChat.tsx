@@ -113,6 +113,9 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
             tiltDeg: result.tiltDeg,
             azimuthDeg: result.azimuthDeg,
             shadingLossPct: result.shadingLossPct,
+            billingScheme: result.billingScheme,
+            systemArchitecture: result.systemArchitecture,
+            selfConsumptionRatioPct: result.selfConsumptionRatioPct,
           },
         }),
       });

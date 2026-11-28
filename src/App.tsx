@@ -1,48 +1,195 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import {
   DetailedSolarReport,
   ReportPersonalization,
 } from './components/DetailedSolarReport';
 import { DistributionGuideSection } from './components/DistributionGuideSection';
 import { EngineeringReportSection } from './components/EngineeringReportSection';
+import { EngineeringTrustSection } from './components/EngineeringTrustSection';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
+import { GovernorateLandingPage } from './components/GovernorateLandingPage';
 import { HeroSection } from './components/HeroSection';
 import { LeadQuoteModal } from './components/LeadQuoteModal';
 import { Navbar } from './components/Navbar';
 import { ReportOrderModal } from './components/ReportOrderModal';
-import { RoofSolarMapAnalyzer } from './components/RoofSolarMapAnalyzer';
 import { SolarAdvisorChat } from './components/SolarAdvisorChat';
-import { SolarCalculator } from './components/SolarCalculator';
+import { CalculatorResultTab, SolarCalculator } from './components/SolarCalculator';
+import { JORDAN_SOLAR_FAQS } from './data/jordanSolarData';
+import {
+  DEFAULT_SEO_META,
+  GOVERNORATE_SEO_PAGES,
+  findSeoPageByPath,
+} from './data/seoPages';
 import { CalculatorInput, calculateSolarFeasibility } from './utils/calculatorEngine';
+import { isSupabaseConfigured, supabase } from './supabaseClient';
 
-export default function App() {
-  const [input, setInput] = useState<CalculatorInput>({
-    inputMode: 'bill',
-    monthlyBillJod: 120,
-    monthlyKwh: 950,
-    governorateId: 'amman',
-    sector: 'residential_subsidized',
-    mountingType: 'rooftop',
-    panelWattage: 580,
-    azimuthDeg: 180,
-    tiltDeg: 30,
-    shadingLossPct: 0,
-    availableRoofAreaM2: null,
-    siteLocation: null,
+const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
+  inputMode: 'bill',
+  monthlyBillJod: 120,
+  monthlyKwh: 950,
+  governorateId: 'amman',
+  sector: 'residential_subsidized',
+  mountingType: 'rooftop',
+  panelWattage: 580,
+  billingScheme: 'net_billing',
+  selfConsumptionRatioPct: 38,
+  coverageTargetPct: 100,
+  systemArchitecture: 'on_grid',
+  azimuthDeg: 180,
+  tiltDeg: 30,
+  shadingLossPct: 0,
+  availableRoofAreaM2: null,
+  siteLocation: null,
+};
+
+function updateMetaTag(selector: string, content: string) {
+  const el = document.querySelector<HTMLMetaElement>(selector);
+  if (el) {
+    el.content = content;
+  }
+}
+
+interface LegacyOrCostRouteProps {
+  onScrollToCalculator: () => void;
+  onOpenReportModal: () => void;
+  onNavigateSeoPath: (path: string) => void;
+  input: CalculatorInput;
+  onChangeInput: (patch: Partial<CalculatorInput>) => void;
+  result: ReturnType<typeof calculateSolarFeasibility>;
+  activeTab: CalculatorResultTab;
+  onTabChange: (tab: CalculatorResultTab) => void;
+  onOpenLeadModal: () => void;
+  isReportUnlocked?: boolean;
+  reportClientName?: string;
+}
+
+const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
+  onScrollToCalculator,
+  onOpenReportModal,
+  onNavigateSeoPath,
+  input,
+  onChangeInput,
+  result,
+  activeTab,
+  onTabChange,
+  onOpenLeadModal,
+  isReportUnlocked = false,
+  reportClientName,
+}) => {
+  const { seoSlug } = useParams<{ seoSlug: string }>();
+  const isGovernorateSlug = GOVERNORATE_SEO_PAGES.some((g) => g.slug === seoSlug);
+
+  if (isGovernorateSlug && seoSlug) {
+    return <Navigate to={`/solar/${seoSlug}`} replace />;
+  }
+
+  const matchedCostPage = seoSlug ? findSeoPageByPath(`/${seoSlug}`) : null;
+  if (!matchedCostPage) {
+    return <Navigate to="/" replace />;
+  }
+
+  return (
+    <>
+      <HeroSection
+        onScrollToCalculator={onScrollToCalculator}
+        onOpenReportModal={onOpenReportModal}
+        activeSeoPage={matchedCostPage}
+        onNavigateSeoPath={onNavigateSeoPath}
+      />
+
+      <SolarCalculator
+        input={input}
+        onChangeInput={onChangeInput}
+        result={result}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        onOpenLeadModal={onOpenLeadModal}
+        onOpenReportModal={onOpenReportModal}
+        isReportUnlocked={isReportUnlocked}
+        reportClientName={reportClientName}
+      />
+
+      <EngineeringReportSection
+        result={result}
+        onOpenReportModal={onOpenReportModal}
+      />
+
+      <EngineeringTrustSection onOpenReportModal={onOpenReportModal} />
+
+      <DistributionGuideSection
+        selectedGovernorateId={input.governorateId}
+        onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
+        onNavigateSeoPath={onNavigateSeoPath}
+      />
+
+      <FaqSection activeSeoPage={matchedCostPage} />
+    </>
+  );
+};
+
+function AppContent() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const activeSeoPage = useMemo(
+    () => findSeoPageByPath(location.pathname),
+    [location.pathname]
+  );
+
+  const [input, setInput] = useState<CalculatorInput>(() => {
+    const initialSeo = findSeoPageByPath(location.pathname);
+    return initialSeo
+      ? { ...DEFAULT_CALCULATOR_INPUT, ...initialSeo.presetInput }
+      : DEFAULT_CALCULATOR_INPUT;
   });
 
+  const [activeTab, setActiveTab] = useState<CalculatorResultTab>('summary');
   const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isReportViewerOpen, setIsReportViewerOpen] = useState(false);
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
-  const [reportPersonalization, setReportPersonalization] = useState<ReportPersonalization>({
-    customerName: '',
-    neighborhood: '',
-    phone: '',
-    accessMode: 'demo',
-    referenceCode: 'RPT-JO-100001',
+  const [isPremiumUnlocked, setIsPremiumUnlocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('shams_premium_unlocked') === 'true';
+    } catch {
+      return false;
+    }
   });
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [reportPersonalization, setReportPersonalization] = useState<ReportPersonalization>(() => {
+    try {
+      const saved = localStorage.getItem('shams_report_personalization');
+      if (saved) return JSON.parse(saved) as ReportPersonalization;
+    } catch {
+      // Ignore storage error
+    }
+    return {
+      customerName: '',
+      neighborhood: '',
+      phone: '',
+      accessMode: 'demo',
+      referenceCode: 'RPT-JO-100001',
+    };
+  });
+
+  useEffect(() => {
+    try {
+      if (isPremiumUnlocked) {
+        localStorage.setItem('shams_premium_unlocked', 'true');
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, [isPremiumUnlocked]);
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -50,19 +197,153 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
 
+  // Sync preset input when route changes via React Router
+  useEffect(() => {
+    if (activeSeoPage) {
+      setInput((prev) => ({ ...prev, ...activeSeoPage.presetInput }));
+    }
+  }, [activeSeoPage]);
+
+  // Sync document head metadata, canonical URL, and Schema.org FAQPage JSON-LD
+  useEffect(() => {
+    const title = activeSeoPage ? activeSeoPage.metaTitle : DEFAULT_SEO_META.metaTitle;
+    const description = activeSeoPage
+      ? activeSeoPage.metaDescription
+      : DEFAULT_SEO_META.metaDescription;
+
+    document.title = title;
+    updateMetaTag('meta[name="description"]', description);
+    updateMetaTag('meta[property="og:title"]', title);
+    updateMetaTag('meta[property="og:description"]', description);
+    updateMetaTag('meta[name="twitter:title"]', title);
+    updateMetaTag('meta[name="twitter:description"]', description);
+
+    const canonicalHref = `${window.location.origin}${activeSeoPage ? activeSeoPage.path : '/'}`;
+    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.rel = 'canonical';
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.href = canonicalHref;
+
+    const faqEntities =
+      activeSeoPage && activeSeoPage.faqs.length > 0
+        ? activeSeoPage.faqs
+        : JORDAN_SOLAR_FAQS;
+    let faqScript = document.getElementById('faq-json-ld') as HTMLScriptElement | null;
+    if (!faqScript) {
+      faqScript = document.createElement('script');
+      faqScript.id = 'faq-json-ld';
+      faqScript.type = 'application/ld+json';
+      document.head.appendChild(faqScript);
+    }
+    faqScript.text = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqEntities.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    });
+  }, [activeSeoPage]);
+
   const result = useMemo(() => calculateSolarFeasibility(input), [input]);
 
-  const handleChangeInput = (patch: Partial<CalculatorInput>) => {
+  const handleChangeInput = useCallback((patch: Partial<CalculatorInput>) => {
     setInput((prev) => ({ ...prev, ...patch }));
-  };
+  }, []);
 
-  const scrollToCalculator = () => {
+  const scrollToCalculator = useCallback(() => {
     const el = document.getElementById('calculator');
     el?.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, []);
+
+  const handleNavigateSeoPath = useCallback(
+    (path: string) => {
+      const normalized = path.startsWith('/') ? path : `/${path}`;
+      navigate(normalized);
+      const matched = findSeoPageByPath(normalized);
+      if (matched) {
+        setInput((prev) => ({ ...prev, ...matched.presetInput }));
+        setActiveTab('summary');
+      } else if (normalized === '/') {
+        setInput((prev) => ({ ...prev, governorateId: 'amman' }));
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [navigate]
+  );
+
+  const handleOpenRoofMapTab = useCallback(() => {
+    setActiveTab('roof_map');
+    setTimeout(() => {
+      const el = document.getElementById('site-analyzer');
+      el?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+  }, []);
+
+  const handleUnlockPremiumReport = useCallback(
+    async (enteredCode: string): Promise<boolean> => {
+      const cleanCode = enteredCode.trim().toUpperCase();
+      if (!cleanCode) return false;
+
+      try {
+        if (isSupabaseConfigured && supabase) {
+          const { data, error } = await supabase.rpc('verify_and_consume_code', {
+            input_code: cleanCode,
+          });
+
+          if (error) {
+            console.error('خطأ في الاتصال بقاعدة البيانات:', error.message);
+            return false;
+          }
+
+          if (data === true) {
+            setIsPremiumUnlocked(true);
+            setIsReportModalOpen(false);
+            return true;
+          }
+
+          return false;
+        }
+
+        const res = await fetch('/api/orders/verify-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: cleanCode }),
+        });
+
+        const data = (await res.json()) as { valid?: boolean };
+        if (res.ok && data.valid) {
+          setIsPremiumUnlocked(true);
+          setIsReportModalOpen(false);
+          return true;
+        }
+
+        return false;
+      } catch (err) {
+        console.error('خطأ غير متوقع أثناء التحقق:', err);
+        return false;
+      }
+    },
+    []
+  );
 
   const handleOpenReportViewer = (personalization: ReportPersonalization) => {
     setReportPersonalization(personalization);
+    try {
+      localStorage.setItem('shams_report_personalization', JSON.stringify(personalization));
+    } catch {
+      // Ignore storage error
+    }
+    if (personalization.accessMode === 'cliq' || personalization.accessMode === 'code') {
+      setIsPremiumUnlocked(true);
+    }
     setIsReportModalOpen(false);
     setIsReportViewerOpen(true);
   };
@@ -90,44 +371,104 @@ export default function App() {
           </div>
         )}
 
-        <Navbar onOpenLeadModal={() => setIsLeadModalOpen(true)} />
+        <Navbar
+          onOpenLeadModal={() => setIsLeadModalOpen(true)}
+          onOpenRoofMapTab={handleOpenRoofMapTab}
+          onNavigateHome={() => handleNavigateSeoPath('/')}
+        />
 
         <main className="flex-1">
-          <HeroSection
-            onScrollToCalculator={scrollToCalculator}
-            onOpenReportModal={() => setIsReportModalOpen(true)}
-          />
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <>
+                  <HeroSection
+                    onScrollToCalculator={scrollToCalculator}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                    activeSeoPage={null}
+                    onNavigateSeoPath={handleNavigateSeoPath}
+                  />
 
-          <SolarCalculator
-            input={input}
-            onChangeInput={handleChangeInput}
-            result={result}
-            onOpenLeadModal={() => setIsLeadModalOpen(true)}
-            onOpenReportModal={() => setIsReportModalOpen(true)}
-          />
+                  <SolarCalculator
+                    input={input}
+                    onChangeInput={handleChangeInput}
+                    result={result}
+                    activeTab={activeTab}
+                    onTabChange={setActiveTab}
+                    onOpenLeadModal={() => setIsLeadModalOpen(true)}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                    isReportUnlocked={isPremiumUnlocked}
+                    reportClientName={reportPersonalization.customerName || undefined}
+                  />
 
-          <RoofSolarMapAnalyzer
-            input={input}
-            result={result}
-            onChangeInput={handleChangeInput}
-          />
+                  <EngineeringReportSection
+                    result={result}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                  />
 
-          <EngineeringReportSection
-            result={result}
-            onOpenReportModal={() => setIsReportModalOpen(true)}
-          />
+                  <EngineeringTrustSection
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                  />
 
-          <DistributionGuideSection
-            selectedGovernorateId={input.governorateId}
-            onSelectGovernorate={(govId) => handleChangeInput({ governorateId: govId })}
-          />
+                  <DistributionGuideSection
+                    selectedGovernorateId={input.governorateId}
+                    onSelectGovernorate={(govId) => handleChangeInput({ governorateId: govId })}
+                    onNavigateSeoPath={handleNavigateSeoPath}
+                  />
 
-          <FaqSection />
+                  <FaqSection activeSeoPage={null} />
+                </>
+              }
+            />
+
+            <Route
+              path="/solar/:citySlug"
+              element={
+                <GovernorateLandingPage
+                  input={input}
+                  onChangeInput={handleChangeInput}
+                  result={result}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                  onOpenLeadModal={() => setIsLeadModalOpen(true)}
+                  onOpenReportModal={() => setIsReportModalOpen(true)}
+                  onNavigateSeoPath={handleNavigateSeoPath}
+                  isReportUnlocked={isPremiumUnlocked}
+                  reportClientName={reportPersonalization.customerName || undefined}
+                />
+              }
+            />
+
+            <Route
+              path="/:seoSlug"
+              element={
+                <LegacyOrCostRoute
+                  onScrollToCalculator={scrollToCalculator}
+                  onOpenReportModal={() => setIsReportModalOpen(true)}
+                  onNavigateSeoPath={handleNavigateSeoPath}
+                  input={input}
+                  onChangeInput={handleChangeInput}
+                  result={result}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                  onOpenLeadModal={() => setIsLeadModalOpen(true)}
+                  isReportUnlocked={isPremiumUnlocked}
+                  reportClientName={reportPersonalization.customerName || undefined}
+                />
+              }
+            />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </main>
 
         <Footer
           onOpenLeadModal={() => setIsLeadModalOpen(true)}
           onOpenReportModal={() => setIsReportModalOpen(true)}
+          onNavigateSeoPath={handleNavigateSeoPath}
+          onUnlockPremiumReport={handleUnlockPremiumReport}
+          isPremiumUnlocked={isPremiumUnlocked}
         />
 
         <LeadQuoteModal
@@ -156,5 +497,13 @@ export default function App() {
         personalization={reportPersonalization}
       />
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }

@@ -90,6 +90,7 @@ interface RoofSolarMapAnalyzerProps {
   input: CalculatorInput;
   result: FullSolarFeasibilityResult;
   onChangeInput: (patch: Partial<CalculatorInput>) => void;
+  embedded?: boolean;
 }
 
 const AZIMUTH_PRESETS: Array<{ deg: number; labelAr: string; noteAr: string }> = [
@@ -886,49 +887,64 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   );
 };
 
-export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = (props) => {
+export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
+  embedded = false,
+  ...props
+}) => {
   const [consentGranted, setConsentGranted] = useState<boolean>(
     Boolean(props.input.siteLocation)
   );
 
+  const innerContent = (
+    <>
+      <div className={embedded ? 'mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3' : 'mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4'}>
+        <div>
+          <p className="text-xs font-semibold text-amber-700 mb-1 flex items-center gap-2">
+            <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>تحليل السطح والأقمار الصناعية</span>
+          </p>
+          <h3 className={embedded ? 'font-display text-lg sm:text-xl font-extrabold text-slate-900' : 'font-display text-2xl sm:text-3xl font-extrabold text-slate-900'}>
+            حدّد موقع منزلك لحساب الظل وزوايا الشمس ومساحة السطح
+          </h3>
+        </div>
+        <p className="text-xs text-slate-500 max-w-md">
+          انقر فوق سطح منزلك أو ابحث عن الحي لتحديث زاوية الميل والاتجاه والفاقد وتطبيقها فوراً على الحاسبة والتقرير المفصل.
+        </p>
+      </div>
+
+      {MAPS_API_KEY ? (
+        <APIProvider
+          apiKey={MAPS_API_KEY}
+          language="ar"
+          region="JO"
+          libraries={['places', 'marker']}
+        >
+          <InnerMapWorkspace
+            {...props}
+            consentGranted={consentGranted}
+            onGrantConsent={() => setConsentGranted(true)}
+            onRevokeConsent={() => setConsentGranted(false)}
+          />
+        </APIProvider>
+      ) : (
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-600">
+          مفتاح خرائط جوجل غير متاح في بيئة التشغيل الحالية. يمكنك استخدام حاسبة الجدوى والتقرير الهندسي بالبيانات المحلية للمحافظة.
+        </div>
+      )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+        {innerContent}
+      </div>
+    );
+  }
+
   return (
     <section id="site-analyzer" className="py-12 sm:py-16 bg-white border-y border-slate-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold text-amber-700 mb-1.5 flex items-center gap-2">
-              <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>تحليل السطح والأقمار الصناعية</span>
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              حدّد موقع منزلك لحساب الظل وزوايا الشمس ومساحة السطح
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 max-w-md">
-            انقر فوق سطح منزلك أو ابحث عن الحي لتحديث زاوية الميل والاتجاه والفاقد وتطبيقها فوراً على الحاسبة والتقرير المفصل.
-          </p>
-        </div>
-
-        {MAPS_API_KEY ? (
-          <APIProvider
-            apiKey={MAPS_API_KEY}
-            language="ar"
-            region="JO"
-            libraries={['places', 'marker']}
-          >
-            <InnerMapWorkspace
-              {...props}
-              consentGranted={consentGranted}
-              onGrantConsent={() => setConsentGranted(true)}
-              onRevokeConsent={() => setConsentGranted(false)}
-            />
-          </APIProvider>
-        ) : (
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-600">
-            مفتاح خرائط جوجل غير متاح في بيئة التشغيل الحالية. يمكنك استخدام حاسبة الجدوى والتقرير الهندسي بالبيانات المحلية للمحافظة.
-          </div>
-        )}
-      </div>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">{innerContent}</div>
     </section>
   );
 };

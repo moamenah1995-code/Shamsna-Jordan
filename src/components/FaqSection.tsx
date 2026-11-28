@@ -1,9 +1,27 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { JORDAN_SOLAR_FAQS } from '../data/jordanSolarData';
+import type { SeoPageConfig } from '../data/seoPages';
 
-export const FaqSection: React.FC = () => {
-  const [openId, setOpenId] = useState<string>(JORDAN_SOLAR_FAQS[0].id);
+interface FaqSectionProps {
+  activeSeoPage?: SeoPageConfig | null;
+}
+
+export const FaqSection: React.FC<FaqSectionProps> = ({ activeSeoPage }) => {
+  const localFaqs =
+    activeSeoPage?.faqs.map((f, idx) => ({
+      id: `local-${activeSeoPage.slug}-${idx}`,
+      question: f.question,
+      answer: f.answer,
+      isLocal: true,
+    })) ?? [];
+
+  const allFaqs = [
+    ...localFaqs,
+    ...JORDAN_SOLAR_FAQS.map((item) => ({ ...item, isLocal: false })),
+  ];
+
+  const [openId, setOpenId] = useState<string>(allFaqs[0]?.id ?? '');
 
   const toggleItem = (id: string) => {
     setOpenId((prev) => (prev === id ? '' : id));
@@ -17,7 +35,9 @@ export const FaqSection: React.FC = () => {
             إجابات هندسية وقانونية واضحة
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-            أسئلة شائعة حول الطاقة الشمسية في الأردن
+            {activeSeoPage
+              ? `أسئلة شائعة: ${activeSeoPage.navLabelAr}`
+              : 'أسئلة شائعة حول الطاقة الشمسية في الأردن'}
           </h2>
           <p className="text-sm sm:text-base text-slate-600 mt-2">
             كل ما تحتاج معرفته عن صافي الفوترة، مساحات الأسطح، الغبار والأداء الشتوي، وإجراءات شركات التوزيع.
@@ -25,10 +45,10 @@ export const FaqSection: React.FC = () => {
         </div>
 
         <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl bg-white overflow-hidden">
-          {JORDAN_SOLAR_FAQS.map((item) => {
+          {allFaqs.map((item) => {
             const isOpen = openId === item.id;
             return (
-              <div key={item.id}>
+              <div key={item.id} className={item.isLocal ? 'bg-amber-50/25' : ''}>
                 <button
                   type="button"
                   onClick={() => toggleItem(item.id)}
