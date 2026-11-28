@@ -1,0 +1,6 @@
+{
+  "name": "حاسبة الطاقة الشمسية في الأردن",
+  "description": "منصة هندسية ومالية متخصصة لحساب حجم نظام الطاقة الشمسية، التكلفة التقديرية بالدينار الأردني، وفترة الاسترداد في جميع محافظات الأردن.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
