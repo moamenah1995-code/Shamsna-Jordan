@@ -116,19 +116,15 @@ export const ElectricityCostComparisonChart: React.FC<ElectricityCostComparisonC
     [projections]
   );
 
-  const crossoverYear = useMemo(() => {
-    const hit = projections.find(
-      (p) => p.year >= 1 && p.cumulativeCostWithoutSolarJod >= p.cumulativeCostWithSolarJod
-    );
-    return hit?.year ?? breakEvenYear ?? 4;
-  }, [projections, breakEvenYear]);
-
   const crossoverPoint = useMemo(
     () =>
-      projections.find((p) => p.year === crossoverYear) ??
-      projections[projections.length - 1],
-    [projections, crossoverYear]
+      projections.find(
+        (p) => p.year >= 1 && p.cumulativeCostWithoutSolarJod >= p.cumulativeCostWithSolarJod
+      ) ?? null,
+    [projections]
   );
+
+  const crossoverYear = crossoverPoint?.year ?? breakEvenYear ?? null;
 
   const year25Row = projections[projections.length - 1];
   const activePoint = useMemo(() => {
@@ -287,7 +283,7 @@ export const ElectricityCostComparisonChart: React.FC<ElectricityCostComparisonC
           {chartMode === 'cumulative' ? (
             <AreaChart
               data={projections}
-              margin={{ top: 22, right: 16, left: 6, bottom: 8 }}
+              margin={{ top: 28, right: 20, left: 10, bottom: 8 }}
               onMouseMove={(state) => {
                 const labelVal = state?.activeLabel;
                 if (labelVal !== undefined && labelVal !== null) {
@@ -326,19 +322,21 @@ export const ElectricityCostComparisonChart: React.FC<ElectricityCostComparisonC
                 }
               />
               <Tooltip content={<CostComparisonTooltip mode="cumulative" />} />
-              <ReferenceLine
-                x={crossoverYear}
-                stroke="#d97706"
-                strokeWidth={1.75}
-                strokeDasharray="4 4"
-                label={{
-                  value: `نقطة تقاطع التوفير (Break-even): سنة ${crossoverYear}`,
-                  position: 'top',
-                  fill: '#b45309',
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}
-              />
+              {crossoverPoint && crossoverYear !== null && (
+                <ReferenceLine
+                  x={crossoverPoint.year}
+                  stroke="#d97706"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  label={{
+                    value: `Break-even (السنة ${crossoverYear})`,
+                    position: crossoverPoint.year <= 12 ? 'insideTopRight' : 'insideTopLeft',
+                    fill: '#b45309',
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                />
+              )}
               <Area
                 type="monotone"
                 dataKey="cumulativeCostWithoutSolarJod"
