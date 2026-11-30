@@ -32,6 +32,7 @@ import {
   CalculatorInput,
   FullSolarFeasibilityResult,
   SiteLocationInfo,
+  SiteWeatherSnapshot,
   estimateOrientationEfficiency,
   formatNumber,
 } from '../utils/calculatorEngine';
@@ -42,7 +43,9 @@ interface SolarAnalyzeResponse {
   lat: number;
   lng: number;
   formattedAddress: string;
+  municipalityAr?: string | null;
   plusCode: string | null;
+  weather?: SiteWeatherSnapshot | null;
   nearestGovernorate: {
     id: string;
     nameAr: string;
@@ -278,6 +281,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
 
         onChangeInput({
           governorateId: data.nearestGovernorate.id,
+          municipalityAr: data.municipalityAr || input.municipalityAr,
           tiltDeg: data.astronomy.optimalAnnualTiltDeg,
           availableRoofAreaM2:
             detectedArea && detectedArea > 15 ? detectedArea : input.availableRoofAreaM2,
@@ -285,9 +289,11 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
             lat,
             lng,
             addressAr: resolvedAddress,
+            municipalityAr: data.municipalityAr ?? null,
             source,
             buildingAreaM2: detectedArea,
             solarApiSunshineHours: data.solarPotential?.maxSunshineHoursPerYear ?? null,
+            weather: data.weather ?? null,
           },
         });
       } catch {
@@ -773,6 +779,9 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                 onChange={(e) => onChangeInput({ shadingLossPct: Number(e.target.value) })}
                 className="w-full accent-amber-600 cursor-pointer"
               />
+              <p className="text-[11px] text-slate-500 mt-1">
+                يمكنك حساب هذه النسبة آلياً عبر تبويب «محاكي الظلال» بمحاكاة خزانات المياه والأبنية المجاورة.
+              </p>
             </div>
 
             {/* Roof Area Check */}

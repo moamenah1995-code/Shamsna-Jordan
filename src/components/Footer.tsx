@@ -207,6 +207,20 @@ export const Footer: React.FC<FooterProps> = ({
                   {page.navLabelAr}
                 </Link>
               ))}
+              <Link
+                to="/pro-calculator"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+              >
+                الحاسبة المطوّرة المستقلة
+              </Link>
+              <Link
+                to="/engineer"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-slate-300 hover:text-amber-400 transition-colors"
+              >
+                نظام المهندس الشمسي
+              </Link>
             </div>
           </div>
         </div>

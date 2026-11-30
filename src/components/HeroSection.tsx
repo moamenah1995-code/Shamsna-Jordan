@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDownLeft, CheckCircle2, RotateCcw, Sun } from 'lucide-react';
+import { ArrowDownLeft, CheckCircle2, RotateCcw, Sun, Wrench } from 'lucide-react';
 import type { SeoPageConfig } from '../data/seoPages';
 
 interface HeroSectionProps {
@@ -7,6 +7,7 @@ interface HeroSectionProps {
   onOpenReportModal: () => void;
   activeSeoPage: SeoPageConfig | null;
   onNavigateSeoPath: (path: string) => void;
+  onNavigateEngineer?: () => void;
 }
 
 const QUICK_SEO_LINKS: Array<{ path: string; label: string }> = [
@@ -24,6 +25,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenReportModal,
   activeSeoPage,
   onNavigateSeoPath,
+  onNavigateEngineer,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -87,22 +89,33 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={onScrollToCalculator}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm sm:text-base font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                  className="inline-flex items-center gap-2 px-5 py-3 text-sm sm:text-base font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
                 >
                   <span>احسب نظامك الآن</span>
                   <ArrowDownLeft className="w-4 h-4" aria-hidden="true" />
                 </button>
 
+                {onNavigateEngineer && (
+                  <button
+                    type="button"
+                    onClick={onNavigateEngineer}
+                    className="inline-flex items-center gap-2 px-4 py-3 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Wrench className="w-4 h-4 text-amber-400" aria-hidden="true" />
+                    <span>نظام المهندس الشمسي (5 مراحل)</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={onOpenReportModal}
-                  className="px-4 py-3 text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3.5 py-3 text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  إصدار التقرير الهندسي المفصل (PDF)
+                  تقرير PDF المفصل
                 </button>
               </div>
 
@@ -165,6 +178,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <img
                   src="/src/assets/images/hero_jordan_solar_1795740565162.jpg"
                   alt="منظومة ألواح شمسية حديثة مركبة على سطح منزل حجري في عمّان، الأردن"
+                  width={1200}
+                  height={675}
+                  decoding="async"
+                  fetchPriority="high"
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}
                   className="w-full h-full object-cover"

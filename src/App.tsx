@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -8,20 +8,15 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
-import {
-  DetailedSolarReport,
-  ReportPersonalization,
-} from './components/DetailedSolarReport';
+import type { ReportPersonalization } from './components/DetailedSolarReport';
 import { DistributionGuideSection } from './components/DistributionGuideSection';
 import { EngineeringReportSection } from './components/EngineeringReportSection';
 import { EngineeringTrustSection } from './components/EngineeringTrustSection';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
-import { GovernorateLandingPage } from './components/GovernorateLandingPage';
 import { HeroSection } from './components/HeroSection';
-import { LeadQuoteModal } from './components/LeadQuoteModal';
 import { Navbar } from './components/Navbar';
-import { ReportOrderModal } from './components/ReportOrderModal';
+import { SEOHead } from './components/SEOHead';
 import { SolarAdvisorChat } from './components/SolarAdvisorChat';
 import { CalculatorResultTab, SolarCalculator } from './components/SolarCalculator';
 import { JORDAN_SOLAR_FAQS } from './data/jordanSolarData';
@@ -33,6 +28,29 @@ import {
 import { CalculatorInput, calculateSolarFeasibility } from './utils/calculatorEngine';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 
+const DetailedSolarReport = lazy(() =>
+  import('./components/DetailedSolarReport').then((m) => ({ default: m.DetailedSolarReport }))
+);
+const ReportOrderModal = lazy(() =>
+  import('./components/ReportOrderModal').then((m) => ({ default: m.ReportOrderModal }))
+);
+const LeadQuoteModal = lazy(() =>
+  import('./components/LeadQuoteModal').then((m) => ({ default: m.LeadQuoteModal }))
+);
+const GovernorateLandingPage = lazy(() =>
+  import('./components/GovernorateLandingPage').then((m) => ({
+    default: m.GovernorateLandingPage,
+  }))
+);
+const SolarEngineerWizard = lazy(() =>
+  import('./components/SolarEngineerWizard').then((m) => ({ default: m.SolarEngineerWizard }))
+);
+const StandaloneSolarCalculatorPage = lazy(() =>
+  import('./features/standaloneSolarSystem/StandaloneSolarCalculatorPage').then((m) => ({
+    default: m.StandaloneSolarCalculatorPage,
+  }))
+);
+
 const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   inputMode: 'bill',
   monthlyBillJod: 120,
@@ -40,7 +58,7 @@ const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   governorateId: 'amman',
   sector: 'residential_subsidized',
   mountingType: 'rooftop',
-  panelWattage: 580,
+  panelWattage: 610,
   billingScheme: 'net_billing',
   selfConsumptionRatioPct: 38,
   coverageTargetPct: 100,
@@ -50,14 +68,19 @@ const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   shadingLossPct: 0,
   availableRoofAreaM2: null,
   siteLocation: null,
+  municipalityAr: 'أمانة عمّان الكبرى',
+  roofStructureType: 'concrete',
+  contractualPhase: '1_phase',
+  obstacles: ['parapet', 'water_tank'],
 };
 
-function updateMetaTag(selector: string, content: string) {
-  const el = document.querySelector<HTMLMetaElement>(selector);
-  if (el) {
-    el.content = content;
-  }
-}
+const RouteLoadingFallback = () => (
+  <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
+    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-semibold text-slate-600">
+      جاري تحميل الصفحة...
+    </div>
+  </div>
+);
 
 interface LegacyOrCostRouteProps {
   onScrollToCalculator: () => void;
@@ -105,6 +128,7 @@ const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
         onOpenReportModal={onOpenReportModal}
         activeSeoPage={matchedCostPage}
         onNavigateSeoPath={onNavigateSeoPath}
+        onNavigateEngineer={() => onNavigateSeoPath('/engineer')}
       />
 
       <SolarCalculator
@@ -204,53 +228,54 @@ function AppContent() {
     }
   }, [activeSeoPage]);
 
-  // Sync document head metadata, canonical URL, and Schema.org FAQPage JSON-LD
-  useEffect(() => {
-    const title = activeSeoPage ? activeSeoPage.metaTitle : DEFAULT_SEO_META.metaTitle;
-    const description = activeSeoPage
-      ? activeSeoPage.metaDescription
-      : DEFAULT_SEO_META.metaDescription;
+  const isEngineerRoute = location.pathname === '/engineer';
+  const isProCalculatorRoute = location.pathname === '/pro-calculator';
+  const isCityLandingRoute = location.pathname.startsWith('/solar/');
 
-    document.title = title;
-    updateMetaTag('meta[name="description"]', description);
-    updateMetaTag('meta[property="og:title"]', title);
-    updateMetaTag('meta[property="og:description"]', description);
-    updateMetaTag('meta[name="twitter:title"]', title);
-    updateMetaTag('meta[name="twitter:description"]', description);
+  const headTitle = isProCalculatorRoute
+    ? 'الحاسبة الحسابية والهندسية المستقلة للطاقة الشمسية | شمسنا الأردن'
+    : isEngineerRoute
+      ? 'نظام المهندس المختص لتصميم وتركيب الطاقة الشمسية في الأردن | شمسنا الأردن'
+      : activeSeoPage
+        ? activeSeoPage.metaTitle
+        : DEFAULT_SEO_META.metaTitle;
 
-    const canonicalHref = `${window.location.origin}${activeSeoPage ? activeSeoPage.path : '/'}`;
-    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonicalEl) {
-      canonicalEl = document.createElement('link');
-      canonicalEl.rel = 'canonical';
-      document.head.appendChild(canonicalEl);
-    }
-    canonicalEl.href = canonicalHref;
+  const headDescription = isProCalculatorRoute
+    ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
+    : isEngineerRoute
+      ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
+      : activeSeoPage
+        ? activeSeoPage.metaDescription
+        : DEFAULT_SEO_META.metaDescription;
 
-    const faqEntities =
+  const headCanonicalPath = isProCalculatorRoute
+    ? '/pro-calculator'
+    : isEngineerRoute
+      ? '/engineer'
+      : activeSeoPage
+        ? activeSeoPage.path
+        : '/';
+
+  const headFaqs = useMemo(
+    () =>
       activeSeoPage && activeSeoPage.faqs.length > 0
         ? activeSeoPage.faqs
-        : JORDAN_SOLAR_FAQS;
-    let faqScript = document.getElementById('faq-json-ld') as HTMLScriptElement | null;
-    if (!faqScript) {
-      faqScript = document.createElement('script');
-      faqScript.id = 'faq-json-ld';
-      faqScript.type = 'application/ld+json';
-      document.head.appendChild(faqScript);
-    }
-    faqScript.text = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqEntities.map((faq) => ({
-        '@type': 'Question',
-        name: faq.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: faq.answer,
-        },
-      })),
-    });
-  }, [activeSeoPage]);
+        : JORDAN_SOLAR_FAQS,
+    [activeSeoPage]
+  );
+
+  const headServiceContext = useMemo(
+    () => ({
+      name: isProCalculatorRoute
+        ? 'الحاسبة الهندسية والمالية المستقلة للطاقة الشمسية في الأردن – شمسنا الأردن'
+        : isEngineerRoute
+          ? 'نظام المهندس المختص لدراسة وتصميم وتركيب الطاقة الشمسية في الأردن'
+          : 'شمسنا الأردن للدراسات الهندسية وتقييم أنظمة الطاقة الشمسية',
+      description: headDescription,
+      areaServed: 'Jordan',
+    }),
+    [isProCalculatorRoute, isEngineerRoute, headDescription]
+  );
 
   const result = useMemo(() => calculateSolarFeasibility(input), [input]);
 
@@ -279,13 +304,47 @@ function AppContent() {
     [navigate]
   );
 
+  const handleNavigateEngineer = useCallback(() => {
+    navigate('/engineer');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigate]);
+
+  const handleNavigateProCalculator = useCallback(() => {
+    navigate('/pro-calculator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigate]);
+
+  const handleNavigateSection = useCallback(
+    (sectionId: string) => {
+      if (location.pathname === '/engineer' || location.pathname === '/pro-calculator') {
+        navigate('/');
+        setTimeout(() => {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+        }, 80);
+      } else {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }
+    },
+    [location.pathname, navigate]
+  );
+
   const handleOpenRoofMapTab = useCallback(() => {
+    if (location.pathname === '/engineer' || location.pathname === '/pro-calculator') {
+      navigate('/');
+      setTimeout(() => {
+        setActiveTab('roof_map');
+        setTimeout(() => {
+          document.getElementById('site-analyzer')?.scrollIntoView({ behavior: 'smooth' });
+        }, 60);
+      }, 60);
+      return;
+    }
     setActiveTab('roof_map');
     setTimeout(() => {
       const el = document.getElementById('site-analyzer');
       el?.scrollIntoView({ behavior: 'smooth' });
     }, 50);
-  }, []);
+  }, [location.pathname, navigate]);
 
   const handleUnlockPremiumReport = useCallback(
     async (enteredCode: string): Promise<boolean> => {
@@ -350,6 +409,15 @@ function AppContent() {
 
   return (
     <>
+      {!isCityLandingRoute && (
+        <SEOHead
+          title={headTitle}
+          description={headDescription}
+          canonicalPath={headCanonicalPath}
+          faqs={headFaqs}
+          serviceContext={headServiceContext}
+        />
+      )}
       <div className="no-print min-h-screen flex flex-col bg-slate-50 text-slate-900">
         {gmpQuotaExceeded && (
           <div
@@ -375,6 +443,11 @@ function AppContent() {
           onOpenLeadModal={() => setIsLeadModalOpen(true)}
           onOpenRoofMapTab={handleOpenRoofMapTab}
           onNavigateHome={() => handleNavigateSeoPath('/')}
+          onNavigateEngineer={handleNavigateEngineer}
+          onNavigateProCalculator={handleNavigateProCalculator}
+          onNavigateSection={handleNavigateSection}
+          isEngineerRoute={isEngineerRoute}
+          isProCalculatorRoute={isProCalculatorRoute}
         />
 
         <main className="flex-1">
@@ -388,6 +461,7 @@ function AppContent() {
                     onOpenReportModal={() => setIsReportModalOpen(true)}
                     activeSeoPage={null}
                     onNavigateSeoPath={handleNavigateSeoPath}
+                    onNavigateEngineer={handleNavigateEngineer}
                   />
 
                   <SolarCalculator
@@ -423,20 +497,49 @@ function AppContent() {
             />
 
             <Route
+              path="/pro-calculator"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <StandaloneSolarCalculatorPage
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                  />
+                </Suspense>
+              }
+            />
+
+            <Route
+              path="/engineer"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SolarEngineerWizard
+                    input={input}
+                    onChangeInput={handleChangeInput}
+                    result={result}
+                    onOpenLeadModal={() => setIsLeadModalOpen(true)}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                  />
+                </Suspense>
+              }
+            />
+
+            <Route
               path="/solar/:citySlug"
               element={
-                <GovernorateLandingPage
-                  input={input}
-                  onChangeInput={handleChangeInput}
-                  result={result}
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                  onOpenLeadModal={() => setIsLeadModalOpen(true)}
-                  onOpenReportModal={() => setIsReportModalOpen(true)}
-                  onNavigateSeoPath={handleNavigateSeoPath}
-                  isReportUnlocked={isPremiumUnlocked}
-                  reportClientName={reportPersonalization.customerName || undefined}
-                />
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <GovernorateLandingPage
+                    input={input}
+                    onChangeInput={handleChangeInput}
+                    result={result}
+                    activeTab={activeTab}
+                    onTabChange={setActiveTab}
+                    onOpenLeadModal={() => setIsLeadModalOpen(true)}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                    onNavigateSeoPath={handleNavigateSeoPath}
+                    isReportUnlocked={isPremiumUnlocked}
+                    reportClientName={reportPersonalization.customerName || undefined}
+                  />
+                </Suspense>
               }
             />
 
@@ -471,31 +574,51 @@ function AppContent() {
           isPremiumUnlocked={isPremiumUnlocked}
         />
 
-        <LeadQuoteModal
-          isOpen={isLeadModalOpen}
-          onClose={() => setIsLeadModalOpen(false)}
-          result={result}
-          mountingType={input.mountingType}
-        />
+        {isLeadModalOpen && (
+          <Suspense fallback={null}>
+            <LeadQuoteModal
+              isOpen={isLeadModalOpen}
+              onClose={() => setIsLeadModalOpen(false)}
+              result={result}
+              mountingType={input.mountingType}
+            />
+          </Suspense>
+        )}
 
-        <ReportOrderModal
-          isOpen={isReportModalOpen}
-          onClose={() => setIsReportModalOpen(false)}
-          result={result}
-          onOpenReportViewer={handleOpenReportViewer}
-        />
+        {isReportModalOpen && (
+          <Suspense fallback={null}>
+            <ReportOrderModal
+              isOpen={isReportModalOpen}
+              onClose={() => setIsReportModalOpen(false)}
+              result={result}
+              onOpenReportViewer={handleOpenReportViewer}
+            />
+          </Suspense>
+        )}
 
         <SolarAdvisorChat result={result} />
       </div>
 
-      <DetailedSolarReport
-        isOpen={isReportViewerOpen}
-        onClose={() => setIsReportViewerOpen(false)}
-        result={result}
-        sector={input.sector}
-        mountingType={input.mountingType}
-        personalization={reportPersonalization}
-      />
+      {isReportViewerOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl px-6 py-4 text-sm font-bold text-slate-900">
+                جاري تجهيز التقرير الهندسي المفصل (PDF)...
+              </div>
+            </div>
+          }
+        >
+          <DetailedSolarReport
+            isOpen={isReportViewerOpen}
+            onClose={() => setIsReportViewerOpen(false)}
+            result={result}
+            sector={input.sector}
+            mountingType={input.mountingType}
+            personalization={reportPersonalization}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

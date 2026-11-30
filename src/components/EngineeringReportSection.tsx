@@ -145,6 +145,10 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                 <img
                   src="/src/assets/images/report_engineering_preview_1795740566128.jpg"
                   alt="نموذج التقرير الهندسي والمالي لمخطط الألواح الشمسية ومنحنى العائد"
+                  width={800}
+                  height={533}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}
                   className="w-full h-full object-cover"

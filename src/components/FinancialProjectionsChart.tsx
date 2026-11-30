@@ -63,10 +63,20 @@ const ChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
           </div>
           <div className="flex items-center justify-between gap-4">
             <span className="text-slate-600">التوفير السنوي الصافي:</span>
-            <span className="font-mono-num font-semibold text-slate-800">
+            <span
+              className={`font-mono-num font-semibold ${
+                row.annualSavingsJod >= 0 ? 'text-slate-800' : 'text-amber-700'
+              }`}
+            >
               {formatJod(row.annualSavingsJod)} د.أ
             </span>
           </div>
+          {row.replacementCostJod && row.replacementCostJod > 0 ? (
+            <div className="flex items-center justify-between gap-4 text-[11px] text-amber-800">
+              <span>استبدال السنة 12:</span>
+              <span className="font-mono-num font-bold">-{formatJod(row.replacementCostJod)} د.أ</span>
+            </div>
+          ) : null}
         </>
       )}
       <div className="flex items-center justify-between gap-4">
@@ -146,8 +156,8 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
             التحليل المالي وتدهور الألواح على مدار 25 سنة
           </h3>
           <p className="text-xs text-slate-500 mt-1 tabular-nums">
-            يشمل معامل التدهور السنوي القياسي للألواح (0.5% سنوياً)، الصيانة الدورية، وصيانة العاكس
-            {isHybrid ? ' + تحديث البطارية' : ''} في السنة 12
+            يشمل التدهور السنوي (0.5%)، صيانة وغسيل (12 د.أ/kWp سنوياً)، واستبدال العاكس في السنة 12 (95 د.أ/kW)
+            {isHybrid ? ' + استبدال البطاريات (140 د.أ/kWh)' : ''}
           </p>
         </div>
 
@@ -407,7 +417,7 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
                         السنة {row.year}
                         {isYear12 && (
                           <span className="text-[11px] font-medium text-amber-700 mr-1.5">
-                            ({isHybrid ? 'عاكس + بطارية' : 'صيانة عاكس'})
+                            ({isHybrid ? 'استبدال عاكس + بطارية' : 'استبدال عاكس'})
                           </span>
                         )}
                       </td>
@@ -417,7 +427,11 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
                       <td className="py-2.5 px-3 font-mono-num font-medium text-slate-800">
                         {formatJod(row.generationKwh)}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-num text-emerald-700 font-semibold">
+                      <td
+                        className={`py-2.5 px-3 font-mono-num font-semibold ${
+                          row.annualSavingsJod >= 0 ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
                         {formatJod(row.annualSavingsJod)} د.أ
                       </td>
                       <td className="py-2.5 px-3 font-mono-num text-slate-700">

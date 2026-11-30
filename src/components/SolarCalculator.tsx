@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import {
   AlertTriangle,
   BatteryCharging,
   Building2,
   Calculator,
   CheckCircle2,
+  Factory,
   FileText,
   Home,
   Info,
@@ -13,6 +14,9 @@ import {
   MapPin,
   Maximize2,
   Send,
+  ShieldAlert,
+  ShieldCheck,
+  Sun,
   Zap,
 } from 'lucide-react';
 import {
@@ -35,12 +39,19 @@ import {
   formatNumber,
   suggestBatteryCapacity,
 } from '../utils/calculatorEngine';
-import { RoofSolarMapAnalyzer } from './RoofSolarMapAnalyzer';
-import { FinancialProjectionsChart } from './FinancialProjectionsChart';
+const RoofSolarMapAnalyzer = lazy(() =>
+  import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
+);
+const RoofShadingSimulator = lazy(() =>
+  import('./RoofShadingSimulator').then((m) => ({ default: m.RoofShadingSimulator }))
+);
+const FinancialProjectionsChart = lazy(() =>
+  import('./FinancialProjectionsChart').then((m) => ({ default: m.FinancialProjectionsChart }))
+);
 import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart';
 import { SolarPdfReport } from './SolarPdfReport';
 
-export type CalculatorResultTab = 'summary' | 'financial' | 'roof_map';
+export type CalculatorResultTab = 'summary' | 'financial' | 'roof_map' | 'shading_sim';
 
 interface SolarCalculatorProps {
   input: CalculatorInput;
@@ -73,14 +84,27 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     }
   }, [initialGovernorate]); // eslint-disable-line react-hooks/exhaustive-deps
   const isBillMode = input.inputMode === 'bill';
-  const billPresets = [60, 110, 180, 350, 600];
-  const kwhPresets = [450, 750, 1100, 1800, 3000];
+  const isIndustrial = input.sector === 'industrial';
+  const billPresets = isIndustrial ? [350, 600, 1000, 1500, 2500] : [60, 110, 180, 350, 600];
+  const kwhPresets = isIndustrial ? [2000, 4000, 8000, 12000, 20000] : [450, 750, 1100, 1800, 3000];
   const coveragePresets = [70, 85, 100];
-  const recommendedBatteryKwh = suggestBatteryCapacity(result.monthlyKwh);
+  const recommendedBatteryKwh = suggestBatteryCapacity(
+    result.monthlyKwh,
+    result.systemArchitecture
+  );
   const batteryPresets: Array<{ kwh: number; tierAr: string; noteAr: string }> = [
     { kwh: 5, tierAr: 'اقتصادي', noteAr: 'أحمال أساسية' },
     { kwh: 10, tierAr: 'قياسي', noteAr: 'استهلاك ليلي كامل' },
     { kwh: 15, tierAr: 'متكامل', noteAr: 'منازل كبيرة وتكييف' },
+    ...(recommendedBatteryKwh > 15
+      ? [
+          {
+            kwh: recommendedBatteryKwh,
+            tierAr: result.systemArchitecture === 'off_grid' ? 'استقلالية 1.5–2 يوم' : 'سعة عالية',
+            noteAr: 'مقترح للاستهلاك',
+          },
+        ]
+      : []),
   ];
 
   const handleModeSwitch = (mode: InputMode) => {
@@ -111,23 +135,24 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
   const handleArchitectureChange = (arch: SystemArchitecture) => {
     if (arch === result.systemArchitecture) return;
-    if (arch === 'hybrid') {
-      const targetBattery = input.batteryKwh ?? recommendedBatteryKwh;
+    if (arch === 'hybrid' || arch === 'off_grid') {
+      const targetBattery =
+        input.batteryKwh ?? suggestBatteryCapacity(result.monthlyKwh, arch);
       const usable = computeBatteryUsableKwh(targetBattery);
-      const boostedSelf = computeHybridSelfSufficiencyPct(
-        result.monthlyKwh,
-        usable,
-        input.sector
-      );
+      const boostedSelf =
+        arch === 'off_grid'
+          ? 100
+          : computeHybridSelfSufficiencyPct(result.monthlyKwh, usable, input.sector);
       onChangeInput({
-        systemArchitecture: 'hybrid',
+        systemArchitecture: arch,
         batteryKwh: targetBattery,
         selfConsumptionRatioPct: boostedSelf,
       });
     } else {
       onChangeInput({
         systemArchitecture: 'on_grid',
-        selfConsumptionRatioPct: input.sector === 'commercial' ? 55 : 38,
+        selfConsumptionRatioPct:
+          input.sector === 'industrial' ? 72 : input.sector === 'commercial' ? 55 : 38,
       });
     }
   };
@@ -135,7 +160,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   const handleSectorChange = (sectorId: SectorType) => {
     const patch: Partial<CalculatorInput> = { sector: sectorId };
     if (result.systemArchitecture === 'on_grid') {
-      patch.selfConsumptionRatioPct = sectorId === 'commercial' ? 55 : 38;
+      patch.selfConsumptionRatioPct =
+        sectorId === 'industrial' ? 72 : sectorId === 'commercial' ? 55 : 38;
     }
     onChangeInput(patch);
   };
@@ -246,7 +272,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   id="consumption-input"
                   type="number"
                   min={isBillMode ? 10 : 100}
-                  max={isBillMode ? 3000 : 20000}
+                  max={isBillMode ? 15000 : 120000}
                   step={isBillMode ? 5 : 25}
                   value={isBillMode ? input.monthlyBillJod : input.monthlyKwh}
                   onChange={(e) => {
@@ -268,12 +294,12 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 type="range"
                 aria-label={isBillMode ? 'شريط تحديد قيمة الفاتورة' : 'شريط تحديد الاستهلاك'}
                 min={isBillMode ? 20 : 150}
-                max={isBillMode ? 1000 : 5000}
-                step={isBillMode ? 5 : 25}
+                max={isBillMode ? (isIndustrial ? 3000 : 1000) : isIndustrial ? 25000 : 5000}
+                step={isBillMode ? (isIndustrial ? 25 : 5) : isIndustrial ? 100 : 25}
                 value={
                   isBillMode
-                    ? Math.min(1000, Math.max(20, input.monthlyBillJod))
-                    : Math.min(5000, Math.max(150, input.monthlyKwh))
+                    ? Math.min(isIndustrial ? 3000 : 1000, Math.max(20, input.monthlyBillJod))
+                    : Math.min(isIndustrial ? 25000 : 5000, Math.max(150, input.monthlyKwh))
                 }
                 onChange={(e) => {
                   const val = Number(e.target.value);
@@ -340,6 +366,17 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 </span>{' '}
                 جنوباً
               </p>
+
+              {(input.governorateId === 'aqaba' || result.governorate.isCoastalMarine) && (
+                <div className="mt-2.5 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950">
+                  <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong className="font-bold">تنبيه العقبة الساحلي:</strong> يُشترط استخدام براغي ومرابط{' '}
+                    <strong className="font-mono-num">SS316</strong> المقاومة للملوحة والتآكل البحري بدلاً من{' '}
+                    <span className="font-mono-num">SS304</span>، مع جلفنة <span className="font-mono-num">HDG ≥ 85µm</span>.
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* 4. Sector Selector */}
@@ -363,7 +400,9 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     >
                       <div>
                         <div className="text-sm font-bold flex items-center gap-2">
-                          {sec.id === 'commercial' ? (
+                          {sec.id === 'industrial' ? (
+                            <Factory className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                          ) : sec.id === 'commercial' ? (
                             <Building2 className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
                           ) : (
                             <Home className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
@@ -382,6 +421,12 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   );
                 })}
               </div>
+
+              {isIndustrial && (
+                <div className="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
+                  <strong className="text-slate-900">ملاحظة هندسية للمصانع:</strong> يغطي الحساب استهلاك الطاقة الفعالة (<span className="font-mono-num">kWh</span>) والرسوم الثابتة فقط، ولا يشمل تعرفة الحمل الأقصى (<span className="font-mono-num">Maximum Demand Charge</span> — د.أ/كيلوواط شهرياً) أو غرامات معامل القدرة (<span className="font-mono-num">PF &lt; 0.90</span>)؛ لأن الطاقة الشمسية لا تخفّض الحمل الأقصى المسائي إلا بوجود بطاريات.
+                </div>
+              )}
             </div>
 
             {/* 5. EMRC Net Billing vs Net Metering + Daytime Self-Consumption + Target Coverage */}
@@ -392,67 +437,77 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     4. آلية المحاسبة (EMRC الأردن)
                   </label>
                   <span className="text-[11px] font-mono-num text-slate-500">
-                    {result.billingScheme === 'net_billing'
-                      ? `تصدير: ${Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh`
-                      : 'مقاصة 1:1'}
+                    {result.systemArchitecture === 'off_grid'
+                      ? 'مستقل عن الشبكة'
+                      : result.billingScheme === 'net_billing'
+                        ? `تصدير: ${Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh`
+                        : 'مقاصة 1:1'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => handleBillingSchemeChange('net_billing')}
-                    className={`py-2 px-2.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                      result.billingScheme === 'net_billing'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    صافي الفوترة (الفعلي)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBillingSchemeChange('net_metering')}
-                    className={`py-2 px-2.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                      result.billingScheme === 'net_metering'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    صافي القياس (القديم)
-                  </button>
-                </div>
-
-                {result.billingScheme === 'net_billing' && (
-                  <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <label htmlFor="self-consumption-slider" className="font-bold text-slate-800">
-                        نسبة الاستهلاك النهاري المباشر
-                      </label>
-                      <span className="font-mono-num font-bold text-emerald-700">
-                        {result.selfConsumptionRatioPct}%
-                      </span>
-                    </div>
-                    <input
-                      id="self-consumption-slider"
-                      type="range"
-                      min={20}
-                      max={85}
-                      step={1}
-                      value={result.selfConsumptionRatioPct}
-                      onChange={(e) =>
-                        onChangeInput({ selfConsumptionRatioPct: Number(e.target.value) })
-                      }
-                      className="w-full accent-emerald-600 cursor-pointer"
-                    />
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      في صافي الفوترة، الاستهلاك أثناء النهار يوفّر كامل سعر الشريحة، بينما الفائض المُصدّر للشبكة يُباع بسعر{' '}
-                      <strong className="font-mono-num text-slate-700">
-                        {Math.round(result.exportTariffJodPerKwh * 1000)} فلس
-                      </strong>
-                      /وحدة.
-                    </p>
+                {result.systemArchitecture === 'off_grid' ? (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 leading-relaxed">
+                    النظام المستقل <strong className="text-slate-900">(Off-Grid)</strong> لا يرتبط بشبكة الكهرباء ولا يخضع لاتفاقيات صافي الفوترة أو التصدير؛ يتم استهلاك وتخزين <strong className="font-mono-num text-emerald-700">100%</strong> من الطاقة المولّدة محلياً.
                   </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => handleBillingSchemeChange('net_billing')}
+                        className={`py-2 px-2.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                          result.billingScheme === 'net_billing'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        صافي الفوترة (الفعلي)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBillingSchemeChange('net_metering')}
+                        className={`py-2 px-2.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                          result.billingScheme === 'net_metering'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        صافي القياس (القديم)
+                      </button>
+                    </div>
+
+                    {result.billingScheme === 'net_billing' && (
+                      <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <label htmlFor="self-consumption-slider" className="font-bold text-slate-800">
+                            نسبة الاستهلاك النهاري المباشر
+                          </label>
+                          <span className="font-mono-num font-bold text-emerald-700">
+                            {result.selfConsumptionRatioPct}%
+                          </span>
+                        </div>
+                        <input
+                          id="self-consumption-slider"
+                          type="range"
+                          min={20}
+                          max={85}
+                          step={1}
+                          value={result.selfConsumptionRatioPct}
+                          onChange={(e) =>
+                            onChangeInput({ selfConsumptionRatioPct: Number(e.target.value) })
+                          }
+                          className="w-full accent-emerald-600 cursor-pointer"
+                        />
+                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                          في صافي الفوترة، الاستهلاك أثناء النهار يوفّر كامل سعر الشريحة، بينما الفائض المُصدّر للشبكة يُباع بسعر{' '}
+                          <strong className="font-mono-num text-slate-700">
+                            {Math.round(result.exportTariffJodPerKwh * 1000)} فلس
+                          </strong>
+                          /وحدة.
+                        </p>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -502,37 +557,48 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               </div>
             </div>
 
-            {/* 6. System Type: On-Grid vs Hybrid + LiFePO4 Batteries */}
+            {/* 6. System Type: On-Grid vs Hybrid vs Off-Grid */}
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <label className="block text-sm font-bold text-slate-900">
-                5. نوع النظام (متصل بالشبكة أو هجين)
+                5. نوع النظام (متصل بالشبكة، هجين، أو مستقل)
               </label>
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
                 <button
                   type="button"
                   onClick={() => handleArchitectureChange('on_grid')}
-                  className={`py-2 px-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  className={`py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                     result.systemArchitecture === 'on_grid'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  متصل بالشبكة (On-Grid)
+                  متصل (On-Grid)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleArchitectureChange('hybrid')}
-                  className={`py-2 px-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  className={`py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                     result.systemArchitecture === 'hybrid'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  هجين + بطاريات ليثيوم
+                  هجين + بطاريات
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleArchitectureChange('off_grid')}
+                  className={`py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                    result.systemArchitecture === 'off_grid'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  مستقل Off-Grid
                 </button>
               </div>
 
-              {result.systemArchitecture === 'hybrid' && (
+              {(result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid') && (
                 <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-slate-900 flex items-center gap-1.5">
@@ -548,7 +614,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className={`grid gap-1.5 ${batteryPresets.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
                     {batteryPresets.map((opt) => {
                       const isActive = result.batteryKwh === opt.kwh;
                       const isRecommended = recommendedBatteryKwh === opt.kwh;
@@ -582,7 +648,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       </strong>
                     </span>
                     <span className="font-mono-num font-bold text-amber-900">
-                      بطارية {formatJod(result.batteryCostJod)} + إنفيرتر {formatJod(result.hybridInverterExtraCostJod)} د.أ
+                      بطارية {formatJod(result.batteryCostJod)} + {result.systemArchitecture === 'off_grid' ? 'عاكس Off-Grid' : 'إنفيرتر هجين'} {formatJod(result.hybridInverterExtraCostJod)} د.أ
                     </span>
                   </div>
                 </div>
@@ -620,15 +686,15 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-900 mb-2">
-                  قدرة اللوح المستخدم
+                  قدرة اللوح (N-Type)
                 </label>
-                <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
-                  {([550, 560, 580] as PanelWattage[]).map((w) => (
+                <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl">
+                  {([550, 580, 610, 700] as PanelWattage[]).map((w) => (
                     <button
                       key={w}
                       type="button"
                       onClick={() => onChangeInput({ panelWattage: w })}
-                      className={`py-2 px-1 text-xs font-mono-num font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                      className={`py-2 px-1 text-[11px] font-mono-num font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                         input.panelWattage === w
                           ? 'bg-white text-slate-900 shadow-sm'
                           : 'text-slate-600 hover:text-slate-900'
@@ -648,21 +714,21 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             <div
               role="tablist"
               aria-label="أقسام نتائج التحليل الشمسي"
-              className="bg-white border border-slate-200 rounded-2xl p-1.5 grid grid-cols-3 gap-1.5"
+              className="bg-white border border-slate-200 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'summary'}
                 onClick={() => onTabChange('summary')}
-                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'summary'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">ملخص النظام والتوفير</span>
+                <span className="truncate">ملخص النظام</span>
               </button>
 
               <button
@@ -670,14 +736,14 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'financial'}
                 onClick={() => onTabChange('financial')}
-                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'financial'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 <LineChartIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">التحليل المالي و25 عاماً</span>
+                <span className="truncate">التحليل المالي</span>
               </button>
 
               <button
@@ -685,14 +751,29 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'roof_map'}
                 onClick={() => onTabChange('roof_map')}
-                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'roof_map'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 <MapPin className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="truncate">خريطة السطح والظلال</span>
+                <span className="truncate">خريطة السطح</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'shading_sim'}
+                onClick={() => onTabChange('shading_sim')}
+                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  activeTab === 'shading_sim'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <span className="truncate">محاكي الظلال</span>
               </button>
             </div>
 
@@ -706,9 +787,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         نتائج التحليل الفوري لمحافظة {result.governorate.nameAr} · تغطية {result.coverageTargetPct}%
                       </span>
                       <h3 className="font-display text-lg font-extrabold text-slate-900">
-                        {result.systemArchitecture === 'hybrid'
-                          ? `منظومة هجينة + بطارية ${result.batteryKwh} kWh`
-                          : 'منظومة متصلة بالشبكة (On-Grid)'}
+                        {result.systemArchitecture === 'off_grid'
+                          ? `منظومة مستقلة عن الشبكة Off-Grid + بطارية ${result.batteryKwh} kWh`
+                          : result.systemArchitecture === 'hybrid'
+                            ? `منظومة هجينة + بطارية ${result.batteryKwh} kWh`
+                            : 'منظومة متصلة بالشبكة (On-Grid)'}
                       </h3>
                     </div>
                     <div className="text-xs font-semibold text-slate-600 tabular-nums">
@@ -801,50 +884,105 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Smart Grid Limits Alert (1-Phase vs 3-Phase) */}
-                <div
-                  className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
-                    result.gridLimitStatus === 'three_phase_required'
-                      ? 'bg-amber-50 border-amber-300 text-amber-950'
-                      : result.gridLimitStatus === 'single_phase_borderline'
-                        ? 'bg-amber-50/50 border-amber-200 text-slate-900'
-                        : 'bg-emerald-50/60 border-emerald-200 text-slate-900'
-                  }`}
-                >
-                  {result.gridLimitStatus === 'single_phase_ok' ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  )}
-                  <div className="text-xs sm:text-sm space-y-1 leading-relaxed">
-                    <div className="font-display font-bold">
-                      {result.gridLimitStatus === 'three_phase_required'
-                        ? `تنبيه حدود الشبكة (${result.utility.shortName}): يتطلب النظام عداد 3 فاز`
-                        : result.gridLimitStatus === 'single_phase_borderline'
-                          ? `تنبيه فني (3.6 – 5 kWp): الحد الأعلى لعداد 1 فاز لدى ${result.utility.shortName}`
-                          : `متوافق مع عداد 1 فاز القياسي لدى ${result.utility.shortName} (≤ 3.6 kWp)`}
-                    </div>
-                    <p className="text-xs text-slate-700">
-                      {result.gridLimitStatus === 'three_phase_required'
-                        ? `بموجب تعليمات شركات التوزيع في الأردن، السعات التي تتجاوز 5 kWp تستلزم تحويل الاشتراك إلى 3 فاز (بتكلفة تقديرية ~${formatJod(result.threePhaseUpgradeCostJod)} د.أ مضافة ضمن التكلفة الإجمالية) وموافقة فنية على قدرة المحول.`
-                        : result.gridLimitStatus === 'single_phase_borderline'
-                          ? 'تسمح شركات التوزيع غالباً بربط أنظمة حتى 3.6–5 kWp على عداد 1 فاز حسب استيعاب المحول، وقد تطلب بعض المناطق تخفيض قدرة الإنفرتر أو الترقية إلى 3 فاز.'
-                          : 'هذا الحجم (≤ 3.6 kWp) يُربط مباشرة على عداد 1 فاز دون الحاجة لتحويل العداد إلى 3 فاز، مما يختصر الرسوم ومدة الموافقة.'}
-                    </p>
+                  {/* Inverter DC/AC Ratio & Tiered Cost Breakdown Strip */}
+                  <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span>
+                      العاكس:{' '}
+                      <strong className="font-mono-num text-slate-900">
+                        {result.inverterCapacityKw} kW ({result.isThreePhaseSystem ? '3 فاز (3-Phase)' : '1 فاز'})
+                      </strong>{' '}
+                      · تحميل <strong className="font-mono-num text-slate-800">DC/AC = {result.dcAcRatio}</strong>
+                    </span>
+                    <span className="font-mono-num">
+                      التسعير المتدرج: <strong className="text-slate-900">{result.baseRatePerKwpJod} د.أ/kWp</strong>
+                      {result.gridConnectionFeeJod > 0 && (
+                        <> · رسوم معاملات وعدّاد: <strong className="text-slate-900">{result.gridConnectionFeeJod} د.أ</strong></>
+                      )}
+                    </span>
                   </div>
                 </div>
 
-                {/* Net Billing & Energy Flow Card */}
+                {/* Dynamic Grid Limits (1-Phase vs 3-Phase) & Coastal Engineering Alerts */}
+                <div className="space-y-3">
+                  {/* 3-Phase Conversion / Off-Grid Utility Exemption Alert */}
+                  <div
+                    className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
+                      result.systemArchitecture === 'off_grid'
+                        ? 'bg-slate-50 border-slate-200 text-slate-900'
+                        : result.gridLimitStatus === 'three_phase_required'
+                          ? 'bg-amber-50 border-amber-300 text-amber-950'
+                          : result.gridLimitStatus === 'single_phase_borderline'
+                            ? 'bg-amber-50/50 border-amber-200 text-slate-900'
+                            : 'bg-emerald-50/60 border-emerald-200 text-slate-900'
+                    }`}
+                  >
+                    {result.systemArchitecture === 'off_grid' || result.gridLimitStatus === 'single_phase_ok' ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    )}
+                    <div className="text-xs sm:text-sm space-y-1 leading-relaxed">
+                      <div className="font-display font-bold">
+                        {result.systemArchitecture === 'off_grid'
+                          ? `نظام مستقل عن الشبكة (Off-Grid): غير خاضع لمتطلبات عداد ${result.utility.shortName}`
+                          : result.gridLimitStatus === 'three_phase_required'
+                            ? `تنبيه تجاوز 6.0 kWp (${result.utility.shortName}): يتطلب النظام تحويل العداد إلى 3 فاز (3-Phase)`
+                            : result.gridLimitStatus === 'single_phase_borderline'
+                              ? `تحجيم ذكي (DC/AC = ${result.dcAcRatio}): عاكس 5 kW (1 فاز) لتجنب تحويل العداد لـ 3 فاز`
+                              : `متوافق مع عداد 1 فاز القياسي لدى ${result.utility.shortName} (≤ 3.6 kWp)`}
+                      </div>
+                      <p className="text-xs text-slate-700">
+                        {result.systemArchitecture === 'off_grid'
+                          ? `بما أن النظام معزول بالكامل عن الشبكة العامة، لا يتطلب معاملات ربط أو تحويل العداد إلى 3 فاز لدى ${result.utility.nameAr}، مع مراعاة توزيع قواطع الأحمال المستقلة (Backup/Critical Loads) حسب قدرة العاكس (${result.inverterCapacityKw} kW).`
+                          : result.gridLimitStatus === 'three_phase_required'
+                            ? `قدرة الألواح (${formatNumber(result.systemSizeKwp, 1)} kWp) تتجاوز حد التحميل المسموح على عاكس 5 kW (DC/AC ≤ 1.20)؛ لذا يُعتمد عاكس ${result.inverterCapacityKw} kW ثلاثي الأطوار ويتطلب طلب تحويل العداد إلى 3 فاز (3-Phase) بتكلفة تقديرية ~${formatJod(result.threePhaseUpgradeCostJod)} د.أ مضافة مع رسوم العداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
+                            : result.gridLimitStatus === 'single_phase_borderline'
+                              ? `تم تحميل عاكس 5 kW (1 فاز) بنسبة DC/AC تبلغ ${result.dcAcRatio} (ضمن الحد الهندسي 1.20)، مما يتيح ربط حتى 6.0 kWp على اشتراك 1 فاز في اغلب محولات ${result.utility.shortName} دون رسوم تحويل 3 فاز، مع احتساب رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
+                              : `هذا الحجم (≤ 3.6 kWp) يُربط مباشرة على عداد 1 فاز دون الحاجة لتحويل العداد إلى 3 فاز، مع احتساب رسوم المعاملات والعداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ) ضمن التكلفة الإجمالية.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Aqaba Marine Corrosion Alert (SS316 vs SS304) */}
+                  <div
+                    className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
+                      input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
+                        ? 'bg-amber-50 border-amber-300 text-amber-950'
+                        : 'bg-white border-slate-200 text-slate-900'
+                    }`}
+                  >
+                    {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine ? (
+                      <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    ) : (
+                      <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    )}
+                    <div className="text-xs sm:text-sm space-y-1 leading-relaxed">
+                      <div className="font-display font-bold">
+                        {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
+                          ? `تنبيه العقبة الساحلي (${result.governorate.nameAr}): استخدام براغي SS316 المقاومة للملوحة إلزامي`
+                          : `مواصفات المثبتات والهيكل المعدني لمحافظة ${result.governorate.nameAr}: قياسي SS304`}
+                      </div>
+                      <p className="text-xs text-slate-700">
+                        {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
+                          ? 'بسبب الأجواء البحرية والرطوبة المالحة في العقبة، يجب ترقية كافة البراغي والمرابط المعدنية من SS304 إلى ستانلس ستيل بحري SS316 (A4-80) المقاوم للتآكل، مع هيكل ألمنيوم مؤكسد 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85 ميكرون ومراقبة تهوية العاكس عند 46°C.'
+                          : `توصي المواصفات الأردنية لهذه المحافظة باستخدام براغي ستانلس ستيل SS304 مع مقاطع ألمنيوم مؤكسد 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85 ميكرون ومقاومة سرعة رياح ${result.governorate.designWindKmh} كم/ساعة.`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Net Billing / Off-Grid Energy Flow Card */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
                       <Info className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
                       <span>
-                        {result.billingScheme === 'net_billing'
-                          ? 'تفصيل حساب صافي الفوترة السنوي (EMRC)'
-                          : 'تفصيل حساب صافي القياس السنوي (1:1)'}
+                        {result.systemArchitecture === 'off_grid'
+                          ? 'توازن الطاقة السنوي للنظام المستقل (Off-Grid)'
+                          : result.billingScheme === 'net_billing'
+                            ? 'تفصيل حساب صافي الفوترة السنوي (EMRC)'
+                            : 'تفصيل حساب صافي القياس السنوي (1:1)'}
                       </span>
                     </h4>
                     <span className="text-xs font-mono-num text-slate-500">
@@ -854,12 +992,16 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                      <div className="text-slate-500 mb-1">استهلاك نهاري مباشر</div>
+                      <div className="text-slate-500 mb-1">
+                        {result.systemArchitecture === 'off_grid' ? 'تغطية الأحمال المباشرة' : 'استهلاك نهاري مباشر'}
+                      </div>
                       <div className="font-mono-num text-base font-extrabold text-emerald-700">
                         {formatJod(result.selfConsumedKwhPerYear)} kWh
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        يوفّر أعلى شريحة تعرفة مباشرة
+                        {result.systemArchitecture === 'off_grid'
+                          ? 'استهلاك وتخزين ذاتي 100%'
+                          : 'يوفّر أعلى شريحة تعرفة مباشرة'}
                       </div>
                     </div>
 
@@ -869,9 +1011,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         {formatJod(result.exportedKwhPerYear)} kWh
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        {result.billingScheme === 'net_billing'
-                          ? `رصيد تصدير ≈ ${formatJod(result.annualExportCreditJod)} د.أ/سنة`
-                          : 'يُقاص 1:1 مع المسحوب ليلاً'}
+                        {result.systemArchitecture === 'off_grid'
+                          ? 'لا يوجد ربط أو تصدير للشبكة'
+                          : result.billingScheme === 'net_billing'
+                            ? `رصيد تصدير ≈ ${formatJod(result.annualExportCreditJod)} د.أ/سنة`
+                            : 'يُقاص 1:1 مع المسحوب ليلاً'}
                       </div>
                     </div>
 
@@ -881,12 +1025,14 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         {formatJod(result.gridImportKwhPerYear)} kWh
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        صافي الفاتورة ≈ {formatNumber(result.postSolarMonthlyBillJod, 1)} د.أ/شهر
+                        {result.systemArchitecture === 'off_grid'
+                          ? 'تغطية ليلية من البطاريات (0 د.أ)'
+                          : `صافي الفاتورة ≈ ${formatNumber(result.postSolarMonthlyBillJod, 1)} د.أ/شهر`}
                       </div>
                     </div>
                   </div>
 
-                  {result.systemArchitecture === 'hybrid' && (
+                  {(result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid') && (
                     <div className="pt-1">
                       <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -895,7 +1041,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             <span>مؤشرات التخزين والاستقلالية (LiFePO4 · {result.batteryKwh} kWh)</span>
                           </span>
                           <span className="font-mono-num text-xs font-bold text-amber-900">
-                            إنفيرتر هجين {result.inverterCapacityKw} kW
+                            {result.systemArchitecture === 'off_grid' ? 'عاكس مستقل Off-Grid' : 'إنفيرتر هجين'}{' '}
+                            {result.inverterCapacityKw} kW
                           </span>
                         </div>
 
@@ -919,7 +1066,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             <div className="font-mono-num font-extrabold text-amber-800 text-sm mt-0.5">
                               ~{result.backupAutonomyHours} ساعة
                             </div>
-                            <div className="text-[10px] text-slate-500">أحمال أساسية 0.6 kW</div>
+                            <div className="text-[10px] text-slate-500">
+                              {result.systemArchitecture === 'off_grid'
+                                ? 'استقلالية 1.5–2 يوم معيارياً'
+                                : 'أحمال أساسية متوسطة'}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1081,7 +1232,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   projections={result.cashFlow25Years}
                   totalSystemCostJOD={result.estimatedCostAvgJod}
                   breakEvenYear={result.breakEvenYear}
-                  isHybrid={result.systemArchitecture === 'hybrid'}
+                  isHybrid={result.systemArchitecture !== 'on_grid'}
                 />
 
                 {renderConversionBar()}
@@ -1123,15 +1274,23 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   </div>
                 </div>
 
-                <FinancialProjectionsChart
-                  projections={result.cashFlow25Years}
-                  totalSystemCostJOD={result.estimatedCostAvgJod}
-                  paybackPeriodYears={result.paybackYears}
-                  netSavings25YearsJOD={result.twentyFiveYearNetProfitJod}
-                  roi25YearsPercentage={result.roi25YearsPercentage}
-                  breakEvenYear={result.breakEvenYear}
-                  isHybrid={result.systemArchitecture === 'hybrid'}
-                />
+                <Suspense
+                  fallback={
+                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                      جاري تحميل مخططات التحليل المالي لـ 25 عاماً...
+                    </div>
+                  }
+                >
+                  <FinancialProjectionsChart
+                    projections={result.cashFlow25Years}
+                    totalSystemCostJOD={result.estimatedCostAvgJod}
+                    paybackPeriodYears={result.paybackYears}
+                    netSavings25YearsJOD={result.twentyFiveYearNetProfitJod}
+                    roi25YearsPercentage={result.roi25YearsPercentage}
+                    breakEvenYear={result.breakEvenYear}
+                    isHybrid={result.systemArchitecture !== 'on_grid'}
+                  />
+                </Suspense>
 
                 {renderConversionBar()}
               </div>
@@ -1140,12 +1299,40 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             {/* TAB 3: Interactive Google Maps Roof & Shade Analyzer */}
             {activeTab === 'roof_map' && (
               <div className="space-y-5">
-                <RoofSolarMapAnalyzer
-                  input={input}
-                  result={result}
-                  onChangeInput={onChangeInput}
-                  embedded
-                />
+                <Suspense
+                  fallback={
+                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                      جاري تحميل خريطة تحليل السطح والأقمار الصناعية...
+                    </div>
+                  }
+                >
+                  <RoofSolarMapAnalyzer
+                    input={input}
+                    result={result}
+                    onChangeInput={onChangeInput}
+                    embedded
+                  />
+                </Suspense>
+                {renderConversionBar()}
+              </div>
+            )}
+
+            {/* TAB 4: Interactive Sun-Path & Roof Obstacles Shadow Simulator */}
+            {activeTab === 'shading_sim' && (
+              <div className="space-y-5">
+                <Suspense
+                  fallback={
+                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                      جاري تحميل محاكي الظلال ومسار الشمس...
+                    </div>
+                  }
+                >
+                  <RoofShadingSimulator
+                    input={input}
+                    result={result}
+                    onChangeInput={onChangeInput}
+                  />
+                </Suspense>
                 {renderConversionBar()}
               </div>
             )}

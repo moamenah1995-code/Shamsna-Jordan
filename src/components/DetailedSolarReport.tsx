@@ -102,20 +102,24 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
       : `محافظة ${result.governorate.nameAr} (${result.governorate.regionAr})`;
 
   const architectureLabel =
-    result.systemArchitecture === 'hybrid'
-      ? `نظام هجين + بطاريات ${result.batteryKwh} kWh`
-      : 'نظام متصل بالشبكة (On-Grid)';
+    result.systemArchitecture === 'off_grid'
+      ? `نظام مستقل عن الشبكة Off-Grid + بطاريات ${result.batteryKwh} kWh`
+      : result.systemArchitecture === 'hybrid'
+        ? `نظام هجين + بطاريات ${result.batteryKwh} kWh`
+        : 'نظام متصل بالشبكة (On-Grid)';
 
   const billingLabel =
-    result.billingScheme === 'net_billing'
-      ? `صافي الفوترة (${result.selfConsumptionRatioPct}% نهاري)`
-      : 'صافي القياس (1:1)';
+    result.systemArchitecture === 'off_grid'
+      ? 'تغذية ذاتية مستقلة 100%'
+      : result.billingScheme === 'net_billing'
+        ? `صافي الفوترة (${result.selfConsumptionRatioPct}% نهاري)`
+        : 'صافي القياس (1:1)';
 
   const gridPhaseLabel =
     result.gridLimitStatus === 'three_phase_required'
-      ? 'يتطلب عداد 3 فاز'
+      ? 'يتطلب عداد 3 فاز (3-Phase)'
       : result.gridLimitStatus === 'single_phase_borderline'
-        ? 'الحد الأقصى لـ 1 فاز (3.6–5 kWp)'
+        ? `عاكس 5 kW (1 فاز · DC/AC ${result.dcAcRatio})`
         : 'متوافق مع عداد 1 فاز';
 
   // Automated Engineering Feasibility Verdict
@@ -327,7 +331,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                   {result.panelCount} <span className="text-xs font-semibold">لوح</span>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-1">
-                  قدرة {result.panelWattage}W · عاكس {result.inverterCapacityKw} kW
+                  قدرة {result.panelWattage}W · عاكس {result.inverterCapacityKw} kW (DC/AC {result.dcAcRatio})
                 </div>
               </div>
 
@@ -573,11 +577,20 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               </div>
             </div>
 
-            <div className="border border-slate-200 rounded-xl p-4 bg-white text-xs text-slate-600 leading-relaxed">
-              <strong className="text-slate-900">ملاحظة تنظيمية (تعليمات EMRC في الأردن):</strong>{' '}
-              {result.billingScheme === 'net_billing'
-                ? `بموجب نظام صافي الفوترة، الاستهلاك النهاري المباشر (${result.selfConsumptionRatioPct}%) يطفئ أعلى الشرائح فوراً، بينما يُقاص الفائض المُصدّر بقيمة مالية تقديرية (${Math.round(result.exportTariffJodPerKwh * 1000)} فلس/ك.و.س).`
-                : 'في نظام صافي القياس الكلاسيكي تُقاص الطاقة المصدرة للشبكة مقابل المسحوبة ليلاً بنسبة 1:1 مع بقاء الرسوم الثابتة.'}
+            <div className="border border-slate-200 rounded-xl p-4 bg-white text-xs text-slate-600 leading-relaxed space-y-2">
+              <div>
+                <strong className="text-slate-900">ملاحظة تنظيمية (تعليمات EMRC في الأردن):</strong>{' '}
+                {result.systemArchitecture === 'off_grid'
+                  ? 'النظام المستقل عن الشبكة (Off-Grid) لا يرتبط بشركة التوزيع ولا يخضع لتعرفة التصدير أو صافي الفوترة، مع اعتماد تغذية ذاتية 100%.'
+                  : result.billingScheme === 'net_billing'
+                    ? `بموجب نظام صافي الفوترة، الاستهلاك النهاري المباشر (${result.selfConsumptionRatioPct}%) يطفئ أعلى الشرائح فوراً، بينما يُقاص الفائض المُصدّر بقيمة مالية تقديرية (${Math.round(result.exportTariffJodPerKwh * 1000)} فلس/ك.و.س).`
+                    : 'في نظام صافي القياس الكلاسيكي تُقاص الطاقة المصدرة للشبكة مقابل المسحوبة ليلاً بنسبة 1:1 مع بقاء الرسوم الثابتة.'}
+              </div>
+              {sector === 'industrial' && (
+                <div className="pt-2 border-t border-slate-100 text-amber-950">
+                  <strong>ملاحظة هندسية للقطاع الصناعي:</strong> يغطي هذا الحساب استهلاك الطاقة الفعالة (kWh) والرسوم الثابتة التقديرية فقط، ولا يشمل تعرفة الحمل الأقصى (Maximum Demand Charge - دينار/كيلوواط شهرياً) أو غرامات معامل القدرة (Power Factor &lt; 0.90)؛ إذ لا تخفّض الأنظمة الشمسية الحمل الأقصى المسائي للمصنع إلا بدمج بطاريات تخزين أو لوحات تحسين معامل القدرة.
+                </div>
+              )}
             </div>
           </div>
 
@@ -625,15 +638,17 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                   <tr>
                     <td className="py-3 px-3.5 font-bold text-slate-900">العاكس (Inverter)</td>
                     <td className="py-3 px-3.5 text-slate-700">
-                      {result.systemArchitecture === 'hybrid'
-                        ? `عاكس هجين Hybrid Inverter معتمد من ${result.utility.shortName} (IP65، تتبع MPPT مزدوج، لوحة ATS/Changeover للحماية عند الانقطاع، فرق سعر +${formatJod(result.hybridInverterExtraCostJod)} د.أ، ${result.systemSizeKwp > 5 ? 'ربط 3 فاز' : '1 فاز / 3 فاز'})`
-                        : `عاكس On-Grid String Inverter معتمد من ${result.utility.shortName} (كفاءة ≥ 98%، IP65، تتبع MPPT مزدوج، ${result.systemSizeKwp > 5 ? 'ربط 3 فاز إلزامي' : 'مناسب لربط 1 فاز أو 3 فاز'})`}
+                      {result.systemArchitecture === 'off_grid'
+                        ? `عاكس مستقل Off-Grid Solar Inverter (موجة جيبية نقية، IP65/IP21، منظم شحن MPPT مزدوج، نسبة تحميل DC/AC ${result.dcAcRatio}، فرق سعر +${formatJod(result.hybridInverterExtraCostJod)} د.أ، معزول عن الشبكة)`
+                        : result.systemArchitecture === 'hybrid'
+                          ? `عاكس هجين Hybrid Inverter معتمد من ${result.utility.shortName} (IP65، تتبع MPPT مزدوج، نسبة تحميل DC/AC ${result.dcAcRatio}، لوحة ATS/Changeover للحماية عند الانقطاع، فرق سعر +${formatJod(result.hybridInverterExtraCostJod)} د.أ، ${result.isThreePhaseSystem ? 'ربط 3 فاز (3-Phase)' : '1 فاز'})`
+                          : `عاكس On-Grid String Inverter معتمد من ${result.utility.shortName} (كفاءة ≥ 98%، IP65، تتبع MPPT مزدوج، نسبة تحميل DC/AC ${result.dcAcRatio}، ${result.isThreePhaseSystem ? 'ربط 3 فاز (3-Phase) إلزامي' : '1 فاز'})`}
                     </td>
                     <td className="py-3 px-3.5 font-mono-num font-bold text-slate-900 whitespace-nowrap">
                       {result.inverterCapacityKw} kW
                     </td>
                   </tr>
-                  {result.systemArchitecture === 'hybrid' && (
+                  {(result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid') && (
                     <tr className="bg-amber-50/40">
                       <td className="py-3 px-3.5 font-bold text-slate-900">بطاريات الليثيوم</td>
                       <td className="py-3 px-3.5 text-slate-700">
@@ -656,10 +671,11 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-3.5 font-bold text-slate-900">الكوابل والحماية</td>
+                    <td className="py-3 px-3.5 font-bold text-slate-900">الكوابل والحماية والرسوم</td>
                     <td className="py-3 px-3.5 text-slate-700">
                       كوابل شمسية PV 6mm² مزدوجة العزل (UV Resistant) + قواطع DC/AC + مانعات صواعق Type II + بئر تأريض مستقل (مقاومة &lt; 5 أوم)
-                      {result.threePhaseUpgradeCostJod > 0 ? ' + معاملة تحويل 3 فاز' : ''}
+                      {result.gridConnectionFeeJod > 0 ? ` + رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ)` : ''}
+                      {result.threePhaseUpgradeCostJod > 0 ? ` + معاملة تحويل 3 فاز (3-Phase) (${result.threePhaseUpgradeCostJod} د.أ)` : ''}
                     </td>
                     <td className="py-3 px-3.5 font-semibold text-slate-800 whitespace-nowrap">
                       طقم كامل
@@ -936,7 +952,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                           )}
                           {isInverterYear && (
                             <span className="text-[10px] text-slate-500 mr-1">
-                              ({result.systemArchitecture === 'hybrid' ? 'عاكس + بطارية' : 'صيانة عاكس'})
+                              ({result.year12BatteryReplacementJod > 0 ? 'استبدال عاكس + بطارية' : 'استبدال عاكس'})
                             </span>
                           )}
                         </td>
@@ -946,7 +962,11 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                         <td className="py-1 px-2.5 font-mono-num text-slate-700">
                           {formatJod(row.generationKwh)}
                         </td>
-                        <td className="py-1 px-2.5 font-mono-num font-semibold text-emerald-700">
+                        <td
+                          className={`py-1 px-2.5 font-mono-num font-semibold ${
+                            row.annualSavingsJod >= 0 ? 'text-emerald-700' : 'text-amber-700'
+                          }`}
+                        >
                           {formatJod(row.annualSavingsJod)}
                         </td>
                         <td className="py-1 px-2.5 font-mono-num text-slate-900 font-semibold">
@@ -969,8 +989,11 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
 
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              تتضمن الحسابات: تدهور كفاءة الألواح بنسبة 0.5% سنوياً، تكلفة تنظيف وصيانة وقائية سنوية (8 د.أ/كيلوواط)، ومخصص استبدال/صيانة العاكس في السنة 12 بنسبة 12%
-              {result.systemArchitecture === 'hybrid' ? ' وتحديث حزمة البطاريات في السنة 12' : ''}، مع معدل خصم 6% لحساب صافي القيمة الحالية (NPV).
+              تتضمن الحسابات: تدهور كفاءة الألواح بنسبة 0.5% سنوياً، تكلفة تنظيف وصيانة وغسيل سنوية (12 د.أ/kWp = {formatJod(result.annualOmCostJod)} د.أ/سنة)، ومخصص استبدال العاكس في السنة 12 (95 د.أ/kW = {formatJod(result.year12InverterReplacementJod)} د.أ)
+              {result.year12BatteryReplacementJod > 0
+                ? ` + استبدال بطاريات الليثيوم في السنة 12 (140 د.أ/kWh = ${formatJod(result.year12BatteryReplacementJod)} د.أ)`
+                : ''}
+              ، مع معدل خصم 6% لحساب صافي القيمة الحالية (NPV).
             </p>
           </div>
 

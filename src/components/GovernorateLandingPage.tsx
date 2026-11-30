@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, MapPin } from 'lucide-react';
 import { GOVERNORATES_SEO } from '../data/governoratesSeoData';
@@ -13,6 +13,7 @@ import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
 import { DistributionGuideSection } from './DistributionGuideSection';
 import { FaqSection } from './FaqSection';
+import { SEOHead } from './SEOHead';
 
 interface GovernorateLandingPageProps {
   input: CalculatorInput;
@@ -58,64 +59,24 @@ export const GovernorateLandingPage: React.FC<GovernorateLandingPageProps> = ({
   const cityData = citySlug ? GOVERNORATES_SEO[citySlug as Governorate] : undefined;
   const activeSeoPage = cityData ? findSeoPageByPath(`/solar/${cityData.slug}`) : null;
 
-  useEffect(() => {
-    if (!cityData) return;
-
-    document.title = cityData.seoTitle;
-
-    let metaDesc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement('meta');
-      metaDesc.setAttribute('name', 'description');
-      document.head.appendChild(metaDesc);
-    }
-    metaDesc.setAttribute('content', cityData.seoDescription);
-
-    const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');
-    if (ogTitle) ogTitle.content = cityData.seoTitle;
-
-    const ogDesc = document.querySelector<HTMLMetaElement>('meta[property="og:description"]');
-    if (ogDesc) ogDesc.content = cityData.seoDescription;
-
-    const canonicalHref = `${window.location.origin}/solar/${cityData.slug}`;
-    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonicalEl) {
-      canonicalEl = document.createElement('link');
-      canonicalEl.rel = 'canonical';
-      document.head.appendChild(canonicalEl);
-    }
-    canonicalEl.href = canonicalHref;
-
-    if (cityData.faqs.length > 0) {
-      const scriptId = 'faq-json-ld';
-      let scriptTag = document.getElementById(scriptId) as HTMLScriptElement | null;
-      if (!scriptTag) {
-        scriptTag = document.createElement('script');
-        scriptTag.id = scriptId;
-        scriptTag.type = 'application/ld+json';
-        document.head.appendChild(scriptTag);
-      }
-      scriptTag.text = JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: cityData.faqs.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
-      });
-    }
-  }, [cityData]);
-
   if (!cityData) {
     return <Navigate to="/" replace />;
   }
 
   return (
     <div dir="rtl" className="bg-slate-50 text-slate-800">
+      <SEOHead
+        title={cityData.seoTitle}
+        description={cityData.seoDescription}
+        canonicalPath={`/solar/${cityData.slug}`}
+        keywords={`طاقة شمسية ${cityData.nameAr}, تكلفة الطاقة الشمسية في ${cityData.nameAr}, حاسبة الطاقة الشمسية الأردن, ${cityData.utilityCompany}, نظام صافي الفوترة الأردن`}
+        faqs={cityData.faqs}
+        serviceContext={{
+          name: `دراسة وتصميم أنظمة الطاقة الشمسية في محافظة ${cityData.nameAr} – شمسنا الأردن`,
+          description: cityData.seoDescription,
+          areaServed: cityData.nameAr,
+        }}
+      />
       {/* Internal Governorate Navigation Bar */}
       <nav className="bg-slate-900 text-white py-2.5 px-4 border-b border-slate-800 text-xs">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">

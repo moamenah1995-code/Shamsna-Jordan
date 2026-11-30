@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { FullSolarFeasibilityResult, formatNumber } from '../utils/calculatorEngine';
-import { ReportPersonalization } from './DetailedSolarReport';
+import type { ReportPersonalization } from './DetailedSolarReport';
 import {
   isSupabaseConfigured,
   verifyAndConsumeSupabaseCode,
@@ -527,7 +527,11 @@ export const ReportOrderModal: React.FC<ReportOrderModalProps> = ({
                       <div className="flex items-center gap-2.5 min-w-0">
                         <img
                           src={receiptBase64}
-                          alt="معاينة إيصال CliQ"
+                          alt="معاينة إيصال تحويل CliQ"
+                          width={44}
+                          height={44}
+                          loading="lazy"
+                          decoding="async"
                           className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
                         />
                         <div className="min-w-0">

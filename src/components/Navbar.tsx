@@ -4,12 +4,22 @@ interface NavbarProps {
   onOpenLeadModal: () => void;
   onOpenRoofMapTab: () => void;
   onNavigateHome: () => void;
+  onNavigateEngineer: () => void;
+  onNavigateProCalculator: () => void;
+  onNavigateSection: (sectionId: string) => void;
+  isEngineerRoute?: boolean;
+  isProCalculatorRoute?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenLeadModal,
   onOpenRoofMapTab,
   onNavigateHome,
+  onNavigateEngineer,
+  onNavigateProCalculator,
+  onNavigateSection,
+  isEngineerRoute = false,
+  isProCalculatorRoute = false,
 }) => {
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -26,16 +36,44 @@ export const Navbar: React.FC<NavbarProps> = ({
           شمسنا الأردن
         </a>
 
-        {/* Zone 2: concise single-line nav links */}
+        {/* Zone 2: concise single-line nav links (5 items max) */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+          className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600"
         >
           <a
             href="#calculator"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateSection('calculator');
+            }}
             className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
           >
             الحاسبة الفورية
+          </a>
+          <a
+            href="/pro-calculator"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateProCalculator();
+            }}
+            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
+              isProCalculatorRoute ? 'text-amber-700 font-bold underline underline-offset-8' : ''
+            }`}
+          >
+            الحاسبة المطوّرة
+          </a>
+          <a
+            href="/engineer"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateEngineer();
+            }}
+            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
+              isEngineerRoute ? 'text-amber-700 font-bold underline underline-offset-8' : ''
+            }`}
+          >
+            نظام المهندس الشمسي
           </a>
           <a
             href="#site-analyzer"
@@ -49,21 +87,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </a>
           <a
             href="#engineering-report"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateSection('engineering-report');
+            }}
             className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
           >
             التقرير المفصل
-          </a>
-          <a
-            href="#engineering-trust"
-            className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
-          >
-            الإشراف الهندسي
-          </a>
-          <a
-            href="#faq"
-            className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
-          >
-            الأسئلة الشائعة
           </a>
         </nav>
 

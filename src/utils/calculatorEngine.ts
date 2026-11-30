@@ -5,11 +5,19 @@ import {
   JORDAN_UTILITIES,
   MountingType,
   PanelWattage,
+  ROOF_OBSTACLE_OPTIONS,
+  RoofObstacleId,
+  RoofStructureType,
   SectorType,
   UtilityCompanyData,
 } from '../data/jordanSolarData';
+import type {
+  BatteryBrandSpec,
+  InverterBrandSpec,
+  PvModuleBrandSpec,
+} from '../data/jordanEquipmentCatalog';
 
-export type { MountingType, SectorType };
+export type { MountingType, RoofObstacleId, RoofStructureType, SectorType };
 
 export type Governorate =
   | 'amman'
@@ -25,11 +33,22 @@ export type Governorate =
   | 'tafilah'
   | 'maan';
 export type BillingScheme = 'net_billing' | 'net_metering';
-export type SystemArchitecture = 'on_grid' | 'hybrid';
+export type SystemArchitecture = 'on_grid' | 'hybrid' | 'off_grid';
 export type GridLimitStatus =
   | 'single_phase_ok'
   | 'single_phase_borderline'
   | 'three_phase_required';
+
+export interface SiteWeatherSnapshot {
+  temperatureC: number;
+  windSpeedKmh: number;
+  humidityPct: number;
+  cloudCoverPct: number;
+  conditionAr: string;
+  winterDesignMinTempC: number;
+  summerDesignMaxTempC: number;
+  source: 'live_open_meteo' | 'governorate_baseline';
+}
 
 export interface SolarCalculationInput {
   mode: 'bill' | 'kwh';
@@ -37,7 +56,7 @@ export interface SolarCalculationInput {
   psh: number; // Peak Sun Hours for selected Jordanian governorate
   sector: SectorType;
   mounting: MountingType;
-  panelWattage?: number; // Default 580W
+  panelWattage?: number; // Default 610W
   effectivePrOverride?: number;
   coverageTargetPct?: number; // 40..100%
   billingScheme?: BillingScheme;
@@ -64,9 +83,11 @@ export interface SiteLocationInfo {
   lat: number;
   lng: number;
   addressAr: string;
+  municipalityAr?: string | null;
   source: 'gps' | 'search' | 'map_click';
   buildingAreaM2?: number | null;
   solarApiSunshineHours?: number | null;
+  weather?: SiteWeatherSnapshot | null;
 }
 
 export interface CalculatorInput {
@@ -74,8 +95,12 @@ export interface CalculatorInput {
   monthlyBillJod: number;
   monthlyKwh: number;
   governorateId: string;
+  municipalityAr?: string;
   sector: SectorType;
   mountingType: MountingType;
+  roofStructureType?: RoofStructureType;
+  contractualPhase?: '1_phase' | '3_phase';
+  obstacles?: RoofObstacleId[];
   panelWattage: PanelWattage;
   billingScheme?: BillingScheme;
   selfConsumptionRatioPct?: number;
@@ -99,6 +124,8 @@ export interface YearlyCashFlowPoint {
   systemCostBaselineJod: number;
   netPositionJod: number;
   generationKwh: number;
+  omCostJod?: number;
+  replacementCostJod?: number;
   annualCostWithoutSolarJod: number;
   annualCostWithSolarJod: number;
   cumulativeCostWithoutSolarJod: number;
@@ -140,6 +167,13 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   coverageTargetPct: number;
   systemArchitecture: SystemArchitecture;
   inverterCapacityKw: number;
+  dcAcRatio: number;
+  isThreePhaseSystem: boolean;
+  baseRatePerKwpJod: number;
+  gridConnectionFeeJod: number;
+  annualOmCostJod: number;
+  year12InverterReplacementJod: number;
+  year12BatteryReplacementJod: number;
   hybridInverterExtraCostJod: number;
   batteryKwh: number;
   batteryUsableKwh: number;
@@ -183,15 +217,24 @@ const PERFORMANCE_RATIO = 0.81;
 const ANNUAL_DEGRADATION_RATE = 0.005; // 0.5% annual panel degradation
 const BASE_TARIFF_ESCALATION = 0.02; // Conservative 2% annual tariff/consumption drift
 const DISCOUNT_RATE = 0.06;
+const ANNUAL_OM_PER_KWP_JOD = 12; // 12 JOD / kWp / year (washing & preventive maintenance)
+const INVERTER_REPLACEMENT_PER_KW_JOD = 95; // Year 12 inverter replacement cost per kW
+const BATTERY_REPLACEMENT_PER_KWH_JOD = 140; // Year 12 LiFePO4 battery refresh cost per kWh
 
-// EMRC Jordan Net Billing indicative buyback credit rate (JOD / exported kWh)
-export function getExportTariffRateJod(sector: SectorType): number {
-  return sector === 'commercial' ? 0.065 : 0.055;
+// EMRC Jordan Net Billing buyback credit rate (JOD / exported kWh)
+export function getExportTariffRateJod(
+  sector: SectorType,
+  systemArchitecture: SystemArchitecture = 'on_grid'
+): number {
+  if (systemArchitecture === 'off_grid') return 0;
+  if (sector === 'commercial' || sector === 'industrial') return 0.055;
+  return 0.045;
 }
 
 // 1. حساب الفاتورة بالدينار الأردني من الاستهلاك (kWh)
 export function calculateBillFromKwh(kwh: number, sector: SectorType): number {
-  if (kwh <= 0) return sector === 'commercial' ? 5.0 : 2.5;
+  const fixedFees = sector === 'industrial' ? 15.0 : sector === 'commercial' ? 5.0 : 2.5;
+  if (kwh <= 0) return fixedFees;
   let energyCost = 0;
 
   if (sector === 'residential_subsidized') {
@@ -208,6 +251,13 @@ export function calculateBillFromKwh(kwh: number, sector: SectorType): number {
     } else {
       energyCost = 1000 * 0.12 + (kwh - 1000) * 0.15;
     }
+  } else if (sector === 'industrial') {
+    // Medium/Small Industrial Tariff in Jordan (~105-125 fils/kWh)
+    if (kwh <= 5000) {
+      energyCost = kwh * 0.11;
+    } else {
+      energyCost = 5000 * 0.11 + (kwh - 5000) * 0.125;
+    }
   } else {
     // Commercial
     if (kwh <= 2000) {
@@ -217,14 +267,12 @@ export function calculateBillFromKwh(kwh: number, sector: SectorType): number {
     }
   }
 
-  // إضافة رسوم ثابتة وفلس الريف/النفايات التقديرية (~2.5 دينار للمنزلي، 5.0 للتجاري)
-  const fixedFees = sector === 'commercial' ? 5.0 : 2.5;
   return Number((energyCost + fixedFees).toFixed(2));
 }
 
 // 2. حساب الاستهلاك (kWh) عكسياً من قيمة الفاتورة بالدينار الأردني
 export function calculateKwhFromBill(billJod: number, sector: SectorType): number {
-  const fixedFees = sector === 'commercial' ? 5.0 : 2.5;
+  const fixedFees = sector === 'industrial' ? 15.0 : sector === 'commercial' ? 5.0 : 2.5;
   const netBill = Math.max(0, billJod - fixedFees);
   if (netBill <= 0) return 0;
 
@@ -241,6 +289,11 @@ export function calculateKwhFromBill(billJod: number, sector: SectorType): numbe
       return Math.round(netBill / 0.12);
     }
     return Math.round(1000 + (netBill - 120) / 0.15);
+  } else if (sector === 'industrial') {
+    if (netBill <= 550) {
+      return Math.round(netBill / 0.11);
+    }
+    return Math.round(5000 + (netBill - 550) / 0.125);
   } else {
     if (netBill <= 240) {
       return Math.round(netBill / 0.12);
@@ -255,27 +308,66 @@ const LITHIUM_COST_PER_KWH_JOD = 185; // متوسط سعر بطارية اللي
 const HYBRID_INVERTER_EXTRA_1P_JOD = 450; // فرق الإنفيرتر الهجين 1 فاز (<= 6 kW)
 const HYBRID_INVERTER_EXTRA_3P_JOD = 750; // فرق الإنفيرتر الهجين 3 فاز (> 6 kW)
 
-export function suggestBatteryCapacity(monthlyKwh: number): number {
+export function suggestBatteryCapacity(
+  monthlyKwh: number,
+  architecture: SystemArchitecture = 'hybrid'
+): number {
+  if (architecture === 'off_grid') {
+    const dailyKwh = Math.max(2, monthlyKwh / 30);
+    // 1.35x daily load rounded up to nearest 5 kWh module for autonomy
+    return Math.max(10, Math.ceil((dailyKwh * 1.35) / 5) * 5);
+  }
   if (monthlyKwh <= 450) return 5;
   if (monthlyKwh <= 850) return 10;
-  return 15;
+  if (monthlyKwh <= 1600) return 15;
+  return 20;
 }
 
-export function getRecommendedBatteryKwh(systemSizeKwp: number, monthlyKwh?: number): number {
+export function getRecommendedBatteryKwh(
+  systemSizeKwp: number,
+  monthlyKwh?: number,
+  architecture: SystemArchitecture = 'hybrid'
+): number {
   if (typeof monthlyKwh === 'number' && monthlyKwh > 0) {
-    return suggestBatteryCapacity(monthlyKwh);
+    return suggestBatteryCapacity(monthlyKwh, architecture);
   }
-  if (systemSizeKwp <= 4.5) return 5;
-  if (systemSizeKwp <= 8.5) return 10;
-  return 15;
+  if (systemSizeKwp <= 4.5) return architecture === 'off_grid' ? 10 : 5;
+  if (systemSizeKwp <= 8.5) return architecture === 'off_grid' ? 15 : 10;
+  return architecture === 'off_grid' ? 25 : 15;
 }
 
 export function getStandardInverterSizeKw(systemSizeKwp: number): number {
-  const standardInverters = [3.6, 5, 6, 8, 10, 12, 15, 20, 25, 30];
+  // Allow DC/AC overloading up to 1.20 (e.g. 6.0 kWp on a 5 kW 1-Phase inverter)
+  const standardInverters = [3.6, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100];
   return (
-    standardInverters.find((size) => size >= systemSizeKwp * 0.9) ??
-    Math.ceil(systemSizeKwp)
+    standardInverters.find((size) => size >= systemSizeKwp / 1.2 - 1e-6) ??
+    Math.ceil(systemSizeKwp / 1.2)
   );
+}
+
+export function getTieredOnGridPricingJod(systemSizeKwp: number): {
+  baseRate: number;
+  minRate: number;
+  maxRate: number;
+} {
+  if (systemSizeKwp <= 5) {
+    return { baseRate: 520, minRate: 495, maxRate: 545 };
+  }
+  if (systemSizeKwp <= 15) {
+    return { baseRate: 440, minRate: 415, maxRate: 465 };
+  }
+  if (systemSizeKwp <= 40) {
+    return { baseRate: 380, minRate: 355, maxRate: 405 };
+  }
+  return { baseRate: 345, minRate: 325, maxRate: 365 };
+}
+
+export function getGridConnectionAndMeterFeeJod(
+  systemSizeKwp: number,
+  systemArchitecture: SystemArchitecture = 'on_grid'
+): number {
+  if (systemArchitecture === 'off_grid') return 0;
+  return systemSizeKwp <= 5 ? 120 : 220;
 }
 
 export function computeBatteryUsableKwh(batteryNominalKwh: number): number {
@@ -288,11 +380,16 @@ export function computeHybridSelfSufficiencyPct(
   batteryUsableKwh: number,
   sector: SectorType
 ): number {
-  const baseDirect = sector === 'commercial' ? 0.5 : 0.35;
+  const baseDirect = sector === 'industrial' ? 0.82 : sector === 'commercial' ? 0.55 : 0.35;
   if (batteryUsableKwh <= 0) return Math.round(baseDirect * 100);
   const dailyConsumption = Math.max(1, monthlyKwh / 30);
-  const batteryBoost = Math.min(0.55, batteryUsableKwh / dailyConsumption);
-  return Math.round(Math.min(0.92, baseDirect + batteryBoost) * 100);
+  // Hybrid baseline centers around ~85% for standard matched LiFePO4 storage and scales with larger banks
+  const batteryRatio = batteryUsableKwh / dailyConsumption;
+  const hybridPct =
+    sector === 'industrial'
+      ? 82 + batteryRatio * 20
+      : 78 + batteryRatio * 20;
+  return Math.round(Math.min(95, Math.max(Math.round(baseDirect * 100) + 25, hybridPct)));
 }
 
 export function computeNetBillingAnnualSavings(params: {
@@ -302,6 +399,7 @@ export function computeNetBillingAnnualSavings(params: {
   sector: SectorType;
   billingScheme: BillingScheme;
   selfConsumptionRatioPct: number;
+  systemArchitecture?: SystemArchitecture;
 }) {
   const {
     monthlyKwh,
@@ -310,13 +408,27 @@ export function computeNetBillingAnnualSavings(params: {
     sector,
     billingScheme,
     selfConsumptionRatioPct,
+    systemArchitecture = 'on_grid',
   } = params;
 
-  const fixedFeesMonthly = sector === 'commercial' ? 5.0 : 2.5;
+  const fixedFeesMonthly = sector === 'industrial' ? 15.0 : sector === 'commercial' ? 5.0 : 2.5;
   const minAnnualBill = fixedFeesMonthly * 12;
   const annualBillBefore = monthlyBillJod * 12;
   const annualConsumptionKwh = monthlyKwh * 12;
-  const exportTariffJodPerKwh = getExportTariffRateJod(sector);
+  const exportTariffJodPerKwh = getExportTariffRateJod(sector, systemArchitecture);
+
+  if (systemArchitecture === 'off_grid') {
+    const selfConsumedKwhPerYear = Math.min(annualConsumptionKwh, annualGenerationKwh);
+    return {
+      annualSavingsJod: Math.round(annualBillBefore),
+      postSolarMonthlyBillJod: 0,
+      selfConsumedKwhPerYear: Math.round(selfConsumedKwhPerYear),
+      exportedKwhPerYear: 0,
+      gridImportKwhPerYear: 0,
+      annualExportCreditJod: 0,
+      exportTariffJodPerKwh: 0,
+    };
+  }
 
   if (billingScheme === 'net_metering') {
     const netAnnualImportKwh = Math.max(0, annualConsumptionKwh - annualGenerationKwh);
@@ -338,33 +450,32 @@ export function computeNetBillingAnnualSavings(params: {
     };
   }
 
-  // EMRC Jordan Net Billing calculation
-  // Daytime direct self-consumption offsets top brackets first
+  // EMRC Jordan Net Billing: Separate direct daytime Self-Consumption from Exported Surplus & Nighttime Grid Import
+  const monthlyGenerationKwh = annualGenerationKwh / 12;
   const ratio = Math.max(0.15, Math.min(0.95, selfConsumptionRatioPct / 100));
-  const selfConsumedKwhPerYear = Math.min(
-    annualConsumptionKwh,
-    Math.round(annualGenerationKwh * ratio)
-  );
-  const exportedKwhPerYear = Math.max(0, Math.round(annualGenerationKwh - selfConsumedKwhPerYear));
-  const gridImportKwhPerYear = Math.max(0, Math.round(annualConsumptionKwh - selfConsumedKwhPerYear));
+  const selfConsumedMonthlyKwh = Math.min(monthlyKwh, monthlyGenerationKwh * ratio);
+  const exportedMonthlyKwh = Math.max(0, monthlyGenerationKwh - selfConsumedMonthlyKwh);
+  const importedFromGridMonthlyKwh = Math.max(0, monthlyKwh - selfConsumedMonthlyKwh);
 
-  const monthlyImportBill =
-    gridImportKwhPerYear > 0
-      ? calculateBillFromKwh(gridImportKwhPerYear / 12, sector)
+  const gridImportCostMonthlyJod =
+    importedFromGridMonthlyKwh > 0
+      ? calculateBillFromKwh(importedFromGridMonthlyKwh, sector)
       : fixedFeesMonthly;
-  const annualImportBill = monthlyImportBill * 12;
 
-  const annualExportCreditJod = Math.round(exportedKwhPerYear * exportTariffJodPerKwh);
-  const annualPostSolarBill = Math.max(minAnnualBill, annualImportBill - annualExportCreditJod);
-  const annualSavingsJod = Math.max(0, Math.round(annualBillBefore - annualPostSolarBill));
+  const monthlyExportCreditJod = exportedMonthlyKwh * exportTariffJodPerKwh;
+  const newMonthlyBillJod = Math.max(
+    fixedFeesMonthly,
+    gridImportCostMonthlyJod - monthlyExportCreditJod
+  );
+  const monthlySavingsJod = Math.max(0, monthlyBillJod - newMonthlyBillJod);
 
   return {
-    annualSavingsJod,
-    postSolarMonthlyBillJod: Number((annualPostSolarBill / 12).toFixed(1)),
-    selfConsumedKwhPerYear,
-    exportedKwhPerYear,
-    gridImportKwhPerYear,
-    annualExportCreditJod,
+    annualSavingsJod: Math.round(monthlySavingsJod * 12),
+    postSolarMonthlyBillJod: Number(newMonthlyBillJod.toFixed(1)),
+    selfConsumedKwhPerYear: Math.round(selfConsumedMonthlyKwh * 12),
+    exportedKwhPerYear: Math.round(exportedMonthlyKwh * 12),
+    gridImportKwhPerYear: Math.round(importedFromGridMonthlyKwh * 12),
+    annualExportCreditJod: Math.round(monthlyExportCreditJod * 12),
     exportTariffJodPerKwh,
   };
 }
@@ -372,7 +483,7 @@ export function computeNetBillingAnnualSavings(params: {
 // 3. المحرك الهندسي والمالي الأساسي
 export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarCalculationResult {
   const performanceRatio = input.effectivePrOverride ?? PERFORMANCE_RATIO;
-  const panelWatt = input.panelWattage || 580;
+  const panelWatt = input.panelWattage || 610;
   const coverageRatio = Math.max(0.3, Math.min(1.0, (input.coverageTargetPct ?? 100) / 100));
   const billingScheme: BillingScheme = input.billingScheme ?? 'net_billing';
   const systemArchitecture: SystemArchitecture = input.systemArchitecture ?? 'on_grid';
@@ -386,60 +497,70 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
     input.mode === 'bill' ? input.value : calculateBillFromKwh(monthlyKwh, input.sector);
 
   const targetDailyKwh = (monthlyKwh * coverageRatio) / 30;
-  const rawKwp = targetDailyKwh / (input.psh * performanceRatio);
+  const offGridMargin = systemArchitecture === 'off_grid' ? 1.15 : 1.0;
+  const rawKwp = (targetDailyKwh * offGridMargin) / (input.psh * performanceRatio);
   const systemSizeKwp = Math.max(1.5, Math.ceil(rawKwp * 2) / 2);
 
   const panelCount = Math.ceil((systemSizeKwp * 1000) / panelWatt);
-  const requiredAreaM2 = Math.round(panelCount * (input.mounting === 'elevated' ? 2.3 : 2.6));
+  const requiredAreaM2 = Math.round(panelCount * (input.mounting === 'elevated' ? 2.35 : 2.7));
 
-  let minRatePerKwp = 420;
-  let maxRatePerKwp = 500;
-  if (systemSizeKwp <= 5) {
-    minRatePerKwp = 480;
-    maxRatePerKwp = 580;
-  } else if (systemSizeKwp > 12) {
-    minRatePerKwp = 370;
-    maxRatePerKwp = 440;
-  }
+  const { minRate: minRatePerKwp, maxRate: maxRatePerKwp } =
+    getTieredOnGridPricingJod(systemSizeKwp);
 
   const elevationAdder = input.mounting === 'elevated' ? 75 : 0;
-  const batteryKwh =
-    systemArchitecture === 'hybrid'
-      ? input.batteryKwh ?? getRecommendedBatteryKwh(systemSizeKwp, monthlyKwh)
-      : 0;
+  const hasBatteries = systemArchitecture === 'hybrid' || systemArchitecture === 'off_grid';
+  const batteryKwh = hasBatteries
+    ? input.batteryKwh ?? getRecommendedBatteryKwh(systemSizeKwp, monthlyKwh, systemArchitecture)
+    : 0;
   const batteryUsableKwh = computeBatteryUsableKwh(batteryKwh);
   const inverterCapacityKw = getStandardInverterSizeKw(systemSizeKwp);
-  const hybridInverterDelta =
-    systemArchitecture === 'hybrid'
-      ? inverterCapacityKw <= 6
-        ? HYBRID_INVERTER_EXTRA_1P_JOD
-        : HYBRID_INVERTER_EXTRA_3P_JOD
-      : 0;
+  const hybridInverterDelta = hasBatteries
+    ? inverterCapacityKw <= 5
+      ? HYBRID_INVERTER_EXTRA_1P_JOD
+      : HYBRID_INVERTER_EXTRA_3P_JOD
+    : 0;
   const batteryCostExact = batteryKwh * LITHIUM_COST_PER_KWH_JOD;
   const batteryMinCost = Math.round(batteryCostExact * 0.92);
   const batteryMaxCost = Math.round(batteryCostExact * 1.08);
-  const threePhaseUpgrade = systemSizeKwp > 5 ? 320 : 0;
+  const gridConnectionFeeJod = getGridConnectionAndMeterFeeJod(systemSizeKwp, systemArchitecture);
+  // Up to 6.0 kWp uses 5 kW 1-Phase inverter (DC/AC <= 1.20), avoiding mandatory 3-phase conversion
+  const isThreePhaseRequired = systemArchitecture !== 'off_grid' && systemSizeKwp > 6.0;
+  const threePhaseUpgrade = isThreePhaseRequired ? 320 : 0;
 
   const estimatedCostMinJod = Math.round(
-    systemSizeKwp * (minRatePerKwp + elevationAdder) + hybridInverterDelta + batteryMinCost + threePhaseUpgrade
+    systemSizeKwp * (minRatePerKwp + elevationAdder) +
+      hybridInverterDelta +
+      batteryMinCost +
+      gridConnectionFeeJod +
+      threePhaseUpgrade
   );
   const estimatedCostMaxJod = Math.round(
-    systemSizeKwp * (maxRatePerKwp + elevationAdder) + hybridInverterDelta + batteryMaxCost + threePhaseUpgrade
+    systemSizeKwp * (maxRatePerKwp + elevationAdder) +
+      hybridInverterDelta +
+      batteryMaxCost +
+      gridConnectionFeeJod +
+      threePhaseUpgrade
   );
   const estimatedCostAvgJod = Math.round(
-    (systemSizeKwp * ((minRatePerKwp + maxRatePerKwp) / 2 + elevationAdder)) +
+    systemSizeKwp * ((minRatePerKwp + maxRatePerKwp) / 2 + elevationAdder) +
       hybridInverterDelta +
       batteryCostExact +
+      gridConnectionFeeJod +
       threePhaseUpgrade
   );
 
   const defaultSelfRatio =
-    systemArchitecture === 'hybrid'
-      ? computeHybridSelfSufficiencyPct(monthlyKwh, batteryUsableKwh, input.sector)
-      : input.sector === 'commercial'
-        ? 55
-        : 38;
-  const selfRatio = input.selfConsumptionRatioPct ?? defaultSelfRatio;
+    systemArchitecture === 'off_grid'
+      ? 100
+      : systemArchitecture === 'hybrid'
+        ? Math.max(85, computeHybridSelfSufficiencyPct(monthlyKwh, batteryUsableKwh, input.sector))
+        : input.sector === 'industrial'
+          ? 82
+          : input.sector === 'commercial'
+            ? 55
+            : 35;
+  const selfRatio =
+    systemArchitecture === 'off_grid' ? 100 : input.selfConsumptionRatioPct ?? defaultSelfRatio;
 
   const annualGenerationKwh = Math.round(systemSizeKwp * input.psh * 360 * performanceRatio);
   const billingCalc = computeNetBillingAnnualSavings({
@@ -449,6 +570,7 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
     sector: input.sector,
     billingScheme,
     selfConsumptionRatioPct: selfRatio,
+    systemArchitecture,
   });
 
   const paybackYears =
@@ -497,10 +619,11 @@ function run25YearCashFlow(
   initialCostJod: number,
   baseAnnualSavingsJod: number,
   systemSizeKwp: number,
+  inverterCapacityKw: number,
   annualGenerationKwh: number,
   escalationRate: number,
-  isHybrid: boolean,
-  batteryCostJod: number,
+  hasBatteries: boolean,
+  batteryKwh: number,
   baseAnnualBillJod: number = baseAnnualSavingsJod
 ) {
   const cashFlow: YearlyCashFlowPoint[] = [
@@ -514,6 +637,8 @@ function run25YearCashFlow(
       systemCostBaselineJod: initialCostJod,
       netPositionJod: -initialCostJod,
       generationKwh: 0,
+      omCostJod: 0,
+      replacementCostJod: 0,
       annualCostWithoutSolarJod: 0,
       annualCostWithSolarJod: initialCostJod,
       cumulativeCostWithoutSolarJod: 0,
@@ -530,15 +655,19 @@ function run25YearCashFlow(
   let breakEvenYear = 25;
   let foundBreakEven = false;
 
-  const pvCapexOnly = Math.max(0, initialCostJod - batteryCostJod);
+  const annualOmCost = Math.round(systemSizeKwp * ANNUAL_OM_PER_KWP_JOD);
+  const year12InverterCost = Math.round(inverterCapacityKw * INVERTER_REPLACEMENT_PER_KW_JOD);
+  const year12BatteryCost =
+    hasBatteries && batteryKwh > 0 ? Math.round(batteryKwh * BATTERY_REPLACEMENT_PER_KWH_JOD) : 0;
 
   for (let year = 1; year <= 25; year++) {
     const degradationFactor = Math.pow(1 - ANNUAL_DEGRADATION_RATE, year - 1);
     const panelEfficiencyPct = Number((degradationFactor * 100).toFixed(1));
     const tariffFactor = Math.pow(1 + escalationRate, year - 1);
-    const maintenanceCost = Math.round(systemSizeKwp * 8);
-    const inverterReplacement = year === 12 ? Math.round(pvCapexOnly * 0.12) : 0;
-    const batteryRefresh = isHybrid && year === 12 ? Math.round(batteryCostJod * 0.65) : 0;
+    const maintenanceCost = annualOmCost;
+    const inverterReplacement = year === 12 ? year12InverterCost : 0;
+    const batteryRefresh = year === 12 ? year12BatteryCost : 0;
+    const totalReplacementCost = inverterReplacement + batteryRefresh;
 
     const grossSavings = baseAnnualSavingsJod * degradationFactor * tariffFactor;
     const idealGrossSavings = baseAnnualSavingsJod * tariffFactor;
@@ -550,21 +679,15 @@ function run25YearCashFlow(
         baseAnnualBillJod * tariffFactor -
           grossSavings +
           maintenanceCost +
-          inverterReplacement +
-          batteryRefresh
+          totalReplacementCost
       )
     );
     cumulativeCostWithoutSolar += annualWithoutSolar;
     cumulativeCostWithSolar += annualWithSolar;
 
-    const netYearSavings = Math.max(
-      0,
-      Math.round(grossSavings - maintenanceCost - inverterReplacement - batteryRefresh)
-    );
-    const netIdealYearSavings = Math.max(
-      0,
-      Math.round(idealGrossSavings - maintenanceCost - inverterReplacement - batteryRefresh)
-    );
+    // Allow signed cash flow in Year 12 so inverter + battery replacements accurately impact NPV/IRR
+    const netYearSavings = Math.round(grossSavings - maintenanceCost - totalReplacementCost);
+    const netIdealYearSavings = Math.round(idealGrossSavings - maintenanceCost - totalReplacementCost);
 
     cumulativeSavings += netYearSavings;
     cumulativeIdealSavings += netIdealYearSavings;
@@ -586,6 +709,8 @@ function run25YearCashFlow(
       systemCostBaselineJod: initialCostJod,
       netPositionJod: cumulativeSavings - initialCostJod,
       generationKwh: Math.round(annualGenerationKwh * degradationFactor),
+      omCostJod: maintenanceCost,
+      replacementCostJod: totalReplacementCost,
       annualCostWithoutSolarJod: annualWithoutSolar,
       annualCostWithSolarJod: annualWithSolar,
       cumulativeCostWithoutSolarJod: cumulativeCostWithoutSolar,
@@ -601,6 +726,9 @@ function run25YearCashFlow(
     totalSavings25YearsJod: cumulativeSavings,
     year25EfficiencyPct: cashFlow[cashFlow.length - 1]?.panelEfficiencyPct ?? 88.7,
     totalDegradationImpactJod: Math.max(0, cumulativeIdealSavings - cumulativeSavings),
+    annualOmCost,
+    year12InverterCost,
+    year12BatteryCost,
   };
 }
 
@@ -644,27 +772,37 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     input.inputMode === 'bill'
       ? calculateKwhFromBill(baseInputValue, input.sector)
       : Math.round(baseInputValue);
-  const recommendedBattery = suggestBatteryCapacity(provisionalKwh);
-  const activeBatteryKwh =
-    systemArchitecture === 'hybrid' ? input.batteryKwh ?? recommendedBattery : 0;
+  const recommendedBattery = suggestBatteryCapacity(provisionalKwh, systemArchitecture);
+  const hasBatteries = systemArchitecture === 'hybrid' || systemArchitecture === 'off_grid';
+  const activeBatteryKwh = hasBatteries
+    ? input.batteryKwh ?? recommendedBattery
+    : 0;
   const batteryUsableKwh = computeBatteryUsableKwh(activeBatteryKwh);
   const selfSufficiencyPct =
-    systemArchitecture === 'hybrid'
-      ? computeHybridSelfSufficiencyPct(provisionalKwh, batteryUsableKwh, input.sector)
-      : input.sector === 'commercial'
-        ? 50
-        : 35;
+    systemArchitecture === 'off_grid'
+      ? 100
+      : systemArchitecture === 'hybrid'
+        ? Math.max(85, computeHybridSelfSufficiencyPct(provisionalKwh, batteryUsableKwh, input.sector))
+        : input.sector === 'industrial'
+          ? 82
+          : input.sector === 'commercial'
+            ? 55
+            : 35;
 
   const defaultSelfRatio =
-    systemArchitecture === 'hybrid'
-      ? selfSufficiencyPct
-      : input.sector === 'commercial'
-        ? 55
-        : 38;
-  const selfConsumptionRatioPct = Math.max(
-    15,
-    Math.min(95, input.selfConsumptionRatioPct ?? defaultSelfRatio)
-  );
+    systemArchitecture === 'off_grid'
+      ? 100
+      : systemArchitecture === 'hybrid'
+        ? selfSufficiencyPct
+        : input.sector === 'industrial'
+          ? 82
+          : input.sector === 'commercial'
+            ? 55
+            : 35;
+  const selfConsumptionRatioPct =
+    systemArchitecture === 'off_grid'
+      ? 100
+      : Math.max(15, Math.min(95, input.selfConsumptionRatioPct ?? defaultSelfRatio));
 
   const core = calculateJordanSolarSystem({
     mode: input.inputMode,
@@ -682,25 +820,35 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   });
 
   const inverterCapacityKw = getStandardInverterSizeKw(core.systemSizeKwp);
-  const hybridInverterExtraCostJod =
-    systemArchitecture === 'hybrid'
-      ? inverterCapacityKw <= 6
-        ? HYBRID_INVERTER_EXTRA_1P_JOD
-        : HYBRID_INVERTER_EXTRA_3P_JOD
-      : 0;
+  const dcAcRatio = Number((core.systemSizeKwp / Math.max(0.5, inverterCapacityKw)).toFixed(2));
+  const isThreePhaseSystem = core.systemSizeKwp > 6.0;
+  const { baseRate: baseRatePerKwpJod } = getTieredOnGridPricingJod(core.systemSizeKwp);
+  const gridConnectionFeeJod = getGridConnectionAndMeterFeeJod(
+    core.systemSizeKwp,
+    systemArchitecture
+  );
+
+  const hybridInverterExtraCostJod = hasBatteries
+    ? inverterCapacityKw <= 5
+      ? HYBRID_INVERTER_EXTRA_1P_JOD
+      : HYBRID_INVERTER_EXTRA_3P_JOD
+    : 0;
   const batteryKwh = activeBatteryKwh;
-  const batteryCostJod =
-    systemArchitecture === 'hybrid' ? Math.round(batteryKwh * LITHIUM_COST_PER_KWH_JOD) : 0;
-  const backupAutonomyHours =
-    systemArchitecture === 'hybrid' ? Number((batteryUsableKwh / 0.6).toFixed(1)) : 0;
+  const batteryCostJod = hasBatteries
+    ? Math.round(batteryKwh * LITHIUM_COST_PER_KWH_JOD)
+    : 0;
+  const backupAutonomyHours = hasBatteries
+    ? Number((batteryUsableKwh / Math.max(0.45, core.monthlyKwh / 720)).toFixed(1))
+    : 0;
 
   const gridLimitStatus: GridLimitStatus =
     core.systemSizeKwp <= 3.6
       ? 'single_phase_ok'
-      : core.systemSizeKwp <= 5.0
+      : core.systemSizeKwp <= 6.0
         ? 'single_phase_borderline'
         : 'three_phase_required';
-  const threePhaseUpgradeCostJod = core.systemSizeKwp > 5.0 ? 320 : 0;
+  const threePhaseUpgradeCostJod =
+    systemArchitecture !== 'off_grid' && isThreePhaseSystem ? 320 : 0;
 
   const monthlyGenerationKwh = Math.round(core.systemSizeKwp * governorate.psh * 30 * effectivePr);
   const annualGenerationKwh = monthlyGenerationKwh * 12;
@@ -712,6 +860,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     sector: input.sector,
     billingScheme,
     selfConsumptionRatioPct,
+    systemArchitecture,
   });
 
   const actualPaybackYears =
@@ -723,9 +872,11 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const onGridCompareRatio =
     systemArchitecture === 'on_grid'
       ? selfConsumptionRatioPct
-      : input.sector === 'commercial'
-        ? 55
-        : 38;
+      : input.sector === 'industrial'
+        ? 82
+        : input.sector === 'commercial'
+          ? 55
+          : 35;
   const onGridCore = calculateJordanSolarSystem({
     mode: input.inputMode,
     value: baseInputValue,
@@ -746,6 +897,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     sector: input.sector,
     billingScheme,
     selfConsumptionRatioPct: onGridCompareRatio,
+    systemArchitecture: 'on_grid',
   });
   const onGridPaybackYears =
     onGridSavings.annualSavingsJod > 0
@@ -755,10 +907,9 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const hybridCompareBatteryKwh =
     systemArchitecture === 'hybrid' ? batteryKwh : recommendedBattery;
   const hybridCompareUsableKwh = computeBatteryUsableKwh(hybridCompareBatteryKwh);
-  const hybridCompareRatio = computeHybridSelfSufficiencyPct(
-    core.monthlyKwh,
-    hybridCompareUsableKwh,
-    input.sector
+  const hybridCompareRatio = Math.max(
+    85,
+    computeHybridSelfSufficiencyPct(core.monthlyKwh, hybridCompareUsableKwh, input.sector)
   );
   const hybridCore = calculateJordanSolarSystem({
     mode: input.inputMode,
@@ -781,6 +932,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     sector: input.sector,
     billingScheme,
     selfConsumptionRatioPct: hybridCompareRatio,
+    systemArchitecture: 'hybrid',
   });
   const hybridPaybackYears =
     hybridSavings.annualSavingsJod > 0
@@ -821,10 +973,11 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     core.estimatedCostAvgJod,
     billingCalc.annualSavingsJod,
     core.systemSizeKwp,
+    inverterCapacityKw,
     annualGenerationKwh,
     BASE_TARIFF_ESCALATION,
-    systemArchitecture === 'hybrid',
-    batteryCostJod,
+    hasBatteries,
+    batteryKwh,
     annualBillJod
   );
 
@@ -839,10 +992,11 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       core.estimatedCostAvgJod,
       billingCalc.annualSavingsJod,
       core.systemSizeKwp,
+      inverterCapacityKw,
       annualGenerationKwh,
       cfg.rate,
-      systemArchitecture === 'hybrid',
-      batteryCostJod,
+      hasBatteries,
+      batteryKwh,
       annualBillJod
     );
     const yr1Net = sim.cashFlow[1]?.annualSavingsJod || billingCalc.annualSavingsJod;
@@ -885,6 +1039,13 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     coverageTargetPct,
     systemArchitecture,
     inverterCapacityKw,
+    dcAcRatio,
+    isThreePhaseSystem,
+    baseRatePerKwpJod,
+    gridConnectionFeeJod,
+    annualOmCostJod: baseSimulation.annualOmCost,
+    year12InverterReplacementJod: baseSimulation.year12InverterCost,
+    year12BatteryReplacementJod: baseSimulation.year12BatteryCost,
     hybridInverterExtraCostJod,
     batteryKwh,
     batteryUsableKwh,
@@ -947,7 +1108,7 @@ export function getTariffBracketBreakdown(
 ): TariffBreakdownResult {
   const kwh = Math.max(0, Math.round(monthlyKwh));
   const brackets: TariffBracketItem[] = [];
-  const fixedFeesJod = sector === 'commercial' ? 5.0 : 2.5;
+  const fixedFeesJod = sector === 'industrial' ? 15.0 : sector === 'commercial' ? 5.0 : 2.5;
 
   if (sector === 'residential_subsidized') {
     const b1 = Math.min(kwh, 300);
@@ -992,6 +1153,24 @@ export function getTariffBracketBreakdown(
       kwhUsed: b2,
       rateJodPerKwh: 0.15,
       costJod: Number((b2 * 0.15).toFixed(2)),
+    });
+  } else if (sector === 'industrial') {
+    const b1 = Math.min(kwh, 5000);
+    const b2 = Math.max(kwh - 5000, 0);
+
+    brackets.push({
+      labelAr: 'الشريحة الصناعية الأساسية',
+      rangeAr: '1 – 5000 ك.و.س',
+      kwhUsed: b1,
+      rateJodPerKwh: 0.11,
+      costJod: Number((b1 * 0.11).toFixed(2)),
+    });
+    brackets.push({
+      labelAr: 'الشريحة الصناعية العليا',
+      rangeAr: 'أكثر من 5000 ك.و.س',
+      kwhUsed: b2,
+      rateJodPerKwh: 0.125,
+      costJod: Number((b2 * 0.125).toFixed(2)),
     });
   } else {
     const b1 = Math.min(kwh, 2000);
@@ -1084,3 +1263,624 @@ export function formatNumber(val: number, decimals = 1): string {
     maximumFractionDigits: decimals,
   }).format(val);
 }
+
+// =========================================================================
+// Jordanian Solar PV Engineering Sizing, String Voc, Spacing & Granular BOQ
+// =========================================================================
+
+export interface ColdVocStringSizingResult {
+  tMinC: number;
+  vocStcPerPanel: number;
+  vocColdPerPanel: number;
+  inverterMaxDcVoltage: number;
+  maxPanelsPerStringSafe: number;
+  recommendedPanelsPerString: number;
+  numberOfStrings: number;
+  totalStringVocColdV: number;
+  safetyMarginPct: number;
+  isWithinInverterLimit: boolean;
+}
+
+export function calculateColdVocStringSizing(params: {
+  panelCount: number;
+  vocStc: number;
+  betaVocPctPerC: number; // e.g. -0.25
+  tMinC: number; // e.g. -2
+  inverterMaxDcV: number; // e.g. 600 for 1P or 1000-1100 for 3P
+}): ColdVocStringSizingResult {
+  const { panelCount, vocStc, betaVocPctPerC, tMinC, inverterMaxDcV } = params;
+  const betaDecimal = betaVocPctPerC / 100; // e.g., -0.0025
+  const vocColdPerPanel = Number(
+    (vocStc * (1 + betaDecimal * (tMinC - 25))).toFixed(2)
+  );
+  // 2% design headroom below inverter Vmax
+  const effectiveMaxV = inverterMaxDcV * 0.98;
+  const maxPanelsPerStringSafe = Math.max(1, Math.floor(effectiveMaxV / vocColdPerPanel));
+
+  let numberOfStrings = Math.max(1, Math.ceil(panelCount / maxPanelsPerStringSafe));
+  // Prefer balanced even strings when panelCount >= 12
+  if (panelCount >= 12 && numberOfStrings === 1 && maxPanelsPerStringSafe >= panelCount) {
+    numberOfStrings = 1;
+  }
+  const recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
+  const totalStringVocColdV = Number(
+    (recommendedPanelsPerString * vocColdPerPanel).toFixed(1)
+  );
+  const safetyMarginPct = Number(
+    (((inverterMaxDcV - totalStringVocColdV) / inverterMaxDcV) * 100).toFixed(1)
+  );
+
+  return {
+    tMinC,
+    vocStcPerPanel: vocStc,
+    vocColdPerPanel,
+    inverterMaxDcVoltage: inverterMaxDcV,
+    maxPanelsPerStringSafe,
+    recommendedPanelsPerString,
+    numberOfStrings,
+    totalStringVocColdV,
+    safetyMarginPct,
+    isWithinInverterLimit: totalStringVocColdV <= inverterMaxDcV,
+  };
+}
+
+export interface InterRowSpacingResult {
+  winterSunElevDeg: number;
+  panelTiltDeg: number;
+  panelLengthM: number;
+  rowVerticalHeightM: number;
+  horizontalShadowM: number;
+  recommendedClearGapM: number;
+  rowPitchM: number;
+  obstacleSetbacks: Array<{
+    id: RoofObstacleId;
+    labelAr: string;
+    heightM: number;
+    recommendedSetbackM: number;
+    noteAr: string;
+  }>;
+}
+
+export function calculateInterRowSpacing(params: {
+  lat: number;
+  tiltDeg: number;
+  panelLengthM?: number;
+  obstacles?: RoofObstacleId[];
+}): InterRowSpacingResult {
+  const absLat = Math.abs(params.lat || 31.9539);
+  const winterSunElevDeg = Number((90 - absLat - 23.44).toFixed(1)); // ~34.6° Amman Dec 21 noon
+  const tiltRad = (params.tiltDeg * Math.PI) / 180;
+  const elevRad = (Math.max(15, winterSunElevDeg) * Math.PI) / 180;
+  const panelLengthM = params.panelLengthM ?? 2.278;
+
+  const rowVerticalHeightM = Number((panelLengthM * Math.sin(tiltRad)).toFixed(2));
+  const horizontalShadowM = Number((rowVerticalHeightM / Math.tan(elevRad)).toFixed(2));
+  const recommendedClearGapM = Number(Math.max(0.75, horizontalShadowM).toFixed(2));
+  const rowPitchM = Number(
+    (panelLengthM * Math.cos(tiltRad) + recommendedClearGapM).toFixed(2)
+  );
+
+  const selectedObstacles = params.obstacles ?? ['parapet', 'water_tank'];
+  const obstacleSetbacks = ROOF_OBSTACLE_OPTIONS.filter((o) =>
+    selectedObstacles.includes(o.id)
+  ).map((o) => ({
+    id: o.id,
+    labelAr: o.labelAr,
+    heightM: o.typicalHeightM,
+    recommendedSetbackM: Number((o.typicalHeightM * 1.8).toFixed(2)),
+    noteAr: o.setbackNoteAr,
+  }));
+
+  return {
+    winterSunElevDeg,
+    panelTiltDeg: params.tiltDeg,
+    panelLengthM,
+    rowVerticalHeightM,
+    horizontalShadowM,
+    recommendedClearGapM,
+    rowPitchM,
+    obstacleSetbacks,
+  };
+}
+
+export type BomCategoryId = 'core' | 'structure' | 'fasteners' | 'electrical_earthing';
+
+export interface GranularBomItem {
+  lineNo: number;
+  category: BomCategoryId;
+  categoryAr: string;
+  itemNameAr: string;
+  specAr: string;
+  quantity: number | string;
+  unitAr: string;
+  notesAr: string;
+  estimatedTotalJod: number;
+}
+
+export interface GranularBomReport {
+  steelGrade: 'SS 316 Marine Grade' | 'SS 304 Stainless Steel';
+  dcCableMm2: 4 | 6;
+  acCableMm2: number;
+  earthingTargetOhm: '< 2 Ω (مصانع)' | '< 5 Ω (قياسي)';
+  rowCount: number;
+  panelsPerRow: number;
+  items: GranularBomItem[];
+  totalEstimatedMaterialsJod: number;
+}
+
+export function generateGranularBom(params: {
+  systemSizeKwp: number;
+  panelCount: number;
+  panelWattage: number;
+  inverterCapacityKw: number;
+  batteryKwh: number;
+  architecture: SystemArchitecture;
+  sector: SectorType;
+  roofStructureType: RoofStructureType;
+  governorate: GovernorateData;
+  tiltDeg: number;
+  stringsCount: number;
+  pvModule: PvModuleBrandSpec;
+  inverter: InverterBrandSpec;
+  battery: BatteryBrandSpec | null;
+}): GranularBomReport {
+  const {
+    systemSizeKwp,
+    panelCount,
+    panelWattage,
+    inverterCapacityKw,
+    batteryKwh,
+    architecture,
+    sector,
+    roofStructureType,
+    governorate,
+    tiltDeg,
+    stringsCount,
+    pvModule,
+    inverter,
+    battery,
+  } = params;
+
+  const isCoastal = governorate.isCoastalMarine || governorate.id === 'aqaba';
+  const steelGrade: GranularBomReport['steelGrade'] = isCoastal
+    ? 'SS 316 Marine Grade'
+    : 'SS 304 Stainless Steel';
+  const dcCableMm2: 4 | 6 = systemSizeKwp <= 6 ? 4 : 6;
+  const acCableMm2 =
+    systemSizeKwp <= 5 ? 6 : systemSizeKwp <= 15 ? 10 : systemSizeKwp <= 35 ? 16 : 25;
+  const earthingTargetOhm: GranularBomReport['earthingTargetOhm'] =
+    sector === 'industrial' ? '< 2 Ω (مصانع)' : '< 5 Ω (قياسي)';
+
+  const rowCount = panelCount <= 6 ? 1 : panelCount <= 16 ? 2 : Math.ceil(panelCount / 8);
+  const panelsPerRow = Math.ceil(panelCount / rowCount);
+
+  // Exact fastener & clamp engineering quantities
+  const midClampsQty = Math.max(0, (panelCount - rowCount) * 2);
+  const endClampsQty = rowCount * 4;
+  const structuralBoltSetsQty = Math.max(24, panelCount * 6);
+  const concreteOrAnchorPoints = Math.max(6, Math.ceil(panelCount * 1.2));
+  const dcCableMeters = Math.max(40, Math.round(stringsCount * 35 + panelCount * 1.5));
+  const mc4PairsQty = Math.max(2, stringsCount * 2 + 2);
+  const acCableMeters = sector === 'industrial' ? 40 : 25;
+  const conduitMeters = Math.round(dcCableMeters * 0.45 + acCableMeters);
+  const groundingLugsQty = rowCount * 2 + 2;
+
+  // Pricing estimates in JOD
+  const panelsTotalJod = Math.round(panelCount * panelWattage * pvModule.pricePerWattJod);
+  const inverterTotalJod = Math.round(
+    inverterCapacityKw * inverter.estimatedPricePerKwJod +
+      (architecture !== 'on_grid' ? 220 : 0)
+  );
+  const batteryTotalJod =
+    architecture !== 'on_grid' && battery && batteryKwh > 0
+      ? Math.round(batteryKwh * battery.pricePerKwhJod)
+      : 0;
+
+  const structureRate =
+    roofStructureType === 'concrete'
+      ? 45
+      : roofStructureType === 'ground'
+        ? 62
+        : roofStructureType === 'tile'
+          ? 58
+          : 38;
+  const structureCostJod = Math.round(systemSizeKwp * structureRate);
+  const midClampCostJod = Math.round(midClampsQty * (isCoastal ? 1.85 : 1.35));
+  const endClampCostJod = Math.round(endClampsQty * (isCoastal ? 1.95 : 1.45));
+  const boltsCostJod = Math.round(structuralBoltSetsQty * (isCoastal ? 0.85 : 0.55));
+  const baseFixingCostJod = Math.round(
+    concreteOrAnchorPoints * (roofStructureType === 'concrete' ? 9 : 7)
+  );
+  const dcCableCostJod = Math.round(dcCableMeters * (dcCableMm2 === 6 ? 1.35 : 1.05));
+  const mc4CostJod = Math.round(mc4PairsQty * 4.5);
+  const dcBoxCostJod = Math.round(135 + stringsCount * 35);
+  const acBoxCostJod = Math.round(systemSizeKwp > 5 ? 195 : 125);
+  const acCableCostJod = Math.round(acCableMeters * (acCableMm2 >= 16 ? 6.5 : acCableMm2 >= 10 ? 3.8 : 2.5));
+  const conduitCostJod = Math.round(conduitMeters * 1.8);
+  const earthingCostJod = sector === 'industrial' ? 240 : 120;
+
+  const structureSpec =
+    roofStructureType === 'sandwich_panel'
+      ? 'سكك ألمنيوم قصيرة Mini Rails 6005-T5 + شريط عزل مطاطي EPDM ومشابك Standing Seam/Bi-Metal'
+      : roofStructureType === 'tile'
+        ? `خطافات قرميد ${steelGrade} + سكك ألمنيوم مؤكسد 6005-T5 (15–20µm)`
+        : roofStructureType === 'ground'
+          ? `هيكل أرضي HDG ASTM A123 (≥85µm) سماكة C-Channel 2.5–3.0 ملم لمقاومة رياح ${governorate.designWindKmh} كم/س`
+          : `حديد مجلفن على الساخن HDG ASTM A123 (≥85µm) مقاطع C-Channel سماكة 2.5 ملم بزاوية ميل ${tiltDeg}° (يُمنع استخدام 1.2–1.5 ملم)`;
+
+  const fixingSpec =
+    roofStructureType === 'concrete'
+      ? 'قواعد خرسانية مسبقة الصب 40×40×15 سم أو Anchor Bolts M10×100 + إيبوكسي Hilti/Fischer + طبقتين بولي يوريثان Sikalastic/MasterSeal (ممنوع السيليكون العادي)'
+      : roofStructureType === 'sandwich_panel'
+        ? 'براغي Self-Drilling Bi-Metal/SS304 على مدادات الصاج الرئيسية + وردات EPDM مانعة للتسرب'
+        : 'قواعد خرسانية عميقة / تثبيت على الجسور الحاملة مع عزل مائي متكامل';
+
+  const items: GranularBomItem[] = [
+    {
+      lineNo: 1,
+      category: 'core',
+      categoryAr: 'المكونات الرئيسية',
+      itemNameAr: `ألواح شمسية ${pvModule.brand} (${panelWattage}W)`,
+      specAr: `${pvModule.modelSeries} — ${pvModule.technologyAr} · ${pvModule.glassTypeAr} (${pvModule.standardsAr})`,
+      quantity: panelCount,
+      unitAr: 'لوح',
+      notesAr: `توزع على ${stringsCount} سلسلة/سلاسل (${rowCount} صفوف × ${panelsPerRow} ألواح)`,
+      estimatedTotalJod: panelsTotalJod,
+    },
+    {
+      lineNo: 2,
+      category: 'core',
+      categoryAr: 'المكونات الرئيسية',
+      itemNameAr: `عاكس (Inverter) ${inverter.brand}`,
+      specAr: `${inverter.modelSeries} بقدرة ${inverterCapacityKw} kW (${inverterCapacityKw > 5 ? '3 فاز (3-Phase)' : '1 فاز'}) · Max DC ${inverter.maxDcInputVoltageV}V · ${
+        architecture === 'on_grid' ? 'On-Grid' : architecture === 'hybrid' ? 'Hybrid <10ms' : 'Off-Grid'
+      }`,
+      quantity: 1,
+      unitAr: 'جهاز',
+      notesAr: `الوكيل في الأردن: ${inverter.jordanAgentsAr}`,
+      estimatedTotalJod: inverterTotalJod,
+    },
+  ];
+
+  if (architecture !== 'on_grid' && battery && batteryKwh > 0) {
+    items.push({
+      lineNo: 3,
+      category: 'core',
+      categoryAr: 'المكونات الرئيسية',
+      itemNameAr: `بنك بطاريات ${battery.brand} (${batteryKwh} kWh)`,
+      specAr: `${battery.modelSeries} · كيمياء ${battery.chemistry} (${battery.voltageClassAr}) · DoD ${battery.dodPct}% · ${battery.cycleLife} دورة`,
+      quantity: Math.max(1, Math.round(batteryKwh / 5)),
+      unitAr: 'وحدة (5 kWh)',
+      notesAr: `ضمان ${battery.warrantyYears} سنوات — الوكيل: ${battery.jordanAgentsAr}`,
+      estimatedTotalJod: batteryTotalJod,
+    });
+  }
+
+  let nextNo = items.length + 1;
+  items.push(
+    {
+      lineNo: nextNo++,
+      category: 'structure',
+      categoryAr: 'الهيكل والتثبيت',
+      itemNameAr: 'هيكل تثبيت الألواح المعدني',
+      specAr: structureSpec,
+      quantity: 1,
+      unitAr: `طقم (${panelCount} لوح)`,
+      notesAr: `مصمم لمقاومة رياح ${governorate.designWindKmh} كم/س وفق STAAD.Pro مع تهوية 15–20 سم خلف الألواح`,
+      estimatedTotalJod: structureCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'structure',
+      categoryAr: 'الهيكل والتثبيت',
+      itemNameAr: 'نقاط التثبيت والعزل المائي للسطح',
+      specAr: fixingSpec,
+      quantity: concreteOrAnchorPoints,
+      unitAr: 'قاعدة/نقطة',
+      notesAr: 'تُضبط الاستقامة بالليزر نحو الجنوب الحقيقي (180°)',
+      estimatedTotalJod: baseFixingCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'fasteners',
+      categoryAr: 'البراغي والمرابط',
+      itemNameAr: 'مرابط وسطية (Mid Clamps)',
+      specAr: `ألمنيوم مؤكسد 6005-T5 طول 40–50 ملم + برغي Allen M8×45 (${steelGrade}) + T-Nut + وردة تأريض مسننة SS304`,
+      quantity: midClampsQty,
+      unitAr: 'حبة',
+      notesAr: `عزم الشد المعتمد: 14–16 N·m (${isCoastal ? 'ترقية تلقائية SS316 للعقبة' : 'ستانلس SS304 مقاوم للصدأ'})`,
+      estimatedTotalJod: midClampCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'fasteners',
+      categoryAr: 'البراغي والمرابط',
+      itemNameAr: 'مرابط طرفية (End Clamps)',
+      specAr: `ألمنيوم مؤكسد 6005-T5 بارتفاع 30/35 ملم + برغي Allen M8×35 (${steelGrade}) + Spring Washer`,
+      quantity: endClampsQty,
+      unitAr: 'حبة',
+      notesAr: '4 مرابط طرفية لكل صف لضمان عدم انزلاق الألواح الطرفية',
+      estimatedTotalJod: endClampCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'fasteners',
+      categoryAr: 'البراغي والمرابط',
+      itemNameAr: 'براغي تجميع الهيكل والصواميل',
+      specAr: `${steelGrade} قياس ${
+        sector === 'industrial' ? 'M12×35' : 'M10×25/30'
+      } سداسي + صامولة Hex/Nyloc + Flat Washer + Spring Washer`,
+      quantity: structuralBoltSetsQty,
+      unitAr: 'طقم برغي',
+      notesAr: `عزم الشد الهندسي: ${sector === 'industrial' ? '40–45 N·m' : '25–30 N·m'} بمفتاح العزم (Torque Wrench)`,
+      estimatedTotalJod: boltsCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: `كابلات تيار مستمر (DC Cables ${dcCableMm2}mm²)`,
+      specAr: `EN 50618 (H1Z2Z2-K) نحاس مقصدر معزول XLPO مزدوج (أحمر + / أسود -) مقطع ${dcCableMm2} ملم²`,
+      quantity: dcCableMeters,
+      unitAr: 'متر',
+      notesAr: 'فقد جهد < 1.5% مع مرابط نايلون أسود مقاومة للـ UV (يُمنع المربط الأبيض)',
+      estimatedTotalJod: dcCableCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: 'موصلات MC4 الأصلية',
+      specAr: 'Stäubli MC4 IP68 الأصلية (زوج ذكر + أنثى) مع حلقات منع تسرب',
+      quantity: mc4PairsQty,
+      unitAr: 'زوج',
+      notesAr: 'تكبس بمكبس MC4 قياسي وتُرفع عن أرضية السطح أسفل الإطار',
+      estimatedTotalJod: mc4CostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: 'لوحة حماية التيار المستمر (DC Combiner Box)',
+      specAr: `صندوق Hensel/Spelsberg IP66 + فيوزات DC 15–20A/1000V + قاطع DC Isolator + مانع صواعق DC SPD Type II${
+        sector === 'industrial' ? ' + مفتاح Rapid Shutdown' : ''
+      }`,
+      quantity: 1,
+      unitAr: 'لوحة',
+      notesAr: 'تُركب مع حلقات تنقيط (Drip Loops) في مكان مظلل بجانب العاكس',
+      estimatedTotalJod: dcBoxCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: 'لوحة حماية التيار المتردد (AC Box)',
+      specAr: `صندوق IP65 + قاطع Schneider/ABB/Hager (${inverterCapacityKw > 5 ? '3 فاز (3-Phase)' : '1 فاز'}) + AC SPD Type II + مرحل حماية جهد وتردد (Voltage/Frequency & Anti-islanding Relay)`,
+      quantity: 1,
+      unitAr: 'لوحة',
+      notesAr: 'تضم قاطع عزل خارجي (AC Isolator) بجانب عداد التوزيع للوصول السريع',
+      estimatedTotalJod: acBoxCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: `كابل تيار متردد (AC Cable ${acCableMm2}mm²)`,
+      specAr: `كابل نحاسي معزول XLPE/PVC (${inverterCapacityKw > 5 ? '4×' : '3×'}${acCableMm2} ملم²) من العاكس إلى اللوحة الرئيسية`,
+      quantity: acCableMeters,
+      unitAr: 'متر',
+      notesAr: 'مقطع موسّع لتفادي ارتفاع الجهد وفصل العاكس (> 253V) في ذروة الظهيرة بالأردن',
+      estimatedTotalJod: acCableCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: 'مواسير ومسارات حماية الكوابل',
+      specAr:
+        sector === 'industrial' || systemSizeKwp >= 15
+          ? 'جسر كوابل مجلفن على الساخن (HDG Cable Tray) + مواسير EMT/IMC بمسار منفصل لـ DC عن AC'
+          : 'مواسير PVC ثقيل مقاوم للشمس (UV-PVC 25mm) / EMT مع فصل مسار DC عن AC',
+      quantity: conduitMeters,
+      unitAr: 'متر',
+      notesAr: 'تثبيت كل 1 متر بمرابط مجلفنة مع فواصل تمدد حراري',
+      estimatedTotalJod: conduitCostJod,
+    },
+    {
+      lineNo: nextNo++,
+      category: 'electrical_earthing',
+      categoryAr: 'الكوابل والحماية والتأريض',
+      itemNameAr: 'منظومة التأريض الشاملة (Earthing System)',
+      specAr: `قضيب نحاسي 16ملم × 1.5م + منهول فحص + كابل تأريض نحاس ${
+        sector === 'industrial' ? '35' : '16'
+      } ملم² + ${groundingLugsQty} قطعة Grounding Lugs + وردات SS304 مسننة`,
+      quantity: 1,
+      unitAr: 'منظومة كاملة',
+      notesAr: `مقاومة الأرضي المطلوبة للفحص: ${earthingTargetOhm}`,
+      estimatedTotalJod: earthingCostJod,
+    }
+  );
+
+  if (architecture !== 'on_grid' && batteryKwh > 0) {
+    const isHighVoltage =
+      battery?.voltageArchitecture === 'HV' ||
+      (!battery && inverter.id === 'huawei_fusionsolar');
+    const batCableMm2 = isHighVoltage ? 6 : batteryKwh >= 15 ? 35 : 25;
+    const dcBreakerAmp = isHighVoltage ? 40 : batteryKwh >= 15 ? 200 : 125;
+
+    items.push(
+      {
+        lineNo: nextNo++,
+        category: 'electrical_earthing',
+        categoryAr: 'التخزين والحماية الهجينة',
+        itemNameAr: isHighVoltage
+          ? `كابل البطارية عالي الجهد HV (${batCableMm2}mm²) + وحدة فصل BDU`
+          : `كابل البطارية LV 48V (${batCableMm2}mm²) + قاطع حماية (${dcBreakerAmp}A)`,
+        specAr: isHighVoltage
+          ? `كابل DC قياسي ${batCableMm2} ملم² (جهد 350–450V · تيار منخفض) + قاطع BDU ثنائي القطب ${dcBreakerAmp}A 1000VDC + كابل اتصال CAN معزول`
+          : `كابل نحاس مرن عالي الجودة مقطع ${batCableMm2}–50 ملم² (≤ 2 متر) + قاطع DC Breaker / NH Fuse بقدرة ${dcBreakerAmp}A + كابل اتصال BMS CAT6 معزول (CAN/RS485)`,
+        quantity: 1,
+        unitAr: 'طقم ربط بطارية',
+        notesAr: isHighVoltage
+          ? 'فقد حراري I²R أقل > 90% مع إلزامية عزل BDU قبل الصيانة · ضبط SOC Cutoff 20%/10%'
+          : 'ضبط On-Grid SOC Cutoff عند 20% و Blackout SOC عند 10% للحفاظ على الضمان',
+        estimatedTotalJod: isHighVoltage ? 95 : 135,
+      },
+      {
+        lineNo: nextNo++,
+        category: 'electrical_earthing',
+        categoryAr: 'التخزين والحماية الهجينة',
+        itemNameAr: 'لوحة التحويل والتأريض الهجينة (Manual Bypass I-0-II / ATS + N-PE)',
+        specAr:
+          'مفتاح Bypass يدوي (I-0-II) لفصل العاكس عند الصيانة + كونتاكتورين مع Interlock + مؤقت زمني 5–10 ثوانٍ + خاصية ربط N-PE Bonding في وضع الجزيرة',
+        quantity: 1,
+        unitAr: 'لوحة ATS/Bypass',
+        notesAr: 'يمنع جهد المحايد العائم (80–110V) ويحمي الغسالات والسخانات عند انقطاع الشبكة',
+        estimatedTotalJod: 165,
+      }
+    );
+  }
+
+  const totalEstimatedMaterialsJod = items.reduce((s, i) => s + i.estimatedTotalJod, 0);
+
+  return {
+    steelGrade,
+    dcCableMm2,
+    acCableMm2,
+    earthingTargetOhm,
+    rowCount,
+    panelsPerRow,
+    items,
+    totalEstimatedMaterialsJod,
+  };
+}
+
+export interface HybridBatteryEngineeringResult {
+  voltageArchitecture: 'LV' | 'HV';
+  criticalLoadKw: number;
+  backupEnergyKwh: number;
+  autonomyDays: number;
+  dodPct: number;
+  roundTripEfficiencyPct: number;
+  requiredNominalKwh: number;
+  recommendedModulesCount5Kwh: number;
+  selectedBankNominalKwh: number;
+  selectedBankAh51V: number;
+  peakDischargeCurrent48V: number;
+  hvPeakCurrent400V: number;
+  moduleContinuousCurrent05C: number;
+  totalBankContinuousCurrent05C: number;
+  cRateSafe: boolean;
+  recommendedChargeCurrentA: number;
+  batteryCableMm2: 6 | 25 | 35 | 50;
+  batteryDcBreakerA: 40 | 125 | 200;
+  lvCableRangeAr: string;
+  hvCableRangeAr: string;
+  recommendedArchitecture: 'LV' | 'HV';
+  recommendedArchitectureReasonAr: string;
+  onGridSocCutoffPct: number;
+  offGridSocCutoffPct: number;
+}
+
+export function calculateHybridBatteryEngineering(params: {
+  criticalPeakLoadKw: number;
+  nightlyOrBackupEnergyKwh: number;
+  autonomyDays?: number;
+  dodPct?: number;
+  conversionEfficiencyPct?: number;
+  voltageArchitecture?: 'LV' | 'HV';
+  systemSizeKwp?: number;
+}): HybridBatteryEngineeringResult {
+  const voltageArchitecture: 'LV' | 'HV' = params.voltageArchitecture ?? 'LV';
+  const criticalLoadKw = Math.max(1, params.criticalPeakLoadKw);
+  const backupEnergyKwh = Math.max(1, params.nightlyOrBackupEnergyKwh);
+  const autonomyDays = Math.max(0.5, Math.min(3, params.autonomyDays ?? 1));
+  const dodPct = params.dodPct ?? (voltageArchitecture === 'HV' ? 95 : 90);
+  const conversionEfficiencyPct =
+    params.conversionEfficiencyPct ?? (voltageArchitecture === 'HV' ? 96 : 92);
+
+  const dod = dodPct / 100;
+  const eff = conversionEfficiencyPct / 100;
+  const requiredNominalKwh = Number(
+    ((backupEnergyKwh * autonomyDays) / (dod * eff)).toFixed(2)
+  );
+
+  // Peak discharge currents comparison: LV (48V/51.2V) vs HV (~400V bus)
+  const lvEff = 0.92;
+  const hvEff = 0.96;
+  const peakDischargeCurrent48V = Number(
+    ((criticalLoadKw * 1000) / (48 * lvEff)).toFixed(1)
+  );
+  const hvPeakCurrent400V = Number(
+    ((criticalLoadKw * 1000) / (400 * hvEff)).toFixed(1)
+  );
+
+  const moduleKwh = 5.12;
+  const moduleContinuousCurrent05C = 50; // 100Ah * 0.5C = 50A (~2.5 kW per 5.12kWh LV module)
+  const modulesForEnergy = Math.ceil(requiredNominalKwh / moduleKwh);
+  const modulesForCRate =
+    voltageArchitecture === 'HV'
+      ? Math.ceil(criticalLoadKw / 2.5)
+      : Math.ceil(peakDischargeCurrent48V / moduleContinuousCurrent05C);
+  const recommendedModulesCount5Kwh = Math.max(1, modulesForEnergy, modulesForCRate);
+
+  const selectedBankNominalKwh = Number(
+    (recommendedModulesCount5Kwh * moduleKwh).toFixed(2)
+  );
+  const selectedBankAh51V = Math.round((selectedBankNominalKwh * 1000) / 51.2);
+  const totalBankContinuousCurrent05C =
+    recommendedModulesCount5Kwh * moduleContinuousCurrent05C;
+  const cRateSafe =
+    voltageArchitecture === 'HV' || totalBankContinuousCurrent05C >= peakDischargeCurrent48V;
+  const recommendedChargeCurrentA =
+    voltageArchitecture === 'HV'
+      ? Math.round(hvPeakCurrent400V)
+      : Math.round(selectedBankAh51V * 0.5);
+
+  const batteryCableMm2: 6 | 25 | 35 | 50 =
+    voltageArchitecture === 'HV'
+      ? 6
+      : peakDischargeCurrent48V > 160
+        ? 50
+        : peakDischargeCurrent48V > 105
+          ? 35
+          : 25;
+  const batteryDcBreakerA: 40 | 125 | 200 =
+    voltageArchitecture === 'HV' ? 40 : peakDischargeCurrent48V > 105 ? 200 : 125;
+
+  const isLargeProject =
+    (params.systemSizeKwp ?? 0) >= 15 || selectedBankNominalKwh >= 20 || criticalLoadKw >= 12;
+  const recommendedArchitecture: 'LV' | 'HV' = isLargeProject ? 'HV' : 'LV';
+  const recommendedArchitectureReasonAr = isLargeProject
+    ? `بما أن قدرة المشروع أو بنك التخزين (${selectedBankNominalKwh} kWh / حمل ${criticalLoadKw} kW) تقع ضمن النطاق الكبير، يُوصى بالجهد العالي (HV) لتخفيض التيار (${hvPeakCurrent400V}A مقابل ${peakDischargeCurrent48V}A) ورفع الكفاءة فوق 95% وتقليل سماكة الكابلات والفواقد الحرارية.`
+    : `بما أن المنظومة منزلية ضمن النطاق السكني (${selectedBankNominalKwh} kWh)، يُوصى بالجهد المنخفض (LV 48V) لتحقيق أقل تكلفة استثمارية في الأردن (165–210 د.أ/kWh)، وأمان كامل تحت 60V، ومرونة عالية للتوسعة على التوازي (توليفة Deye + Pylontech/Deye).`;
+
+  return {
+    voltageArchitecture,
+    criticalLoadKw,
+    backupEnergyKwh,
+    autonomyDays,
+    dodPct,
+    roundTripEfficiencyPct: conversionEfficiencyPct,
+    requiredNominalKwh,
+    recommendedModulesCount5Kwh,
+    selectedBankNominalKwh,
+    selectedBankAh51V,
+    peakDischargeCurrent48V,
+    hvPeakCurrent400V,
+    moduleContinuousCurrent05C,
+    totalBankContinuousCurrent05C,
+    cRateSafe,
+    recommendedChargeCurrentA,
+    batteryCableMm2,
+    batteryDcBreakerA,
+    lvCableRangeAr: peakDischargeCurrent48V > 150 ? '35 – 50 ملم²' : '25 – 35 ملم²',
+    hvCableRangeAr: '4 – 6 ملم²',
+    recommendedArchitecture,
+    recommendedArchitectureReasonAr,
+    onGridSocCutoffPct: 20,
+    offGridSocCutoffPct: 10,
+  };
+}
+
+

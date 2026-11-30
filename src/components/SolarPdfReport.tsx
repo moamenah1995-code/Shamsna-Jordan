@@ -34,12 +34,13 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
   const [showPreview, setShowPreview] = useState(true);
 
   const resolvedGovLabel = governorateLabel || result.governorate.nameAr;
-  const isHybrid = result.systemArchitecture === 'hybrid';
+  const hasBatteries = result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid';
   const solarArrayCostJod = Math.max(
     0,
     result.estimatedCostAvgJod -
       result.hybridInverterExtraCostJod -
       result.batteryCostJod -
+      result.gridConnectionFeeJod -
       result.threePhaseUpgradeCostJod
   );
 
@@ -194,9 +195,11 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                 نوع النظام
               </td>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 700, color: '#0f172a' }}>
-                {isHybrid
-                  ? `نظام هجين مع بطاريات ليثيوم (Hybrid + ${result.batteryKwh} kWh)`
-                  : 'نظام متصل بالشبكة (On-Grid)'}
+                {result.systemArchitecture === 'off_grid'
+                  ? `نظام مستقل عن الشبكة (Off-Grid + ${result.batteryKwh} kWh)`
+                  : hasBatteries
+                    ? `نظام هجين مع بطاريات ليثيوم (Hybrid + ${result.batteryKwh} kWh)`
+                    : 'نظام متصل بالشبكة (On-Grid)'}
               </td>
             </tr>
             <tr>
@@ -213,7 +216,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
               </td>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
                 {result.inverterCapacityKw} kW (
-                {result.gridLimitStatus === 'three_phase_required' ? '3 فاز' : '1 فاز'}) ·{' '}
+                {result.isThreePhaseSystem ? '3 فاز (3-Phase)' : '1 فاز'}) · DC/AC {result.dcAcRatio} ·{' '}
                 {result.utility.shortName}
               </td>
             </tr>
@@ -225,7 +228,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                 {result.requiredAreaM2} متر مربع
               </td>
             </tr>
-            {isHybrid && (
+            {hasBatteries && (
               <>
                 <tr style={{ backgroundColor: '#fffbeb' }}>
                   <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 700, color: '#78350f' }}>
@@ -292,21 +295,31 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                 {formatJod(solarArrayCostJod)} دينار
               </td>
             </tr>
+            {result.gridConnectionFeeJod > 0 && (
+              <tr style={{ backgroundColor: '#f8fafc' }}>
+                <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
+                  رسوم المعاملات والعداد ثنائي الاتجاه ({result.utility.shortName})
+                </td>
+                <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', fontWeight: 600 }}>
+                  {formatJod(result.gridConnectionFeeJod)} دينار
+                </td>
+              </tr>
+            )}
             {result.threePhaseUpgradeCostJod > 0 && (
               <tr style={{ backgroundColor: '#f8fafc' }}>
                 <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
-                  ترقية وتجهيز اشتراك 3 فاز (تقديري)
+                  ترقية وتجهيز اشتراك 3 فاز (3-Phase) تقديري
                 </td>
                 <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', fontWeight: 600 }}>
                   {formatJod(result.threePhaseUpgradeCostJod)} دينار
                 </td>
               </tr>
             )}
-            {isHybrid && (
+            {hasBatteries && (
               <>
                 <tr style={{ backgroundColor: '#f8fafc' }}>
                   <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
-                    فرق تكلفة الإنفيرتر الهجين
+                    {result.systemArchitecture === 'off_grid' ? 'فرق تكلفة عاكس Off-Grid' : 'فرق تكلفة الإنفيرتر الهجين'}
                   </td>
                   <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', fontWeight: 600 }}>
                     {formatJod(result.hybridInverterExtraCostJod)} دينار
@@ -452,7 +465,14 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                   <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px' }}>
                     {formatJod(row.generationKwh)}
                   </td>
-                  <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px', color: '#047857', fontWeight: 600 }}>
+                  <td
+                    style={{
+                      border: '1px solid #cbd5e1',
+                      padding: '7px 8px',
+                      color: row.annualSavingsJod >= 0 ? '#047857' : '#b45309',
+                      fontWeight: 600,
+                    }}
+                  >
                     {formatJod(row.annualSavingsJod)}
                   </td>
                   <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px', color: '#0f172a', fontWeight: 600 }}>
@@ -475,6 +495,82 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
         </table>
       </div>
 
+      {/* 4b. المواصفات الفنية المقترحة للتركيب وقائمة الفحص الميداني */}
+      <div
+        style={{
+          marginBottom: '20px',
+          border: '1px solid #cbd5e1',
+          borderRadius: '10px',
+          padding: '14px 16px',
+          backgroundColor: '#f8fafc',
+          breakInside: 'avoid',
+        }}
+      >
+        <div
+          style={{
+            fontSize: '14px',
+            fontWeight: 800,
+            color: '#0f172a',
+            marginBottom: '10px',
+          }}
+        >
+          المواصفات الفنية المقترحة للتركيب وقائمة الاستلام الميداني (QA/QC)
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: '8px',
+            fontSize: '11.5px',
+            color: '#1e293b',
+            marginBottom: '12px',
+          }}
+        >
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>مقطع كابل الـ DC (EN 50618 XLPO)</div>
+            <div style={{ fontWeight: 700, marginTop: '2px' }}>
+              {result.systemSizeKwp <= 6 ? '4 مم² نحاس مقصدر' : '6 مم² نحاس مقصدر'} (فقد جهد &lt; 1.5%)
+            </div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>درجة البراغي والمرابط المعدنية</div>
+            <div style={{ fontWeight: 700, marginTop: '2px' }}>
+              {result.governorate.isCoastalMarine || result.governorate.id === 'aqaba'
+                ? 'SS 316 Marine Grade (إلزامي لبيئة العقبة الرطبة)'
+                : 'SS 304 Stainless Steel + هيكل HDG ≥ 85µm'}
+            </div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>عزم الشد والتأريض المطلوب</div>
+            <div style={{ fontWeight: 700, marginTop: '2px' }}>
+              25–30 N·m (M10) · 14–16 N·m (M8) · أرضي &lt; 5 Ω
+            </div>
+          </div>
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>شركة التوزيع والعداد</div>
+            <div style={{ fontWeight: 700, marginTop: '2px' }}>
+              {result.systemArchitecture === 'off_grid'
+                ? 'نظام مستقل Off-Grid (معزول)'
+                : `${result.utility.shortName} · ${result.isThreePhaseSystem ? 'عداد 3 فاز (3-Phase)' : 'عداد 1 فاز'} (صافي الفوترة)`}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ fontSize: '11px', color: '#334155', lineHeight: 1.75 }}>
+          <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
+            قائمة التحقق للعميل قبل استلام المشروع:
+          </strong>
+          <div>□ فصل مسارات كابلات DC عن AC في مواسير مستقلة (UV-PVC أو EMT) مع عمل حلقات تنقيط (Drip Loops).</div>
+          <div>□ رفع موصلات Stäubli MC4 الأصلية وتثبيتها أسفل إطار الألواح بعيداً عن مياه الأمطار.</div>
+          <div>□ التحقق من العزل المائي (بولي يوريثان Sikalastic / إيبوكسي Hilti) ومنع استخدام السيليكون العادي.</div>
+          <div>□ ترك تهوية 15–20 سم خلف الألواح، وفحص مقاومة التأريض (&lt; 5Ω) وفحص العزل (&gt; 1 MΩ).</div>
+          {hasBatteries && (
+            <div>□ نظام تخزين/هجين: التحقق من تفعيل ربط المحايد بالأرضي (N-PE Bonding)، مفتاح Bypass (I-0-II)، وكابل BMS مع ضبط Cutoff 20%.</div>
+          )}
+        </div>
+      </div>
+
       {/* 5. تذييل هندسي */}
       <div
         style={{
@@ -486,7 +582,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
-        <strong style={{ color: '#0f172a' }}>ملاحظة هندسية:</strong> تم احتساب هذه الدراسة بناءً على معامل أداء فعلي (PR = {result.performanceRatio})، ومعامل تدهور سنوي للألواح (0.5%)، ونظام {result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} المعتمد لدى هيئة تنظيم قطاع الطاقة والمعادن (EMRC) في الأردن.
+        <strong style={{ color: '#0f172a' }}>ملاحظة هندسية:</strong> تم احتساب هذه الدراسة بناءً على معامل أداء فعلي (PR = {result.performanceRatio})، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (95 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، ونظام {result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} المعتمد لدى هيئة تنظيم قطاع الطاقة والمعادن (EMRC) في الأردن.
       </div>
     </div>
   );

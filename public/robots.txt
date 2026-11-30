@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# يمكن تعديل النطاق أدناه عند النشر على الدومين الرسمي للمنصة
+Sitemap: https://shamsna-jordan.com/sitemap.xml

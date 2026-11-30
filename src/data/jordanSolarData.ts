@@ -1,12 +1,24 @@
 export type UtilityCompanyId = 'JEPCO' | 'IDECO' | 'EDCO';
 
-export type SectorType = 'residential_subsidized' | 'residential_unsubsidized' | 'commercial';
+export type SectorType =
+  | 'residential_subsidized'
+  | 'residential_unsubsidized'
+  | 'commercial'
+  | 'industrial';
 
 export type MountingType = 'rooftop' | 'elevated';
 
+export type RoofStructureType = 'concrete' | 'sandwich_panel' | 'tile' | 'ground';
+
+export type RoofObstacleId =
+  | 'water_tank'
+  | 'parapet'
+  | 'solar_heater'
+  | 'hvac_chiller';
+
 export type InputMode = 'bill' | 'kwh';
 
-export type PanelWattage = 550 | 560 | 580;
+export type PanelWattage = 550 | 560 | 580 | 610 | 700;
 
 export interface GovernorateData {
   id: string;
@@ -19,6 +31,11 @@ export interface GovernorateData {
   utilityId: UtilityCompanyId;
   avgAnnualIrradianceKwhM2: number;
   typicalCostNoteAr: string;
+  winterMinTempC: number;
+  summerMaxTempC: number;
+  designWindKmh: number;
+  isCoastalMarine: boolean;
+  municipalitiesAr: string[];
 }
 
 export interface UtilityCompanyData {
@@ -40,6 +57,22 @@ export interface SectorInfo {
   tariffNoteAr: string;
 }
 
+export interface RoofStructureInfo {
+  id: RoofStructureType;
+  labelAr: string;
+  shortDescAr: string;
+  structureSpecAr: string;
+  waterproofingNoteAr: string;
+  requiresBallastOrAnchor: boolean;
+}
+
+export interface RoofObstacleInfo {
+  id: RoofObstacleId;
+  labelAr: string;
+  typicalHeightM: number;
+  setbackNoteAr: string;
+}
+
 export interface FaqItem {
   id: string;
   question: string;
@@ -58,6 +91,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'JEPCO',
     avgAnnualIrradianceKwhM2: 1970,
     typicalCostNoteAr: 'أعلى طلب سكني وتجاري على أسطح المباني السكنية والمستقلة',
+    winterMinTempC: -2,
+    summerMaxTempC: 39,
+    designWindKmh: 130,
+    isCoastalMarine: false,
+    municipalitiesAr: ['أمانة عمّان الكبرى', 'سحاب', 'الجيزة', 'الموقر', 'ناعور', 'مرج الحمام'],
   },
   {
     id: 'irbid',
@@ -70,6 +108,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 1935,
     typicalCostNoteAr: 'إشعاع مستقر وملائم جداً لأنظمة 3.6–6 كيلوواط المنزلية',
+    winterMinTempC: 0,
+    summerMaxTempC: 37,
+    designWindKmh: 125,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية إربد الكبرى', 'الرمثا', 'بني عبيد', 'المزار الشمالي', 'الطيبة', 'الوسطية'],
   },
   {
     id: 'zarqa',
@@ -82,6 +125,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'JEPCO',
     avgAnnualIrradianceKwhM2: 2005,
     typicalCostNoteAr: 'ساعات سطوع مرتفعة تقلل حجم النظام المطلوب نسبياً',
+    winterMinTempC: -1,
+    summerMaxTempC: 41,
+    designWindKmh: 130,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية الزرقاء', 'الرصيفة', 'الهاشمية', 'الضليل', 'الأزرق'],
   },
   {
     id: 'balqa',
@@ -94,6 +142,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'JEPCO',
     avgAnnualIrradianceKwhM2: 1970,
     typicalCostNoteAr: 'تنوع تضاريسي يتطلب ضبط زاوية الميل والابتعاد عن التظليل',
+    winterMinTempC: -2,
+    summerMaxTempC: 38,
+    designWindKmh: 135,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية السلط الكبرى', 'الفحيص', 'ماحص', 'عين الباشا', 'دير علا', 'الشونة الجنوبية'],
   },
   {
     id: 'madaba',
@@ -106,6 +159,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'JEPCO',
     avgAnnualIrradianceKwhM2: 2010,
     typicalCostNoteAr: 'إشعاع ممتاز للمنازل والمزارع الريفية المفتوحة',
+    winterMinTempC: -1,
+    summerMaxTempC: 38,
+    designWindKmh: 130,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية مادبا الكبرى', 'ذيبان', 'لب ومليح', 'جبل بني حميدة'],
   },
   {
     id: 'karak',
@@ -118,6 +176,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2045,
     typicalCostNoteAr: 'هواء معتدل وسطوع قوي يرفعان من كفاءة الألواح الفعلية',
+    winterMinTempC: -2,
+    summerMaxTempC: 37,
+    designWindKmh: 140,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية الكرك الكبرى', 'مؤتة والمزار', 'الأغوار الجنوبية', 'القصر', 'فقوع'],
   },
   {
     id: 'tafilah',
@@ -130,6 +193,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2080,
     typicalCostNoteAr: 'إنتاجية سنوية مرتفعة وفترة استرداد أقصر من المتوسط الوطني',
+    winterMinTempC: -2,
+    summerMaxTempC: 36,
+    designWindKmh: 140,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية الطفيلة الكبرى', 'بصيرا', 'الحسا', 'القادسية'],
   },
   {
     id: 'maan',
@@ -142,6 +210,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2190,
     typicalCostNoteAr: 'من أعلى مناطق الإشعاع الشمسي في الشرق الأوسط',
+    winterMinTempC: -2,
+    summerMaxTempC: 42,
+    designWindKmh: 135,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية معان الكبرى', 'البترا / وادي موسى', 'الشوبك', 'الحسينية'],
   },
   {
     id: 'aqaba',
@@ -154,6 +227,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2225,
     typicalCostNoteAr: 'أعلى ذروة إشعاع في الأردن مع مراعاة التهوية الحرارية للألواح',
+    winterMinTempC: 5,
+    summerMaxTempC: 46,
+    designWindKmh: 125,
+    isCoastalMarine: true,
+    municipalitiesAr: ['سلطة منطقة العقبة الاقتصادية (ASEZA)', 'القويرة', 'الديسة / وادي رم'],
   },
   {
     id: 'jerash',
@@ -166,6 +244,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 1935,
     typicalCostNoteAr: 'ملاءمة ممتازة للأسطح المائلة والمستوية في المناطق الجبلية',
+    winterMinTempC: -1,
+    summerMaxTempC: 37,
+    designWindKmh: 130,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية جرش الكبرى', 'المعراض', 'برما', 'باب عمّان'],
   },
   {
     id: 'ajloun',
@@ -178,6 +261,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 1900,
     typicalCostNoteAr: 'مراعاة أشجار المناطق الجبلية لتجنب التظليل الجزئي شتاءً',
+    winterMinTempC: -3,
+    summerMaxTempC: 35,
+    designWindKmh: 135,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية عجلون الكبرى', 'كفرنجة', 'الجنيد', 'عيون / الشفا'],
   },
   {
     id: 'mafraq',
@@ -190,6 +278,11 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 2045,
     typicalCostNoteAr: 'مساحات مفتوحة وإشعاع قوي يعززان الجدوى الاقتصادية',
+    winterMinTempC: -2,
+    summerMaxTempC: 41,
+    designWindKmh: 135,
+    isCoastalMarine: false,
+    municipalitiesAr: ['بلدية المفرق الكبرى', 'الرويشد', 'بلعما', 'الخالدية', 'البادية الشمالية'],
   },
 ];
 
@@ -260,40 +353,122 @@ export const SECTOR_OPTIONS: SectorInfo[] = [
   {
     id: 'commercial',
     labelAr: 'تجاري / منشآت',
-    shortDescAr: 'المحلات، المكاتب، العيادات، والمشاريع',
+    shortDescAr: 'المحلات، المكاتب، العيادات، والمجمعات',
     tariffNoteAr: 'أول 2000 ك.و.س بـ 120 فلس، وما زاد بـ 152 فلس/ك.و.س',
+  },
+  {
+    id: 'industrial',
+    labelAr: 'صناعي / مصانع ومستودعات',
+    shortDescAr: 'المصانع، المشاغل، المستودعات، وخطوط الإنتاج',
+    tariffNoteAr: 'تعرفة صناعية (متوسط ~115 فلس/ك.و.س) مع استهلاك نهاري مرتفع ~72%',
+  },
+];
+
+export const ROOF_STRUCTURE_OPTIONS: RoofStructureInfo[] = [
+  {
+    id: 'concrete',
+    labelAr: 'سطح خرسانة مسلحة',
+    shortDescAr: 'الأسطح الإسمنتية السكنية والتجارية المعتادة في الأردن',
+    structureSpecAr:
+      'حديد مجلفن على الساخن (HDG ASTM A123 ≥85µm) أو ألمنيوم مؤكسد 6005-T5 بسماكة 2.0–3.0 ملم لمقاطع C/U-Channel',
+    waterproofingNoteAr:
+      'تثبيت عبر قواعد خرسانية مصبوبة (Ballasts) أو Anchor Bolts مع عزل مائي بالبولي يوريثان أو رولات البيتومين',
+    requiresBallastOrAnchor: true,
+  },
+  {
+    id: 'sandwich_panel',
+    labelAr: 'هنجر / ساندوتش بانل أو صاج',
+    shortDescAr: 'أسطح المصانع والمستودعات والهناجر المعدنية',
+    structureSpecAr:
+      'سكك ألمنيوم قصيرة (Short / Mini Rails 6005-T5) أو مشابك Standing Seam بدون تخريم الصاج قدر الإمكان',
+    waterproofingNoteAr:
+      'استخدام شريط مطاطي عازل EPDM تحت القواعد لضمان منع تسرب مياه الأمطار عند نقاط التثبيت',
+    requiresBallastOrAnchor: false,
+  },
+  {
+    id: 'tile',
+    labelAr: 'سطح قرميد مائل',
+    shortDescAr: 'الفلل والأسطح ذات الميل الثابت المكسوة بالقرميد',
+    structureSpecAr:
+      'خطافات ستانلس ستيل (SS304/316 Roof Hooks) مثبتة على العوارض الخشبية أو الخرسانية مع سكك ألمنيوم 6005-T5',
+    waterproofingNoteAr:
+      'تشكيل حشوات عزل أسفل القرميد وإعادة تثبيت البلاط دون كسر أو إحداث فجوات ماء',
+    requiresBallastOrAnchor: false,
+  },
+  {
+    id: 'ground',
+    labelAr: 'تركيب أرضي / مزرعة',
+    shortDescAr: 'الأراضي المفتوحة، المزارع، والمشاريع الصناعية الأرضية',
+    structureSpecAr:
+      'هياكل أرضية HDG ثقيلة (سماكة 2.5–3.0 ملم) مصممة لتحمل رياح 140 كم/ساعة مع قواعد خرسانية عميقة (Pile / Pad)',
+    waterproofingNoteAr:
+      'رفع الحافة السفلية للألواح ≥60 سم عن سطح الأرض لتفادي ارتداد الغبار والأعشاب وتسهيل التنظيف',
+    requiresBallastOrAnchor: true,
+  },
+];
+
+export const ROOF_OBSTACLE_OPTIONS: RoofObstacleInfo[] = [
+  {
+    id: 'parapet',
+    labelAr: 'الستارة / التصوينة المحيطة بالسطح',
+    typicalHeightM: 0.9,
+    setbackNoteAr: 'يُلزم ترك ارتداد أمان لمنع تظليل الصف الأول عند شمس الانقلاب الشتوي',
+  },
+  {
+    id: 'water_tank',
+    labelAr: 'خزانات المياه البلاستيكية / المعدنية',
+    typicalHeightM: 1.4,
+    setbackNoteAr: 'تُوضع الألواح جنوب الخزانات أو بمسافة أمان شمالية تمنع سقوط ظلها شتاءً',
+  },
+  {
+    id: 'solar_heater',
+    labelAr: 'السخان الشمسي (المجمع الحراري)',
+    typicalHeightM: 1.6,
+    setbackNoteAr: 'يتطلب مسافة تباعد واضحة لتفادي الظل الجزئي وتفعيل مسارات الصيانة',
+  },
+  {
+    id: 'hvac_chiller',
+    labelAr: 'وحدات التكييف الخارجية / المبردات',
+    typicalHeightM: 1.1,
+    setbackNoteAr: 'تجنب تظليل المراوح وتوجيه الهواء الساخن بعيداً عن أسفل الألواح',
   },
 ];
 
 export const JORDAN_SOLAR_FAQS: FaqItem[] = [
   {
-    id: 'net-billing',
-    question: 'ما الفرق بين صافي القياس وصافي الفوترة في الأردن؟',
+    id: 'tariff-brackets',
+    question: 'ما هي شرائح الكهرباء المدعومة وغير المدعومة في الأردن وكيف تؤثر على الجدوى؟',
     answer:
-      'في نظام صافي القياس القديم كانت الكيلوواطات المُصدَّرة إلى الشبكة تُقاص مباشرة مع الكيلوواطات المسحوبة بنسبة 1 إلى 1. أما وفق تعليمات صافي الفوترة الحديثة الصادرة عن هيئة تنظيم قطاع الطاقة والمعادن (EMRC)، فيتم احتساب الاستهلاك الآني خلال النهار مباشرة مقابل إنتاج الألواح، بينما تُسعَّر الطاقة الفائضة المُصدَّرة للشبكة بتعرفة الشراء المعتمدة وتُخصم قيمتها المالية من الفاتورة الشهرية.',
+      'تُحتسب التعرفة المنزلية المدعومة في الأردن تصاعدياً: 50 فلساً لأول 300 ك.و.س، ثم 100 فلس من 301 إلى 600 ك.و.س، و200 فلس لما زاد عن 600 ك.و.س (مع 2.5 د.أ رسوم ثابتة)، بينما تبدأ التعرفة غير المدعومة من 120 فلساً حتى 1000 ك.و.س و150 فلساً لما زاد. كلما ارتفع الاستهلاك ودخلت الفاتورة الشرائح العليا، قصرت فترة الاسترداد إلى 3–4 سنوات.',
+  },
+  {
+    id: 'net-billing',
+    question: 'ما الفرق بين صافي القياس وصافي الفوترة (Net Billing) في الأردن؟',
+    answer:
+      'في نظام صافي القياس القديم كانت الكيلوواطات المُصدَّرة إلى الشبكة تُقاص مباشرة مع الكيلوواطات المسحوبة بنسبة 1 إلى 1. أما وفق تعليمات صافي الفوترة الحديثة الصادرة عن هيئة تنظيم قطاع الطاقة والمعادن (EMRC)، فيتم احتساب الاستهلاك الآني خلال النهار مباشرة مقابل إنتاج الألواح، بينما تُسعَّر الطاقة الفائضة المُصدَّرة للشبكة بتعرفة التصدير المعتمدة وتُخصم قيمتها المالية من الفاتورة الشهرية.',
+  },
+  {
+    id: 'three-phase-limit',
+    question: 'متى يلزم تحويل العداد الكهربائي من 1 فاز إلى 3 فاز في الأردن؟',
+    answer:
+      'بموجب تعليمات شركات التوزيع (JEPCO و IDECO و EDCO)، يُسمح غالباً بربط أنظمة حتى 3.6–5 كيلوواط على عداد 1 فاز وفق استيعاب المحول في المنطقة، بينما يُشترط تقديم طلب تحويل العداد إلى 3 فاز ودفع رسوم التعديل قبل التركيب لأي نظام متصل بالشبكة تتجاوز قدرته 5 كيلوواط (kWp).',
+  },
+  {
+    id: 'kwp-cost-jordan',
+    question: 'كم تبلغ تكلفة الكيلوواط الواحد من الطاقة الشمسية في السوق الأردني؟',
+    answer:
+      'تتراوح تكلفة الكيلوواط الواحد في الأنظمة المتصلة بالشبكة (On-Grid) بين 450 إلى 540 دينار أردني للأنظمة المنزلية، وتنخفض في المشاريع التجارية والصناعية الكبيرة إلى 340–390 دينار/kWp شاملة الألواح والإنفيرتر والهياكل المعدنية والتركيب والربط. وفي الأنظمة الهجينة والمستقلة تُضاف تكلفة بطاريات الليثيوم LiFePO4 والعاكس المخصص.',
   },
   {
     id: 'roof-space',
     question: 'كم مساحة السطح المطلوبة لتركيب منظومة طاقة شمسية؟',
     answer:
-      'يحتاج كل 1 كيلوواط من الألواح الحديثة (بقدرة 560 واط للوح) إلى مساحة صافية تتراوح بين 6.5 إلى 7.0 أمتار مربعة عند التركيب على سطح مستوٍ مع ترك مسافات بين الصفوف لتجنب تظليل الصف الأمامي للخلفي شتاءً. أما في حالة الهياكل المرتفعة (المظلات)، فتنخفض المساحة المطلوبة إلى نحو 5.5 متر مربع لكل كيلوواط لعدم وجود فواصل صفوف.',
+      'يحتاج كل 1 كيلوواط من الألواح الحديثة (بقدرة 610 واط للوح وبمساحة فعلية تقارب 2.7 م² للوح شاملة ممرات الصيانة) إلى مساحة تتراوح بين 6.2 إلى 6.8 أمتار مربعة عند التركيب على سطح مستوٍ مع ترك مسافات بين الصفوف لتجنب تظليل الصف الأمامي للخلفي شتاءً. أما في حالة الهياكل المرتفعة (المظلات)، فتنخفض المساحة المطلوبة إلى نحو 5.5 متر مربع لكل كيلوواط.',
   },
   {
     id: 'winter-dust',
     question: 'كيف يؤثر فصل الشتاء والغبار على إنتاجية الألواح في الأردن؟',
     answer:
-      'يتمتع الأردن بأكثر من 300 يوم مشمس سنوياً، ولذلك تُعد الإنتاجية ممتازة على مدار العام. في الشتاء ينخفض الإنتاج اليومي بنحو 25%–35% مقارنة بالصيف بسبب قصر ساعات النهار والغيوم، لكن البرودة ترفع كفاءة الخلايا خلال ساعات الصحو. أما الغبار صيفاً فقد يخفض الإنتاج 5%–12% إذا تُرك لأسابيع، ويُعالج بسهولة عبر غسل الألواح بالماء كل 3–4 أسابيع صباحاً أو مساءً.',
-  },
-  {
-    id: 'utility-approvals',
-    question: 'ما إجراءات الموافقة مع شركات الكهرباء (JEPCO / IDECO / EDCO)؟',
-    answer:
-      'تتولى شركة التركيب المعتمدة تقديم طلب الدراسة الفنية لشركة التوزيع المختصة في محافظتك، مرفقاً بمخططات النظام الأحادية وشهادات الألواح والعاكس. بعد الحصول على عدم الممانعة ودفع رسوم العداد ثنائي الاتجاه، يتم التركيب ثم الكشف الميداني وتوصيل النظام بالشبكة خلال 3 إلى 6 أسابيع إجمالاً.',
-  },
-  {
-    id: 'panel-lifespan',
-    question: 'ما العمر الافتراضي للألواح والعاكس (Inverter) وتكلفة الصيانة؟',
-    answer:
-      'تتمتع الألواح الشمسية الحديثة (Tier-1 N-Type / Mono PERC) بضمان أداء خطي لمدة 25 عاماً بحيث تبقى كفاءتها فوق 84% بعد ربع قرن. أما العاكس (Inverter) فيأتي عادة بضمان 5 إلى 10 سنوات وقد يحتاج إلى استبدال أو صيانة رئيسية مرة واحدة في السنة 12 تقريباً، وهي تكلفة مأخوذة بالحسبان في حساباتنا المالية.',
+      'يتمتع الأردن بأكثر من 300 يوم مشمس سنوياً، ولذلك تُعد الإنتاجية ممتازة على مدار العام. في الشتاء ينخفض الإنتاج اليومي بنحو 25%–35% مقارنة بالصيف بسبب قصر ساعات النهار والغيوم، لكن البرودة ترفع كفاءة الخلايا خلال ساعات الصحو. أما الغبار صيفاً فقد يخفض الإنتاج 5%–12% ويُعالج بسهولة عبر غسل الألواح بالماء صباحاً أو مساءً كل 3–4 أسابيع.',
   },
 ];

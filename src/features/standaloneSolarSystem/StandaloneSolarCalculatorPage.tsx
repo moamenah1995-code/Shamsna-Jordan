@@ -1,0 +1,929 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { toJpeg } from 'html-to-image';
+import { jsPDF } from 'jspdf';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  ArrowRight,
+  BatteryCharging,
+  Building2,
+  Calculator,
+  CheckCircle2,
+  Download,
+  Factory,
+  FileText,
+  Home,
+  Leaf,
+  Loader2,
+  MapPin,
+  Sun,
+  Zap,
+} from 'lucide-react';
+import {
+  HYBRID_BATTERY_OPTIONS_KWH,
+  STANDALONE_GOVERNORATES,
+  STANDALONE_PANEL_WATTAGES,
+  STANDALONE_SECTORS,
+  StandaloneArchitecture,
+  StandaloneMountingType,
+  StandalonePanelWattage,
+  StandaloneSectorId,
+} from './standaloneData';
+import {
+  StandaloneCalculatorInput,
+  calculateStandaloneSolarFeasibility,
+} from './standaloneEngine';
+import { StandaloneEngineeringCard } from './StandaloneEngineeringCard';
+
+interface StandaloneSolarCalculatorPageProps {
+  onBackHome?: () => void;
+}
+
+const formatNum = (val: number, decimals = 0) =>
+  new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(val);
+
+export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPageProps> = ({
+  onBackHome,
+}) => {
+  const [input, setInput] = useState<StandaloneCalculatorInput>({
+    inputMode: 'bill',
+    monthlyBillJod: 140,
+    monthlyKwh: 1000,
+    sector: 'residential_subsidized',
+    industrialTariffFils: 95,
+    governorateId: 'amman',
+    architecture: 'on_grid',
+    mountingType: 'concrete_rooftop',
+    panelWattage: 610,
+    coverageTargetPct: 95,
+    selfConsumptionPct: 35,
+    hybridBatteryKwh: 10,
+    offGridAutonomyDays: 1.5,
+  });
+
+  const [showReportPreview, setShowReportPreview] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const reportContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const result = useMemo(() => calculateStandaloneSolarFeasibility(input), [input]);
+
+  const updateInput = (patch: Partial<StandaloneCalculatorInput>) => {
+    setInput((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleSectorChange = (sectorId: StandaloneSectorId) => {
+    const cfg = STANDALONE_SECTORS.find((s) => s.id === sectorId) ?? STANDALONE_SECTORS[0];
+    updateInput({
+      sector: sectorId,
+      selfConsumptionPct: cfg.defaultSelfConsumptionPct,
+      mountingType:
+        sectorId === 'industrial' ? 'industrial_hangar' : input.mountingType,
+    });
+  };
+
+  const handleExportPdf = async () => {
+    if (!reportContainerRef.current || isExportingPdf) return;
+    setIsExportingPdf(true);
+    setExportError('');
+    try {
+      const node = reportContainerRef.current;
+      const imgData = await toJpeg(node, {
+        quality: 0.94,
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+      });
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const props = pdf.getImageProperties(imgData);
+      const renderedHeight = (props.height * pdfWidth) / props.width;
+
+      let heightLeft = renderedHeight;
+      let position = 0;
+
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, renderedHeight);
+      heightLeft -= pdfHeight;
+
+      while (heightLeft > 2) {
+        position = heightLeft - renderedHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, renderedHeight);
+        heightLeft -= pdfHeight;
+      }
+
+      pdf.save(`Shamsna-Standalone-Report-${result.governorate.id}-${result.systemSizeKwp}kWp.pdf`);
+    } catch {
+      setExportError('تعذر توليد ملف PDF حالياً، يرجى المحاولة مرة أخرى.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  return (
+    <section dir="rtl" className="py-8 sm:py-12 bg-slate-50 min-h-screen">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+        {/* Header Card */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-700">
+              <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>القسم المستقل للحاسبة الهندسية والمالية المتقدمة — شمسنا الأردن</span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+              المحرك الحسابي المطوّر للقطاعات الأردنية (منزلي، تجاري، وصناعي)
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
+              محرك مستقل بالكامل لحساب شرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار بطاقة المواصفات الهندسية وتقرير الجدوى.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowReportPreview((p) => !p)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FileText className="w-4 h-4" aria-hidden="true" />
+              <span>{showReportPreview ? 'إخفاء التقرير المفصل' : 'معاينة التقرير المفصل PDF'}</span>
+            </button>
+
+            {onBackHome && (
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <span>العودة للرئيسية</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Main Calculator Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Controls Column (5 cols) */}
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-6">
+            {/* 1. Sector Selection */}
+            <div className="space-y-2.5">
+              <label className="block text-xs font-extrabold text-slate-900">
+                1. القطاع الكهربائي والتعرفة الأردنية
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {STANDALONE_SECTORS.map((sec) => {
+                  const active = input.sector === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => handleSectorChange(sec.id)}
+                      className={`text-right p-3 rounded-xl border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-amber-50 border-amber-500 text-slate-950'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold flex items-center gap-1.5">
+                          {sec.id === 'industrial' ? (
+                            <Factory className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                          ) : sec.id === 'commercial' ? (
+                            <Building2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                          ) : (
+                            <Home className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                          )}
+                          <span>{sec.labelAr}</span>
+                        </span>
+                        {active && <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-1 leading-snug">
+                        {sec.tariffSummaryAr}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {input.sector === 'industrial' && (
+                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="ind-tariff" className="font-bold text-slate-800">
+                      تعديل التعرفة الصناعية / الزمنية (فلس / kWh):
+                    </label>
+                    <span className="font-mono-num font-extrabold text-amber-900">
+                      {input.industrialTariffFils} فلس ({(input.industrialTariffFils / 1000).toFixed(3)} د.أ)
+                    </span>
+                  </div>
+                  <input
+                    id="ind-tariff"
+                    type="range"
+                    min={65}
+                    max={145}
+                    step={5}
+                    value={input.industrialTariffFils}
+                    onChange={(e) =>
+                      updateInput({ industrialTariffFils: Number(e.target.value) })
+                    }
+                    className="w-full accent-amber-600 cursor-pointer"
+                  />
+                  <div className="text-[11px] text-slate-600">
+                    تسعير التركيب الصناعي المعتمد: <strong className="font-mono-num">340 – 390 د.أ / kWp</strong> · استهلاك نهاري افتراضي <strong className="font-mono-num">82%</strong>.
+                  </div>
+                  <div className="text-[11px] text-amber-950 bg-white/80 border border-amber-200/90 rounded-lg p-2.5 leading-relaxed">
+                    <strong>ملاحظة للقطاع الصناعي:</strong> يغطي الحساب استهلاك الطاقة الفعالة (kWh) والرسوم الثابتة فقط، ولا يشمل تعرفة الحمل الأقصى (Maximum Demand Charge - دينار/كيلوواط شهرياً) أو غرامات معامل القدرة (Power Factor &lt; 0.90)، حيث لا تخفّض الطاقة الشمسية الحمل الأقصى المسائي للمصنع إلا بوجود بطاريات.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Bill or kWh Input */}
+            <div className="space-y-3 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-slate-900">
+                  2. الفاتورة الشهرية أو الاستهلاك
+                </label>
+                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateInput({
+                        inputMode: 'bill',
+                        monthlyBillJod: Math.round(result.monthlyBillJod),
+                      })
+                    }
+                    className={`px-2.5 py-1 text-xs font-bold rounded-md cursor-pointer ${
+                      input.inputMode === 'bill' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    }`}
+                  >
+                    بالدينار (JOD)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateInput({
+                        inputMode: 'kwh',
+                        monthlyKwh: result.monthlyKwh,
+                      })
+                    }
+                    className={`px-2.5 py-1 text-xs font-bold rounded-md cursor-pointer ${
+                      input.inputMode === 'kwh' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    }`}
+                  >
+                    كيلوواط (kWh)
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="number"
+                  min={input.inputMode === 'bill' ? 10 : 50}
+                  max={50000}
+                  value={input.inputMode === 'bill' ? input.monthlyBillJod : input.monthlyKwh}
+                  onChange={(e) => {
+                    const v = Math.max(0, Number(e.target.value) || 0);
+                    updateInput(
+                      input.inputMode === 'bill' ? { monthlyBillJod: v } : { monthlyKwh: v }
+                    );
+                  }}
+                  className="w-32 px-3 py-2 text-base font-mono-num font-extrabold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-amber-600"
+                />
+                <div className="text-xs text-slate-600">
+                  {input.inputMode === 'bill' ? (
+                    <span>
+                      يعادل ≈ <strong className="font-mono-num text-slate-900">{formatNum(result.monthlyKwh)} kWh</strong> شهرياً
+                    </span>
+                  ) : (
+                    <span>
+                      الفاتورة الشهرية ≈ <strong className="font-mono-num text-slate-900">{formatNum(result.monthlyBillJod, 1)} د.أ</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Governorate */}
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-between">
+                <label htmlFor="standalone-gov" className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-amber-600" />
+                  <span>3. المحافظة وشركة التوزيع</span>
+                </label>
+                <span className="font-mono-num text-xs font-bold text-amber-800">
+                  {result.governorate.utilityId} · PSH {result.governorate.psh}
+                </span>
+              </div>
+              <select
+                id="standalone-gov"
+                value={input.governorateId}
+                onChange={(e) => updateInput({ governorateId: e.target.value })}
+                className="w-full px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600"
+              >
+                {STANDALONE_GOVERNORATES.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.nameAr} — {g.utilityId} (ذروة {g.psh} ساعة/يوم)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Three System Architectures */}
+            <div className="space-y-3 pt-4 border-t border-slate-100">
+              <label className="block text-xs font-extrabold text-slate-900">
+                4. نوع النظام المطلوب
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'on_grid', title: 'متصل بالشبكة', sub: 'On-Grid' },
+                    { id: 'hybrid', title: 'هجين + بطاريات', sub: 'Hybrid LiFePO4' },
+                    { id: 'off_grid', title: 'خارج الشبكة', sub: 'Off-Grid' },
+                  ] as Array<{ id: StandaloneArchitecture; title: string; sub: string }>
+                ).map((arch) => {
+                  const active = input.architecture === arch.id;
+                  return (
+                    <button
+                      key={arch.id}
+                      type="button"
+                      onClick={() => updateInput({ architecture: arch.id })}
+                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="text-xs font-bold">{arch.title}</div>
+                      <div
+                        className={`font-mono-num text-[10px] mt-0.5 ${
+                          active ? 'text-amber-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {arch.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Architecture Specific Controls */}
+              {input.architecture === 'on_grid' && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3 text-xs">
+                  <div>
+                    <div className="flex justify-between font-bold text-slate-800 mb-1">
+                      <span>نسبة الاستهلاك النهاري المباشر (Net Billing):</span>
+                      <span className="font-mono-num text-emerald-700">{input.selfConsumptionPct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={95}
+                      step={5}
+                      value={input.selfConsumptionPct}
+                      onChange={(e) =>
+                        updateInput({ selfConsumptionPct: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-bold text-slate-800 mb-1">
+                      <span>نسبة التغطية المطلوبة من الاستهلاك:</span>
+                      <span className="font-mono-num text-amber-800">{input.coverageTargetPct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={50}
+                      max={100}
+                      step={5}
+                      value={input.coverageTargetPct}
+                      onChange={(e) =>
+                        updateInput({ coverageTargetPct: Number(e.target.value) })
+                      }
+                      className="w-full accent-amber-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {input.architecture === 'hybrid' && (
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between font-bold text-slate-900">
+                    <span>سعة بطاريات الليثيوم (LiFePO4):</span>
+                    <span className="font-mono-num text-amber-800">DoD 90% · كفاءة 95%</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {HYBRID_BATTERY_OPTIONS_KWH.map((kwh) => {
+                      const active = input.hybridBatteryKwh === kwh;
+                      return (
+                        <button
+                          key={kwh}
+                          type="button"
+                          onClick={() => updateInput({ hybridBatteryKwh: kwh })}
+                          className={`py-2 rounded-lg border font-mono-num font-bold cursor-pointer ${
+                            active
+                              ? 'bg-slate-900 text-amber-300 border-slate-900'
+                              : 'bg-white text-slate-800 border-slate-200 hover:border-amber-400'
+                          }`}
+                        >
+                          {kwh} kWh
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex justify-between text-[11px] text-slate-700 pt-1">
+                    <span>
+                      صافي مستفاد: <strong className="font-mono-num">{result.batteryUsableKwh} kWh</strong>
+                    </span>
+                    <span>
+                      تشغيل احتياطي: <strong className="font-mono-num">~{result.backupAutonomyHours} ساعة</strong>
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {input.architecture === 'off_grid' && (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5 text-xs">
+                  <div className="font-bold text-slate-900">
+                    أيام الاستقلالية المطلوبة للمواقع خارج الشبكة (Autonomy):
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([1.5, 2.0] as const).map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => updateInput({ offGridAutonomyDays: days })}
+                        className={`py-2 rounded-lg border font-mono-num font-bold cursor-pointer ${
+                          input.offGridAutonomyDays === days
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-slate-800 border-slate-200'
+                        }`}
+                      >
+                        {days} يوم استقلالية
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[11px] text-emerald-950 font-semibold">
+                    بنك البطاريات المحسوب تلقائياً: <strong className="font-mono-num">{result.batteryKwh} kWh</strong> (مع عاكس Off-Grid ولوحة حماية)
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 5. Mounting & Wattage */}
+            <div className="space-y-3 pt-4 border-t border-slate-100">
+              <div>
+                <label className="block text-xs font-extrabold text-slate-900 mb-1.5">
+                  5. طبيعة السطح والهيكل
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'concrete_rooftop', label: 'سطح خرساني' },
+                      { id: 'industrial_hangar', label: 'هنجر صناعي' },
+                      { id: 'elevated_canopy', label: 'هيكل مظلة' },
+                    ] as Array<{ id: StandaloneMountingType; label: string }>
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => updateInput({ mountingType: m.id })}
+                      className={`py-2 px-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                        input.mountingType === m.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-900 mb-1.5">
+                  قدرة اللوح الشمسي (N-Type TOPCon)
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {STANDALONE_PANEL_WATTAGES.map((w: StandalonePanelWattage) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => updateInput({ panelWattage: w })}
+                      className={`py-2 rounded-xl border text-xs font-mono-num font-bold cursor-pointer ${
+                        input.panelWattage === w
+                          ? 'bg-amber-400 text-slate-950 border-amber-500'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {w}W
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Results Column (7 cols) */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* KPI Summary Card */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                  <div className="text-xs text-slate-500">
+                    {result.sectorConfig.labelAr} · {result.governorate.nameAr} ({result.governorate.utilityId})
+                  </div>
+                  <h2 className="font-display text-lg font-extrabold text-slate-900">
+                    {result.architecture === 'on_grid'
+                      ? 'نظام متصل بالشبكة (On-Grid · صافي الفوترة)'
+                      : result.architecture === 'hybrid'
+                        ? `نظام هجين (Hybrid · بطاريات ${result.batteryKwh} kWh)`
+                        : `نظام خارج الشبكة (Off-Grid · ${input.offGridAutonomyDays} يوم استقلالية)`}
+                  </h2>
+                </div>
+                <span className="font-mono-num text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg">
+                  التسعير الأساسي: {result.baseRateMinPerKwp}–{result.baseRateMaxPerKwp} د.أ/kWp
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-4 border-b border-slate-100">
+                <div>
+                  <div className="text-xs text-slate-500">حجم النظام المطلوب</div>
+                  <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5">
+                    {formatNum(result.systemSizeKwp, 1)} <span className="text-xs text-slate-500">kWp</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">التكلفة الاستثمارية</div>
+                  <div className="font-mono-num text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+                    {formatNum(result.estimatedCostMinJod)}–{formatNum(result.estimatedCostMaxJod)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">دينار أردني</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">فترة الاسترداد</div>
+                  <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-amber-600 mt-0.5">
+                    {formatNum(result.paybackYears, 1)} <span className="text-xs text-slate-600">سنة</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">التوفير السنوي</div>
+                  <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-0.5">
+                    {formatNum(result.annualSavingsJod)} <span className="text-xs text-emerald-700">د.أ</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <div className="flex items-start gap-2">
+                  <Sun className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-mono-num font-bold text-slate-900">
+                      {result.panelCount} لوح ({input.panelWattage}W)
+                    </div>
+                    <div className="text-slate-500">مساحة {result.requiredAreaM2} م²</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Zap className="w-4 h-4 text-slate-700 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-mono-num font-bold text-slate-900">
+                      {formatNum(result.annualGenerationKwh)} kWh/سنة
+                    </div>
+                    <div className="text-slate-500">عاكس {result.inverterKw} kW</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <BatteryCharging className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-mono-num font-bold text-slate-900">
+                      {result.selfSufficiencyPct}% اكتفاء
+                    </div>
+                    <div className="text-slate-500">
+                      فاتورة متبقية {result.postSolarMonthlyBillJod} د.أ
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Leaf className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-mono-num font-bold text-slate-900">
+                      {result.co2SavedTonsPerYear} طن CO₂
+                    </div>
+                    <div className="text-slate-500">توفير سنوي بيئي</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Dynamic Jordanian Engineering Specs & Field Guidelines Card */}
+            <StandaloneEngineeringCard result={result} />
+
+            {/* 25-Year Financial Break-Even Chart */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display font-extrabold text-base text-slate-900">
+                    مقارنة التكلفة التراكمية لـ 25 عاماً (مع النظام مقابل دون طاقة شمسية)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    نقطة التعادل (Break-even) تتحقق في <strong className="text-emerald-700 font-mono-num">السنة {result.breakEvenYear}</strong> بصافي ربح {formatNum(result.netProfit25YearsJod)} د.أ (عائد {result.roi25YearsPct}%).
+                  </p>
+                </div>
+              </div>
+
+              <div className="h-64 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={result.cashFlow25Years}
+                    margin={{ top: 10, right: 16, left: 6, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
+                    />
+                    <Tooltip
+                      formatter={(value, name) => [
+                        `${formatNum(Number(value ?? 0))} د.أ`,
+                        name === 'cumulativeWithoutSolarJod'
+                          ? 'دون طاقة شمسية'
+                          : 'مع المنظومة الشمسية',
+                      ]}
+                      labelFormatter={(yr) => `السنة ${yr}`}
+                    />
+                    <ReferenceLine
+                      x={result.breakEvenYear}
+                      stroke="#d97706"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: `Break-even: Y${result.breakEvenYear}`,
+                        position: 'top',
+                        fill: '#92400e',
+                        fontSize: 11,
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="cumulativeWithoutSolarJod"
+                      stroke="#dc2626"
+                      fill="#fee2e2"
+                      fillOpacity={0.55}
+                      strokeWidth={2}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="cumulativeWithSolarJod"
+                      stroke="#059669"
+                      fill="#d1fae5"
+                      fillOpacity={0.65}
+                      strokeWidth={2.5}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Standalone Printable / PDF Engineering Report Section */}
+        {showReportPreview && (
+          <div className="bg-white border border-slate-300 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
+              <div>
+                <h3 className="font-display font-extrabold text-lg text-slate-900">
+                  التقرير الهندسي والمالي المستقل (جاهز للتصدير PDF)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  يتضمن ملخص الحسابات، نقطة التعادل (السنة {result.breakEvenYear})، وبطاقة المواصفات الهندسية الديناميكية.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={isExportingPdf}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl cursor-pointer disabled:opacity-60"
+              >
+                {isExportingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>جاري التصدير...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 text-amber-400" />
+                    <span>تنزيل التقرير كـ PDF</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {exportError && (
+              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                {exportError}
+              </div>
+            )}
+
+            <div
+              ref={reportContainerRef}
+              dir="rtl"
+              className="bg-white p-5 sm:p-8 border border-slate-200 rounded-xl space-y-5"
+            >
+              <div className="flex items-center justify-between border-b-2 border-slate-900 pb-4">
+                <div>
+                  <div className="text-xs font-bold text-amber-700">شمسنا الأردن — القسم الحسابي المستقل</div>
+                  <h4 className="font-display text-xl font-extrabold text-slate-900">
+                    تقرير الجدوى والمواصفات الهندسية للطاقة الشمسية
+                  </h4>
+                </div>
+                <div className="text-left text-xs font-mono-num text-slate-600">
+                  <div>{result.governorate.nameAr} ({result.governorate.utilityId})</div>
+                  <div>{result.sectorConfig.labelAr}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div className="text-slate-500">القدرة والتشغيل</div>
+                  <div className="font-mono-num font-extrabold text-slate-900 text-sm mt-0.5">
+                    {result.systemSizeKwp} kWp ({result.panelCount} لوح)
+                  </div>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div className="text-slate-500">التكلفة المتوقعة</div>
+                  <div className="font-mono-num font-extrabold text-slate-900 text-sm mt-0.5">
+                    {formatNum(result.estimatedCostAvgJod)} د.أ
+                  </div>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div className="text-slate-500">استرداد رأس المال</div>
+                  <div className="font-mono-num font-extrabold text-amber-700 text-sm mt-0.5">
+                    السنة {result.breakEvenYear} (Break-even)
+                  </div>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div className="text-slate-500">صافي ربح 25 سنة</div>
+                  <div className="font-mono-num font-extrabold text-emerald-700 text-sm mt-0.5">
+                    {formatNum(result.netProfit25YearsJod)} د.أ
+                  </div>
+                </div>
+              </div>
+
+              <StandaloneEngineeringCard result={result} compactForPrint />
+
+              {/* BOM & Hardware Specs Table (A4 Print Ready) */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="bg-slate-900 text-white px-4 py-2.5 text-xs font-extrabold flex items-center justify-between">
+                  <span>جدول المواصفات الفنية للقطع والتركيب (BOM & Hardware Specs)</span>
+                  <span className="font-mono-num text-amber-300">
+                    {result.engineeringSpecs.fastenerGrade} · XLPO {result.systemSizeKwp <= 6 ? '4/6' : '6'}mm²
+                  </span>
+                </div>
+                <table className="w-full text-xs text-right">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <tr>
+                      <th className="py-2 px-3 font-bold">البند</th>
+                      <th className="py-2 px-3 font-bold">المواصفة الهندسية المعتمدة</th>
+                      <th className="py-2 px-3 font-bold">الكمية / القيمة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">الألواح الشمسية</td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        N-Type TOPCon ثنائية الوجه (Tier-1: Jinko / LONGi / Trina / Canadian Solar / Philadelphia Solar)
+                      </td>
+                      <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
+                        {result.panelCount} × {input.panelWattage}W
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">العاكس (Inverter)</td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        {result.architecture === 'on_grid'
+                          ? `Huawei SUN2000 / SMA / Sungrow (${result.systemSizeKwp > 5 ? '3 فاز' : '1 فاز'})`
+                          : `Deye / SolaX ${result.architecture === 'off_grid' ? 'Off-Grid' : 'Hybrid <10ms'} (${result.systemSizeKwp > 5 ? '3 فاز' : '1 فاز'})`}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
+                        {result.inverterKw} kW
+                      </td>
+                    </tr>
+                    {result.architecture !== 'on_grid' && (
+                      <tr className="bg-amber-50/50">
+                        <td className="py-2.5 px-3 font-bold text-slate-900">بطاريات التخزين</td>
+                        <td className="py-2.5 px-3 text-slate-700">
+                          LiFePO4 (DoD 90% · كفاءة 95%) · صافي مستفاد {result.batteryUsableKwh} kWh (~{result.backupAutonomyHours} ساعة احتياطي)
+                        </td>
+                        <td className="py-2.5 px-3 font-mono-num font-bold text-amber-800 whitespace-nowrap">
+                          {result.batteryKwh} kWh
+                        </td>
+                      </tr>
+                    )}
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">الهيكل المعدني</td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        {input.mountingType === 'industrial_hangar' || input.sector === 'industrial'
+                          ? 'سكك ألمنيوم قصيرة (Mini Rails 6005-T5) + عزل EPDM للهناجر الصناعية'
+                          : 'حديد مجلفن على الساخن (HDG بسماكة جلفنة ≥ 85 ميكرون ومقاطع 2.5 ملم)'}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
+                        {result.requiredAreaM2} م²
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">البراغي والمرابط</td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        {result.governorate.isCoastalAqaba
+                          ? 'ستانلس ستيل بحري SS316 المقاوم للملوحة والرطوبة (مخصص لمحافظة العقبة)'
+                          : 'ستانلس ستيل SS304 مقاوم للصدأ للمحافظات الداخلية'}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
+                        {result.engineeringSpecs.fastenerGrade}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">كابلات DC والتأريض</td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        كابلات نحاس مطلي بالقصدير مقطع {result.systemSizeKwp <= 6 ? '4 أو 6' : '6'} ملم² XLPO + موصلات MC4 + مانع صواعق AC/DC SPD Type II + بئر تأريض
+                      </td>
+                      <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
+                        &lt; 5 Ω
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Tariff & 25-Year Cash Flow Summary (Industrial / Off-Grid Ready) */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-extrabold text-emerald-950">
+                    ملخص التعرفة والتدفق النقدي لـ 25 عاماً ({result.sectorConfig.labelAr} · {result.architecture === 'off_grid' ? 'Off-Grid' : result.architecture === 'hybrid' ? 'Hybrid' : 'On-Grid'})
+                  </span>
+                  <span className="font-mono-num font-bold text-amber-900">
+                    Break-even reached in Year {result.breakEvenYear} (نقطة التعادل في السنة {result.breakEvenYear})
+                  </span>
+                </div>
+                <table className="w-full text-xs text-right">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <tr>
+                      <th className="py-2 px-3 font-bold">السنة</th>
+                      <th className="py-2 px-3 font-bold">التكلفة التراكمية دون شمسية</th>
+                      <th className="py-2 px-3 font-bold">التكلفة التراكمية مع الشمسية</th>
+                      <th className="py-2 px-3 font-bold">التوفير السنوي</th>
+                      <th className="py-2 px-3 font-bold">صافي المركز المالي</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono-num">
+                    {result.cashFlow25Years
+                      .filter((r) => [0, 1, 3, 5, 10, 15, 20, 25].includes(r.year) || r.year === result.breakEvenYear)
+                      .map((row) => (
+                        <tr
+                          key={row.year}
+                          className={row.year === result.breakEvenYear ? 'bg-amber-50 font-bold' : ''}
+                        >
+                          <td className="py-2 px-3 text-slate-900">
+                            {row.yearLabel}
+                            {row.year === result.breakEvenYear ? ' (نقطة التعادل)' : ''}
+                          </td>
+                          <td className="py-2 px-3 text-rose-700">
+                            {formatNum(row.cumulativeWithoutSolarJod)} د.أ
+                          </td>
+                          <td className="py-2 px-3 text-emerald-800">
+                            {formatNum(row.cumulativeWithSolarJod)} د.أ
+                          </td>
+                          <td className="py-2 px-3 text-slate-800">
+                            {formatNum(row.annualSavingsJod)} د.أ
+                          </td>
+                          <td
+                            className={`py-2 px-3 font-bold ${
+                              row.netPositionJod >= 0 ? 'text-emerald-700' : 'text-slate-600'
+                            }`}
+                          >
+                            {row.netPositionJod >= 0 ? '+' : ''}
+                            {formatNum(row.netPositionJod)} د.أ
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

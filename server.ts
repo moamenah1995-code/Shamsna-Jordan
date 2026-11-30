@@ -23,20 +23,82 @@ const JORDAN_GOV_CENTROIDS: Array<{
   psh: number;
   optimalTiltDeg: number;
   utilityId: string;
+  winterDesignMinTempC: number;
+  summerDesignMaxTempC: number;
 }> = [
-  { id: 'amman', nameAr: 'عمّان', lat: 31.9539, lng: 35.9106, psh: 5.4, optimalTiltDeg: 30, utilityId: 'JEPCO' },
-  { id: 'irbid', nameAr: 'إربد', lat: 32.5568, lng: 35.8469, psh: 5.3, optimalTiltDeg: 31, utilityId: 'IDECO' },
-  { id: 'zarqa', nameAr: 'الزرقاء', lat: 32.0728, lng: 36.088, psh: 5.5, optimalTiltDeg: 30, utilityId: 'JEPCO' },
-  { id: 'balqa', nameAr: 'البلقاء', lat: 32.0392, lng: 35.7272, psh: 5.4, optimalTiltDeg: 30, utilityId: 'JEPCO' },
-  { id: 'madaba', nameAr: 'مادبا', lat: 31.716, lng: 35.7939, psh: 5.5, optimalTiltDeg: 30, utilityId: 'JEPCO' },
-  { id: 'karak', nameAr: 'الكرك', lat: 31.1853, lng: 35.7048, psh: 5.6, optimalTiltDeg: 29, utilityId: 'EDCO' },
-  { id: 'tafilah', nameAr: 'الطفيلة', lat: 30.8337, lng: 35.6161, psh: 5.7, optimalTiltDeg: 29, utilityId: 'EDCO' },
-  { id: 'maan', nameAr: 'معان', lat: 30.1927, lng: 35.7342, psh: 6.0, optimalTiltDeg: 28, utilityId: 'EDCO' },
-  { id: 'aqaba', nameAr: 'العقبة', lat: 29.5321, lng: 35.0063, psh: 6.1, optimalTiltDeg: 27, utilityId: 'EDCO' },
-  { id: 'jerash', nameAr: 'جرش', lat: 32.2747, lng: 35.8961, psh: 5.3, optimalTiltDeg: 31, utilityId: 'IDECO' },
-  { id: 'ajloun', nameAr: 'عجلون', lat: 32.3326, lng: 35.7518, psh: 5.2, optimalTiltDeg: 31, utilityId: 'IDECO' },
-  { id: 'mafraq', nameAr: 'المفرق', lat: 32.3429, lng: 36.208, psh: 5.6, optimalTiltDeg: 30, utilityId: 'IDECO' },
+  { id: 'amman', nameAr: 'عمّان', lat: 31.9539, lng: 35.9106, psh: 5.4, optimalTiltDeg: 30, utilityId: 'JEPCO', winterDesignMinTempC: -2, summerDesignMaxTempC: 39 },
+  { id: 'irbid', nameAr: 'إربد', lat: 32.5568, lng: 35.8469, psh: 5.3, optimalTiltDeg: 31, utilityId: 'IDECO', winterDesignMinTempC: 0, summerDesignMaxTempC: 37 },
+  { id: 'zarqa', nameAr: 'الزرقاء', lat: 32.0728, lng: 36.088, psh: 5.5, optimalTiltDeg: 30, utilityId: 'JEPCO', winterDesignMinTempC: -1, summerDesignMaxTempC: 41 },
+  { id: 'balqa', nameAr: 'البلقاء', lat: 32.0392, lng: 35.7272, psh: 5.4, optimalTiltDeg: 30, utilityId: 'JEPCO', winterDesignMinTempC: -2, summerDesignMaxTempC: 38 },
+  { id: 'madaba', nameAr: 'مادبا', lat: 31.716, lng: 35.7939, psh: 5.5, optimalTiltDeg: 30, utilityId: 'JEPCO', winterDesignMinTempC: -1, summerDesignMaxTempC: 38 },
+  { id: 'karak', nameAr: 'الكرك', lat: 31.1853, lng: 35.7048, psh: 5.6, optimalTiltDeg: 29, utilityId: 'EDCO', winterDesignMinTempC: -2, summerDesignMaxTempC: 37 },
+  { id: 'tafilah', nameAr: 'الطفيلة', lat: 30.8337, lng: 35.6161, psh: 5.7, optimalTiltDeg: 29, utilityId: 'EDCO', winterDesignMinTempC: -2, summerDesignMaxTempC: 36 },
+  { id: 'maan', nameAr: 'معان', lat: 30.1927, lng: 35.7342, psh: 6.0, optimalTiltDeg: 28, utilityId: 'EDCO', winterDesignMinTempC: -2, summerDesignMaxTempC: 42 },
+  { id: 'aqaba', nameAr: 'العقبة', lat: 29.5321, lng: 35.0063, psh: 6.1, optimalTiltDeg: 27, utilityId: 'EDCO', winterDesignMinTempC: 5, summerDesignMaxTempC: 46 },
+  { id: 'jerash', nameAr: 'جرش', lat: 32.2747, lng: 35.8961, psh: 5.3, optimalTiltDeg: 31, utilityId: 'IDECO', winterDesignMinTempC: -1, summerDesignMaxTempC: 37 },
+  { id: 'ajloun', nameAr: 'عجلون', lat: 32.3326, lng: 35.7518, psh: 5.2, optimalTiltDeg: 31, utilityId: 'IDECO', winterDesignMinTempC: -3, summerDesignMaxTempC: 35 },
+  { id: 'mafraq', nameAr: 'المفرق', lat: 32.3429, lng: 36.208, psh: 5.6, optimalTiltDeg: 30, utilityId: 'IDECO', winterDesignMinTempC: -2, summerDesignMaxTempC: 41 },
 ];
+
+function mapWmoWeatherCodeAr(code: number): string {
+  if (code === 0) return 'سماء صافية (إشعاع مثالي)';
+  if (code <= 3) return 'غائم جزئياً';
+  if (code <= 48) return 'ضباب خفيف / عوالق';
+  if (code <= 67) return 'أمطار متفرقة';
+  if (code <= 77) return 'تساقط ثلوج / برد';
+  return 'أجواء متقلبة';
+}
+
+async function fetchSiteWeatherSnapshot(
+  lat: number,
+  lng: number,
+  winterDesignMinTempC: number,
+  summerDesignMaxTempC: number
+) {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(
+      4
+    )}&longitude=${lng.toFixed(
+      4
+    )}&current=temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code&timezone=Asia%2FAmman`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    if (r.ok) {
+      const data = (await r.json()) as {
+        current?: {
+          temperature_2m?: number;
+          relative_humidity_2m?: number;
+          cloud_cover?: number;
+          wind_speed_10m?: number;
+          weather_code?: number;
+        };
+      };
+      if (data.current && Number.isFinite(data.current.temperature_2m)) {
+        return {
+          temperatureC: Math.round((data.current.temperature_2m ?? 22) * 10) / 10,
+          windSpeedKmh: Math.round(data.current.wind_speed_10m ?? 12),
+          humidityPct: Math.round(data.current.relative_humidity_2m ?? 42),
+          cloudCoverPct: Math.round(data.current.cloud_cover ?? 10),
+          conditionAr: mapWmoWeatherCodeAr(data.current.weather_code ?? 0),
+          winterDesignMinTempC,
+          summerDesignMaxTempC,
+          source: 'live_open_meteo' as const,
+        };
+      }
+    }
+  } catch {
+    // Fall back gracefully to governorate meteorological baseline
+  }
+  return {
+    temperatureC: 23,
+    windSpeedKmh: 14,
+    humidityPct: 40,
+    cloudCoverPct: 8,
+    conditionAr: 'صحو مشمس (المرجع المناخي)',
+    winterDesignMinTempC,
+    summerDesignMaxTempC,
+    source: 'governorate_baseline' as const,
+  };
+}
 
 // SEO metadata registry for server-side head injection on sub-routes
 const SEO_META_BY_PATH: Record<
@@ -73,6 +135,18 @@ const SEO_META_BY_PATH: Record<
     description:
       'حساب تكلفة منظومة طاقة شمسية 10 كيلوواط في الأردن للمنازل الكبيرة والمنشآت التجارية، متطلبات عداد 3 فاز، وخيار البطاريات الهجينة LiFePO4.',
     canonicalPath: '/cost-10kw-jordan',
+  },
+  '/engineer': {
+    title: 'نظام المهندس المختص لتصميم وتركيب الطاقة الشمسية في الأردن | شمسنا الأردن',
+    description:
+      'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.',
+    canonicalPath: '/engineer',
+  },
+  '/pro-calculator': {
+    title: 'الحاسبة الحسابية والهندسية المستقلة للطاقة الشمسية | شمسنا الأردن',
+    description:
+      'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.',
+    canonicalPath: '/pro-calculator',
   },
 };
 
@@ -114,9 +188,18 @@ function injectSeoMetaIntoHtml(html: string, reqPath: string, origin = ''): stri
     .replace(
       /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
     );
 
-  if (!/<link\s+rel="canonical"/i.test(out)) {
+  if (/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i.test(out)) {
+    out = out.replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+      `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`
+    );
+  } else {
     out = out.replace(
       /<\/head>/i,
       `  <link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />\n  </head>`
@@ -417,6 +500,7 @@ async function startServer() {
     const mapsApiKey = getMapsApiKey();
 
     let formattedAddress = `موقع محدد قرب ${nearestGov.nameAr}`;
+    let municipalityAr: string | null = null;
     let plusCode: string | null = null;
     let buildingPolygon: Array<{ lat: number; lng: number }> = [];
     let buildingAreaM2: number | null = null;
@@ -425,6 +509,13 @@ async function startServer() {
       : 'no_key';
     let solarPotentialSummary: Record<string, unknown> | null = null;
     let quotaExceeded = false;
+
+    const weatherPromise = fetchSiteWeatherSnapshot(
+      lat,
+      lng,
+      nearestGov.winterDesignMinTempC,
+      nearestGov.summerDesignMaxTempC
+    );
 
     if (mapsApiKey) {
       const reverseUrl = new URL('https://geocode.googleapis.com/v4/geocode/location');
@@ -483,11 +574,28 @@ async function startServer() {
         if (r.status === 429) quotaExceeded = true;
         if (r.ok) {
           const data = (await r.json()) as {
-            results?: Array<{ formattedAddress?: string }>;
+            results?: Array<{
+              formattedAddress?: string;
+              addressComponents?: Array<{
+                longText?: string;
+                shortText?: string;
+                types?: string[];
+              }>;
+            }>;
             plusCode?: { compoundCode?: string; globalCode?: string };
           };
-          if (data.results?.[0]?.formattedAddress) {
-            formattedAddress = data.results[0].formattedAddress;
+          const first = data.results?.[0];
+          if (first?.formattedAddress) {
+            formattedAddress = first.formattedAddress;
+          }
+          if (Array.isArray(first?.addressComponents)) {
+            const locComp =
+              first.addressComponents.find((c) => c.types?.includes('locality')) ||
+              first.addressComponents.find((c) =>
+                c.types?.includes('administrative_area_level_2')
+              ) ||
+              first.addressComponents.find((c) => c.types?.includes('sublocality'));
+            municipalityAr = locComp?.longText || null;
           }
           plusCode = data.plusCode?.compoundCode || data.plusCode?.globalCode || null;
         } else {
@@ -592,17 +700,42 @@ async function startServer() {
       });
     }
 
+    const weather = await weatherPromise;
+
     return res.json({
       lat,
       lng,
       formattedAddress,
+      municipalityAr,
       plusCode,
       nearestGovernorate: nearestGov,
       astronomy,
+      weather,
       buildingPolygon,
       buildingAreaM2,
       solarCoverage,
       solarPotential: solarPotentialSummary,
+    });
+  });
+
+  app.get('/api/solar/weather', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ error: 'إحداثيات غير صالحة.' });
+    }
+    const nearestGov = findNearestGovernorate(lat, lng);
+    const weather = await fetchSiteWeatherSnapshot(
+      lat,
+      lng,
+      nearestGov.winterDesignMinTempC,
+      nearestGov.summerDesignMaxTempC
+    );
+    return res.json({
+      lat,
+      lng,
+      governorate: nearestGov,
+      weather,
     });
   });
 
@@ -666,7 +799,13 @@ async function startServer() {
         : null,
       siteContext?.systemSizeKwp ? `حجم النظام المحسوب حالياً: ${siteContext.systemSizeKwp} kWp` : null,
       siteContext?.systemArchitecture
-        ? `نوع المنظومة: ${siteContext.systemArchitecture === 'hybrid' ? 'هجين مع بطاريات ليثيوم' : 'متصل بالشبكة On-Grid'}`
+        ? `نوع المنظومة: ${
+            siteContext.systemArchitecture === 'off_grid'
+              ? 'مستقل تماماً عن الشبكة (Off-Grid + بطاريات)'
+              : siteContext.systemArchitecture === 'hybrid'
+                ? 'هجين مع بطاريات ليثيوم'
+                : 'متصل بالشبكة On-Grid'
+          }`
         : null,
       siteContext?.billingScheme
         ? `نظام المحاسبة: ${siteContext.billingScheme === 'net_billing' ? 'صافي الفوترة (EMRC)' : 'صافي القياس (1:1)'}`
@@ -783,6 +922,8 @@ async function startServer() {
 
     const canonicalPaths = [
       '/',
+      '/pro-calculator',
+      '/engineer',
       ...JORDAN_GOV_CENTROIDS.map((g) => `/solar/${g.id}`),
       '/cost-3kw-jordan',
       '/cost-5kw-jordan',
