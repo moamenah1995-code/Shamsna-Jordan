@@ -72,6 +72,9 @@ import {
 const RoofSolarMapAnalyzer = lazy(() =>
   import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
 );
+const RoofShadingSimulator = lazy(() =>
+  import('./RoofShadingSimulator').then((m) => ({ default: m.RoofShadingSimulator }))
+);
 
 interface SolarEngineerWizardProps {
   input: CalculatorInput;
@@ -974,6 +977,24 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                 </Suspense>
               </div>
             </div>
+
+            {/* Stage 1.5: Interactive Dual 2D/3D Roof Shading & Sun-Path Simulator */}
+            <div id="engineer-shading-sim" className="pt-2 scroll-mt-20">
+              <Suspense
+                fallback={
+                  <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                    جاري تحميل محاكي الظلال ثنائي وثلاثي الأبعاد...
+                  </div>
+                }
+              >
+                <RoofShadingSimulator
+                  input={input}
+                  result={result}
+                  onChangeInput={onChangeInput}
+                  compactHeader={true}
+                />
+              </Suspense>
+            </div>
           </div>
         )}
 
@@ -1010,6 +1031,26 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                   <div className="flex justify-between">
                     <span className="text-slate-500">معامل الأداء الفعلي (PR):</span>
                     <strong className="font-mono-num">{result.performanceRatio}</strong>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">فواقد الظلال المعتمدة (2D/3D):</span>
+                    <div className="flex items-center gap-2">
+                      <strong className="font-mono-num text-amber-800">{result.shadingLossPct}%</strong>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStage(1);
+                          setTimeout(() => {
+                            document
+                              .getElementById('engineer-shading-sim')
+                              ?.scrollIntoView({ behavior: 'smooth' });
+                          }, 80);
+                        }}
+                        className="text-[11px] font-semibold text-amber-700 hover:text-amber-900 underline cursor-pointer"
+                      >
+                        تعديل
+                      </button>
+                    </div>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-slate-100 text-sm">
                     <span className="font-bold text-slate-900">حجم النظام المحسوب:</span>

@@ -100,11 +100,20 @@ async function fetchSiteWeatherSnapshot(
   };
 }
 
-// SEO metadata registry for server-side head injection on sub-routes
+// SEO metadata registry for server-side head injection on root & sub-routes
+const PUBLIC_FALLBACK_URL =
+  'https://ais-pre-aom2gdmefac3hjgotkf74p-1021427982661.europe-west2.run.app';
+
 const SEO_META_BY_PATH: Record<
   string,
   { title: string; description: string; canonicalPath: string }
 > = {
+  '/': {
+    title: 'شمسنا الأردن | حاسبة الطاقة الشمسية وتكلفة التركيب وصافي الفوترة',
+    description:
+      'حاسبة الطاقة الشمسية في الأردن للمنازل والمصانع: احسب تكلفة التركيب بالدينار، أسعار الألواح والبطاريات، نظام صافي الفوترة، وفترة الاسترداد لدى JEPCO وIDECO وEDCO.',
+    canonicalPath: '/',
+  },
   ...Object.fromEntries(
     JORDAN_GOV_CENTROIDS.flatMap((g) => {
       const entry = {
@@ -121,7 +130,7 @@ const SEO_META_BY_PATH: Record<
   '/cost-3kw-jordan': {
     title: 'تكلفة نظام طاقة شمسية 3 كيلوواط في الأردن 2026 | شمسنا الأردن',
     description:
-      'سعر منظومة طاقة شمسية 3–3.6 كيلوواط في الأردن، عدد الألواح (580W)، المساحة المطلوبة، وفترة الاسترداد على عداد 1 فاز وفق نظام صافي الفوترة.',
+      'سعر منظومة طاقة شمسية 3–3.6 كيلوواط في الأردن، عدد الألواح (610W)، المساحة المطلوبة، وفترة الاسترداد على عداد 1 فاز وفق نظام صافي الفوترة.',
     canonicalPath: '/cost-3kw-jordan',
   },
   '/cost-5kw-jordan': {
@@ -159,15 +168,22 @@ function escapeHtmlAttr(str: string): string {
 }
 
 function injectSeoMetaIntoHtml(html: string, reqPath: string, origin = ''): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
   const cleanPath = reqPath.split('?')[0].replace(/\/+$/, '') || '/';
-  const meta = SEO_META_BY_PATH[cleanPath];
-  if (!meta) return html;
+  const meta = SEO_META_BY_PATH[cleanPath] ?? SEO_META_BY_PATH['/'];
 
   const safeTitle = escapeHtmlAttr(meta.title);
   const safeDesc = escapeHtmlAttr(meta.description);
-  const canonicalUrl = origin ? `${origin}${meta.canonicalPath}` : meta.canonicalPath;
+  const canonicalUrl = cleanOrigin ? `${cleanOrigin}${meta.canonicalPath}` : meta.canonicalPath;
 
-  let out = html
+  let out = html;
+  if (cleanOrigin) {
+    out = out
+      .replaceAll(PUBLIC_FALLBACK_URL, cleanOrigin)
+      .replaceAll('https://shamsna-jordan.com', cleanOrigin);
+  }
+
+  out = out
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
     .replace(
       /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
@@ -381,6 +397,7 @@ function sanitizeSafeUri(uri?: string | null): string | null {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -813,7 +830,7 @@ async function startServer() {
       siteContext?.selfConsumptionRatioPct
         ? `نسبة الاستهلاك النهاري المباشر: ${siteContext.selfConsumptionRatioPct}%`
         : null,
-      siteContext?.panelCount ? `عدد الألواح: ${siteContext.panelCount} لوح (${siteContext.panelWattage || 580}W)` : null,
+      siteContext?.panelCount ? `عدد الألواح: ${siteContext.panelCount} لوح (${siteContext.panelWattage || 610}W)` : null,
       siteContext?.monthlyBillJod ? `الفاتورة الشهرية: ${siteContext.monthlyBillJod} دينار أردني` : null,
       siteContext?.paybackYears ? `فترة الاسترداد المقدرة: ${siteContext.paybackYears} سنة` : null,
       siteContext?.tiltDeg !== undefined ? `زاوية الميل: ${siteContext.tiltDeg}°` : null,
@@ -826,7 +843,7 @@ async function startServer() {
     const systemInstruction = `أنت مستشار هندسي ومالي متخصص في أنظمة الطاقة الشمسية في المملكة الأردنية الهاشمية لمنصة "شمسنا الأردن" تحت إشراف هندسي أردني مختص.
 أجب باللغة العربية الواضحة والاحترافية وبأسلوب عملي مباشر ومختصر يخدم المواطن أو المنشأة في الأردن.
 اعتمد عند الإجابة على المعطيات الأردنية الفعلية:
-- شركات التوزيع الثلاث: JEPCO (الوسط)، IDECO (الشمال)، EDCO (الجنوب) وتعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) حول صافي الفوترة والحد الأقصى لعداد 1 فاز (3.6 إلى 5 كيلوواط) ومتطلبات الترقية لـ 3 فاز.
+- شركات التوزيع الثلاث: JEPCO (الوسط)، IDECO (الشمال)، EDCO (الجنوب) وتعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) حول صافي الفوترة وتحميل عاكس 5 kW (1 فاز) بنسبة DC/AC حتى 1.20 (لغاية 6 kWp) ومتطلبات الترقية لـ 3 فاز (3-Phase) لما فوق 6.0 kWp.
 - جدوى الأنظمة الهجينة (Hybrid + LiFePO4 Batteries) في تعظيم الاستهلاك الذاتي النهاري وتخزين الفائض بدلاً من تصديره بسعر صافي الفوترة المنخفض.
 - استخدم البيانات التالية عن دراسة المستخدم الحالية:
 [${contextLines || 'لا توجد معطيات مخصصة بعد، افترض عمّان كمرجع'}]
@@ -913,11 +930,17 @@ async function startServer() {
     }
   });
 
+  const resolveOrigin = (req: express.Request) => {
+    const envUrl = process.env.APP_URL?.replace(/\/+$/, '');
+    if (envUrl) return envUrl;
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+    const host = req.get('host');
+    return host ? `${proto}://${host}` : PUBLIC_FALLBACK_URL;
+  };
+
   // Programmatic SEO sitemap.xml & robots.txt
   app.get('/sitemap.xml', (req, res) => {
-    const baseUrl =
-      process.env.APP_URL?.replace(/\/+$/, '') ||
-      `${req.protocol}://${req.get('host')}`;
+    const baseUrl = resolveOrigin(req);
     const today = new Date().toISOString().split('T')[0];
 
     const canonicalPaths = [
@@ -938,15 +961,25 @@ async function startServer() {
       .join('\n');
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlNodes}\n</urlset>`;
-    res.status(200).set({ 'Content-Type': 'application/xml; charset=utf-8' }).send(xml);
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+      })
+      .send(xml);
   });
 
   app.get('/robots.txt', (req, res) => {
-    const baseUrl =
-      process.env.APP_URL?.replace(/\/+$/, '') ||
-      `${req.protocol}://${req.get('host')}`;
+    const baseUrl = resolveOrigin(req);
     const txt = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
-    res.status(200).set({ 'Content-Type': 'text/plain; charset=utf-8' }).send(txt);
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+      })
+      .send(txt);
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -955,16 +988,14 @@ async function startServer() {
       appType: 'spa',
     });
 
-    // Inject route-specific SEO tags for indexable SPA sub-routes before falling back to Vite
+    // Inject route-specific SEO tags for indexable SPA routes before falling back to Vite
     app.get('*', async (req, res, next) => {
       const cleanPath = req.path.replace(/\/+$/, '') || '/';
       if (!SEO_META_BY_PATH[cleanPath]) {
         return next();
       }
       try {
-        const origin =
-          process.env.APP_URL?.replace(/\/+$/, '') ||
-          `${req.protocol}://${req.get('host')}`;
+        const origin = resolveOrigin(req);
         const rawHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
         const withSeo = injectSeoMetaIntoHtml(transformed, cleanPath, origin);
@@ -977,11 +1008,9 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { index: false, maxAge: '7d' }));
     app.get('*', (req, res) => {
-      const origin =
-        process.env.APP_URL?.replace(/\/+$/, '') ||
-        `${req.protocol}://${req.get('host')}`;
+      const origin = resolveOrigin(req);
       const rawHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
       const withSeo = injectSeoMetaIntoHtml(rawHtml, req.path, origin);
       res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withSeo);

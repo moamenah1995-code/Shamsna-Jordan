@@ -228,6 +228,14 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                 {result.requiredAreaM2} متر مربع
               </td>
             </tr>
+            <tr style={{ backgroundColor: '#f8fafc' }}>
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 700 }}>
+                معامل الظلال والأداء الفعلي
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
+                فواقد ظلال {result.shadingLossPct}% · معامل أداء فعلي (PR = {result.performanceRatio}) · التوجيه {result.azimuthDeg}°
+              </td>
+            </tr>
             {hasBatteries && (
               <>
                 <tr style={{ backgroundColor: '#fffbeb' }}>

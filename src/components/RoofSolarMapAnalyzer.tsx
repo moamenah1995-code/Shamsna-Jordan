@@ -94,6 +94,7 @@ interface RoofSolarMapAnalyzerProps {
   result: FullSolarFeasibilityResult;
   onChangeInput: (patch: Partial<CalculatorInput>) => void;
   embedded?: boolean;
+  onOpenShadingSimulator?: () => void;
 }
 
 const AZIMUTH_PRESETS: Array<{ deg: number; labelAr: string; noteAr: string }> = [
@@ -198,6 +199,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   input,
   result,
   onChangeInput,
+  onOpenShadingSimulator,
   consentGranted,
   onGrantConsent,
   onRevokeConsent,
@@ -780,8 +782,17 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                 className="w-full accent-amber-600 cursor-pointer"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                يمكنك حساب هذه النسبة آلياً عبر تبويب «محاكي الظلال» بمحاكاة خزانات المياه والأبنية المجاورة.
+                يمكنك حساب هذه النسبة آلياً عبر «محاكي الظلال 2D/3D» لخزانات المياه والأبنية المجاورة.
               </p>
+              {onOpenShadingSimulator && (
+                <button
+                  type="button"
+                  onClick={onOpenShadingSimulator}
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer"
+                >
+                  <span>فتح محاكي الظلال ثنائي وثلاثي الأبعاد (2D + 3D)</span>
+                </button>
+              )}
             </div>
 
             {/* Roof Area Check */}

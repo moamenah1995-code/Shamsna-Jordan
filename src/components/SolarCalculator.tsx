@@ -773,7 +773,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 }`}
               >
                 <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <span className="truncate">محاكي الظلال</span>
+                <span className="truncate">محاكي الظلال 2D/3D</span>
               </button>
             </div>
 
@@ -1311,6 +1311,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     result={result}
                     onChangeInput={onChangeInput}
                     embedded
+                    onOpenShadingSimulator={() => onTabChange('shading_sim')}
                   />
                 </Suspense>
                 {renderConversionBar()}

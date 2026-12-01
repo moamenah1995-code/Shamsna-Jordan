@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
 
-# يمكن تعديل النطاق أدناه عند النشر على الدومين الرسمي للمنصة
-Sitemap: https://shamsna-jordan.com/sitemap.xml
+Sitemap: https://ais-pre-aom2gdmefac3hjgotkf74p-1021427982661.europe-west2.run.app/sitemap.xml

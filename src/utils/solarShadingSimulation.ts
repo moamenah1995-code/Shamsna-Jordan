@@ -1,37 +1,65 @@
 export type SeasonProfileId = 'winter' | 'equinox' | 'summer';
-export type NeighborDirection = 'south' | 'east' | 'west';
+export type CardinalDirection4 = 'south' | 'east' | 'west' | 'north';
+export type TankShape = 'cylinder' | 'rect';
 
 export interface RoofTankObstacle {
   id: string;
   labelAr: string;
   enabled: boolean;
-  xM: number; // Center X from West edge (0..14)
-  yM: number; // Center Y from North edge (0..12)
+  shape: TankShape;
+  xM: number; // Center X from West edge (0..roofWidthM)
+  yM: number; // Center Y from North edge (0..roofDepthM)
+  widthM: number; // Diameter if cylinder, width along E-W if rect
+  depthM: number; // Same as width if cylinder, depth along N-S if rect
+  heightM: number; // Total top height above roof slab (includes stand)
+  standHeightM: number; // Metal base frame height
+}
+
+export interface RoofBulkheadObstacle {
+  enabled: boolean;
+  labelAr: string;
+  xM: number; // Center X from West edge
+  yM: number; // Center Y from North edge
   widthM: number;
   depthM: number;
   heightM: number;
 }
 
-export interface NeighborBuildingObstacle {
+export interface NeighborBuildingSide {
   enabled: boolean;
-  direction: NeighborDirection;
   heightAboveRoofM: number;
   distanceM: number;
+  coveragePct: number; // 40..100% of facing roof edge
 }
+
+export type NeighborBuildings4Sides = Record<CardinalDirection4, NeighborBuildingSide>;
 
 export interface ParapetObstacle {
   enabled: boolean;
   heightM: number;
+  sides: Record<CardinalDirection4, boolean>;
 }
 
-export interface ShadingSimulationConfig {
+export interface ShadingSimulationUserState {
+  roofWidthM: number;
+  roofDepthM: number;
+  arrayOffsetXM: number; // Shift from centered X (meters)
+  arrayOffsetYM: number; // Shift from default north Y (meters)
+  tanks: RoofTankObstacle[];
+  bulkhead: RoofBulkheadObstacle;
+  neighbors: NeighborBuildings4Sides;
+  parapet: ParapetObstacle;
+  autoSync: boolean;
+}
+
+export interface ShadingSimulationConfig extends ShadingSimulationUserState {
   latitudeDeg: number;
   mountingType: 'rooftop' | 'elevated';
   requiredAreaM2: number;
+  panelCount: number;
+  panelWattage: number;
   panelAzimuthDeg: number;
-  tanks: RoofTankObstacle[];
-  neighbor: NeighborBuildingObstacle;
-  parapet: ParapetObstacle;
+  panelTiltDeg: number;
 }
 
 export interface SolarPosition {
@@ -48,9 +76,33 @@ export interface Point2D {
 export interface CastShadowShape {
   obstacleId: string;
   labelAr: string;
-  kind: 'tank' | 'neighbor' | 'parapet';
+  kind: 'tank' | 'bulkhead' | 'neighbor' | 'parapet';
   polygon: Point2D[];
   shadowLengthM: number;
+}
+
+export interface PanelCellSnapshot {
+  index: number;
+  row: number;
+  col: number;
+  stringIndex: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  shadedSubstrings: number; // 0..3 bypass-diode substrings shaded
+  shadedFraction: number; // 0..1
+  shaded: boolean;
+}
+
+export interface StringShadingDiagnostic {
+  stringIndex: number;
+  panelCount: number;
+  shadedPanelCount: number;
+  activatedBypassDiodes: number;
+  totalBypassDiodes: number;
+  stringLossPct: number;
+  status: 'optimal' | 'bypass_active' | 'string_collapse';
 }
 
 export interface HourlyShadingPoint {
@@ -60,26 +112,239 @@ export interface HourlyShadingPoint {
   azimuthDeg: number;
   clearSkyWeight: number;
   shadedArrayPct: number;
+  electricalLossPct: number;
   effectiveYieldPct: number;
 }
 
 export interface ShadingSimulationSnapshot {
   solarPos: SolarPosition;
   arrayBounds: { x1: number; y1: number; x2: number; y2: number };
-  panelCells: Array<{ x: number; y: number; w: number; h: number; shaded: boolean }>;
+  panelRows: number;
+  panelCols: number;
+  numberOfStrings: number;
+  panelCells: PanelCellSnapshot[];
+  stringDiagnostics: StringShadingDiagnostic[];
   castShadows: CastShadowShape[];
-  instantShadedPct: number;
-  instantEffectiveLossPct: number;
+  instantShadedPct: number; // Geometric shaded area %
+  instantEffectiveLossPct: number; // Electrical loss % with strings & bypass diodes
   annualWeightedShadingLossPct: number;
   seasonalLosses: Record<SeasonProfileId, number>;
   hourlyProfile: HourlyShadingPoint[];
   winterNoonShadowRatio: number;
   recommendedTankClearanceM: number;
+  recommendedBulkheadClearanceM: number;
   recommendedNeighborClearanceM: number;
 }
 
-export const ROOF_WIDTH_M = 14;
-export const ROOF_DEPTH_M = 12;
+export const DEFAULT_ROOF_WIDTH_M = 14;
+export const DEFAULT_ROOF_DEPTH_M = 12;
+
+export function createDefaultTanks(): RoofTankObstacle[] {
+  return [
+    {
+      id: 'tank-1',
+      labelAr: 'خزان مياه 1 (2 م³)',
+      enabled: true,
+      shape: 'cylinder',
+      xM: 3.4,
+      yM: 8.8,
+      widthM: 1.5,
+      depthM: 1.5,
+      heightM: 2.0,
+      standHeightM: 0.4,
+    },
+    {
+      id: 'tank-2',
+      labelAr: 'سخان شمسي / خزان 2',
+      enabled: true,
+      shape: 'rect',
+      xM: 10.6,
+      yM: 8.9,
+      widthM: 1.9,
+      depthM: 1.5,
+      heightM: 1.8,
+      standHeightM: 0.35,
+    },
+  ];
+}
+
+export function createDefaultBulkhead(): RoofBulkheadObstacle {
+  return {
+    enabled: true,
+    labelAr: 'بيت الدرج / المصعد',
+    xM: 11.7,
+    yM: 2.2,
+    widthM: 3.1,
+    depthM: 2.9,
+    heightM: 2.8,
+  };
+}
+
+export function createDefaultNeighbors(): NeighborBuildings4Sides {
+  return {
+    south: { enabled: true, heightAboveRoofM: 4.5, distanceM: 5.5, coveragePct: 90 },
+    east: { enabled: false, heightAboveRoofM: 3.5, distanceM: 4.5, coveragePct: 80 },
+    west: { enabled: false, heightAboveRoofM: 3.5, distanceM: 4.5, coveragePct: 80 },
+    north: { enabled: false, heightAboveRoofM: 4.0, distanceM: 5.0, coveragePct: 80 },
+  };
+}
+
+export function createDefaultParapet(): ParapetObstacle {
+  return {
+    enabled: true,
+    heightM: 0.95,
+    sides: {
+      south: true,
+      east: true,
+      west: true,
+      north: true,
+    },
+  };
+}
+
+export function createDefaultShadingState(): ShadingSimulationUserState {
+  return {
+    roofWidthM: DEFAULT_ROOF_WIDTH_M,
+    roofDepthM: DEFAULT_ROOF_DEPTH_M,
+    arrayOffsetXM: -0.9,
+    arrayOffsetYM: 0,
+    tanks: createDefaultTanks(),
+    bulkhead: createDefaultBulkhead(),
+    neighbors: createDefaultNeighbors(),
+    parapet: createDefaultParapet(),
+    autoSync: true,
+  };
+}
+
+export type ShadingPresetId = 'standard_amman' | 'dense_urban' | 'open_roof' | 'aqaba_coastal';
+
+export function createPresetShadingState(presetId: ShadingPresetId): ShadingSimulationUserState {
+  const base = createDefaultShadingState();
+  if (presetId === 'open_roof') {
+    return {
+      ...base,
+      arrayOffsetXM: 0,
+      arrayOffsetYM: 0,
+      tanks: base.tanks.map((t) => ({ ...t, enabled: false })),
+      bulkhead: { ...base.bulkhead, enabled: false },
+      neighbors: {
+        south: { enabled: false, heightAboveRoofM: 3, distanceM: 6, coveragePct: 80 },
+        east: { enabled: false, heightAboveRoofM: 3, distanceM: 6, coveragePct: 80 },
+        west: { enabled: false, heightAboveRoofM: 3, distanceM: 6, coveragePct: 80 },
+        north: { enabled: false, heightAboveRoofM: 3, distanceM: 6, coveragePct: 80 },
+      },
+      parapet: { ...base.parapet, enabled: false, heightM: 0.4 },
+    };
+  }
+
+  if (presetId === 'dense_urban') {
+    return {
+      ...base,
+      arrayOffsetXM: -0.5,
+      tanks: [
+        {
+          id: 'tank-1',
+          labelAr: 'خزان مياه 1',
+          enabled: true,
+          shape: 'cylinder',
+          xM: 3.1,
+          yM: 8.2,
+          widthM: 1.6,
+          depthM: 1.6,
+          heightM: 2.2,
+          standHeightM: 0.5,
+        },
+        {
+          id: 'tank-2',
+          labelAr: 'خزان مياه 2',
+          enabled: true,
+          shape: 'cylinder',
+          xM: 6.2,
+          yM: 9.0,
+          widthM: 1.5,
+          depthM: 1.5,
+          heightM: 2.0,
+          standHeightM: 0.4,
+        },
+        {
+          id: 'tank-3',
+          labelAr: 'سخان شمسي',
+          enabled: true,
+          shape: 'rect',
+          xM: 10.6,
+          yM: 8.6,
+          widthM: 2.0,
+          depthM: 1.5,
+          heightM: 1.9,
+          standHeightM: 0.4,
+        },
+      ],
+      bulkhead: {
+        enabled: true,
+        labelAr: 'بيت الدرج والمصعد',
+        xM: 11.4,
+        yM: 2.3,
+        widthM: 3.4,
+        depthM: 3.2,
+        heightM: 3.3,
+      },
+      neighbors: {
+        south: { enabled: true, heightAboveRoofM: 7.5, distanceM: 4.0, coveragePct: 95 },
+        east: { enabled: true, heightAboveRoofM: 5.5, distanceM: 3.5, coveragePct: 85 },
+        west: { enabled: true, heightAboveRoofM: 4.5, distanceM: 4.0, coveragePct: 80 },
+        north: { enabled: false, heightAboveRoofM: 4.0, distanceM: 6.0, coveragePct: 75 },
+      },
+      parapet: {
+        enabled: true,
+        heightM: 1.15,
+        sides: { south: true, east: true, west: true, north: true },
+      },
+    };
+  }
+
+  if (presetId === 'aqaba_coastal') {
+    return {
+      ...base,
+      roofWidthM: 16,
+      roofDepthM: 13,
+      arrayOffsetXM: -0.6,
+      tanks: [
+        {
+          id: 'tank-1',
+          labelAr: 'خزان مياه معزول 1',
+          enabled: true,
+          shape: 'cylinder',
+          xM: 4.0,
+          yM: 9.8,
+          widthM: 1.7,
+          depthM: 1.7,
+          heightM: 2.1,
+          standHeightM: 0.5,
+        },
+        {
+          id: 'tank-2',
+          labelAr: 'وحدة تبريد / تكييف',
+          enabled: true,
+          shape: 'rect',
+          xM: 12.2,
+          yM: 9.6,
+          widthM: 2.2,
+          depthM: 1.5,
+          heightM: 1.5,
+          standHeightM: 0.25,
+        },
+      ],
+      neighbors: {
+        south: { enabled: true, heightAboveRoofM: 3.5, distanceM: 7.0, coveragePct: 85 },
+        east: { enabled: false, heightAboveRoofM: 3.0, distanceM: 6.0, coveragePct: 80 },
+        west: { enabled: false, heightAboveRoofM: 3.0, distanceM: 6.0, coveragePct: 80 },
+        north: { enabled: false, heightAboveRoofM: 3.0, distanceM: 6.0, coveragePct: 80 },
+      },
+    };
+  }
+
+  return base;
+}
 
 const SEASON_DECLINATION_DEG: Record<SeasonProfileId, number> = {
   winter: -23.44,
@@ -175,11 +440,8 @@ function convexHull(points: Point2D[]): Point2D[] {
   return [...lower, ...upper];
 }
 
-function projectRectShadow(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
+function projectShadowPolygon(
+  footprint: Point2D[],
   effectiveHeightM: number,
   solarPos: SolarPosition
 ): { polygon: Point2D[]; shadowLengthM: number } | null {
@@ -187,26 +449,59 @@ function projectRectShadow(
 
   const altRad = Math.max(5, solarPos.altitudeDeg) * DEG_TO_RAD;
   const rawLength = effectiveHeightM / Math.tan(altRad);
-  const shadowLengthM = Math.min(28, rawLength);
+  const shadowLengthM = Math.min(34, rawLength);
   const azRad = solarPos.azimuthDeg * DEG_TO_RAD;
 
-  // Shadow points away from the sun:
+  // Coordinates: X = West->East (+x East), Y = North->South (+y South)
   // Sun azimuth 180° (South, +y) casts shadow toward North (-y)
   // Sun azimuth 90° (East, +x) casts shadow toward West (-x)
   const dx = -shadowLengthM * Math.sin(azRad);
   const dy = shadowLengthM * Math.cos(azRad);
 
-  const base: Point2D[] = [
-    { x: x1, y: y1 },
-    { x: x2, y: y1 },
-    { x: x2, y: y2 },
-    { x: x1, y: y2 },
-  ];
-  const shifted: Point2D[] = base.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+  const shifted: Point2D[] = footprint.map((p) => ({ x: p.x + dx, y: p.y + dy }));
   return {
-    polygon: convexHull([...base, ...shifted]),
+    polygon: convexHull([...footprint, ...shifted]),
     shadowLengthM: Number(rawLength.toFixed(2)),
   };
+}
+
+function projectRectShadow(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  effectiveHeightM: number,
+  solarPos: SolarPosition
+) {
+  return projectShadowPolygon(
+    [
+      { x: x1, y: y1 },
+      { x: x2, y: y1 },
+      { x: x2, y: y2 },
+      { x: x1, y: y2 },
+    ],
+    effectiveHeightM,
+    solarPos
+  );
+}
+
+function projectCircleShadow(
+  cx: number,
+  cy: number,
+  radius: number,
+  effectiveHeightM: number,
+  solarPos: SolarPosition
+) {
+  const pts: Point2D[] = [];
+  const segs = 12;
+  for (let i = 0; i < segs; i++) {
+    const theta = (i / segs) * Math.PI * 2;
+    pts.push({
+      x: cx + Math.cos(theta) * radius,
+      y: cy + Math.sin(theta) * radius,
+    });
+  }
+  return projectShadowPolygon(pts, effectiveHeightM, solarPos);
 }
 
 function isPointInPolygon(pt: Point2D, poly: Point2D[]): boolean {
@@ -225,19 +520,30 @@ function isPointInPolygon(pt: Point2D, poly: Point2D[]): boolean {
   return inside;
 }
 
-export function computeArrayBounds(requiredAreaM2: number): {
+export function computeArrayBounds(
+  requiredAreaM2: number,
+  roofWidthM = DEFAULT_ROOF_WIDTH_M,
+  roofDepthM = DEFAULT_ROOF_DEPTH_M,
+  offsetXM = 0,
+  offsetYM = 0
+): {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
 } {
-  // Fit realistic array dimensions inside the 14m x 12m roof footprint, shifted slightly North
-  const clampedArea = Math.max(16, Math.min(72, requiredAreaM2 || 34));
-  const width = Math.max(4.8, Math.min(9.8, Math.sqrt(clampedArea * 1.45)));
-  const depth = Math.max(3.0, Math.min(6.4, clampedArea / width));
+  const maxUsableW = Math.max(4.0, roofWidthM - 1.4);
+  const maxUsableD = Math.max(3.0, roofDepthM - 2.6);
+  const clampedArea = Math.max(12, Math.min(maxUsableW * maxUsableD * 0.85, requiredAreaM2 || 34));
 
-  const x1 = Number(((ROOF_WIDTH_M - width) / 2).toFixed(2));
-  const y1 = 1.75; // Maintain clean North edge margin
+  const width = Math.max(3.8, Math.min(maxUsableW, Math.sqrt(clampedArea * 1.45)));
+  const depth = Math.max(2.6, Math.min(maxUsableD, clampedArea / width));
+
+  const rawX1 = (roofWidthM - width) / 2 + offsetXM;
+  const rawY1 = 1.5 + offsetYM;
+
+  const x1 = Number(Math.max(0.5, Math.min(roofWidthM - width - 0.5, rawX1)).toFixed(2));
+  const y1 = Number(Math.max(0.5, Math.min(roofDepthM - depth - 0.5, rawY1)).toFixed(2));
   return {
     x1,
     y1,
@@ -254,21 +560,25 @@ function buildObstacleShadowShapes(
 
   const panelMountHeightM = config.mountingType === 'elevated' ? 2.1 : 0.35;
   const shapes: CastShadowShape[] = [];
+  const roofW = config.roofWidthM;
+  const roofD = config.roofDepthM;
 
   // 1. Water tanks / solar water heaters on the roof
   for (const tank of config.tanks) {
     if (!tank.enabled) continue;
     const effH = Math.max(0, tank.heightM - panelMountHeightM);
-    const halfW = tank.widthM / 2;
-    const halfD = tank.depthM / 2;
-    const proj = projectRectShadow(
-      tank.xM - halfW,
-      tank.yM - halfD,
-      tank.xM + halfW,
-      tank.yM + halfD,
-      effH,
-      solarPos
-    );
+    const proj =
+      tank.shape === 'cylinder'
+        ? projectCircleShadow(tank.xM, tank.yM, tank.widthM / 2, effH, solarPos)
+        : projectRectShadow(
+            tank.xM - tank.widthM / 2,
+            tank.yM - tank.depthM / 2,
+            tank.xM + tank.widthM / 2,
+            tank.yM + tank.depthM / 2,
+            effH,
+            solarPos
+          );
+
     if (proj) {
       shapes.push({
         obstacleId: tank.id,
@@ -280,23 +590,72 @@ function buildObstacleShadowShapes(
     }
   }
 
-  // 2. Adjacent building (South, East, or West of the roof)
-  if (config.neighbor.enabled) {
-    const effH = Math.max(0, config.neighbor.heightAboveRoofM - panelMountHeightM);
-    const dist = Math.max(1.0, config.neighbor.distanceM);
-    let rect: [number, number, number, number];
-    if (config.neighbor.direction === 'south') {
-      rect = [0.5, ROOF_DEPTH_M + dist, ROOF_WIDTH_M - 0.5, ROOF_DEPTH_M + dist + 4];
-    } else if (config.neighbor.direction === 'east') {
-      rect = [ROOF_WIDTH_M + dist, 0.5, ROOF_WIDTH_M + dist + 4, ROOF_DEPTH_M - 0.5];
-    } else {
-      rect = [-dist - 4, 0.5, -dist, ROOF_DEPTH_M - 0.5];
+  // 2. Stairwell / Elevator Bulkhead
+  if (config.bulkhead.enabled) {
+    const bh = config.bulkhead;
+    const effH = Math.max(0, bh.heightM - panelMountHeightM);
+    const proj = projectRectShadow(
+      bh.xM - bh.widthM / 2,
+      bh.yM - bh.depthM / 2,
+      bh.xM + bh.widthM / 2,
+      bh.yM + bh.depthM / 2,
+      effH,
+      solarPos
+    );
+    if (proj) {
+      shapes.push({
+        obstacleId: 'roof-bulkhead',
+        labelAr: bh.labelAr,
+        kind: 'bulkhead',
+        polygon: proj.polygon,
+        shadowLengthM: proj.shadowLengthM,
+      });
     }
+  }
+
+  // 3. Adjacent buildings from all 4 cardinal directions (N, S, E, W)
+  const dirMeta: Array<{
+    dir: CardinalDirection4;
+    labelAr: string;
+  }> = [
+    { dir: 'south', labelAr: 'بناء مجاور (جنوب)' },
+    { dir: 'east', labelAr: 'بناء مجاور (شرق)' },
+    { dir: 'west', labelAr: 'بناء مجاور (غرب)' },
+    { dir: 'north', labelAr: 'بناء مجاور (شمال)' },
+  ];
+
+  for (const { dir, labelAr } of dirMeta) {
+    const nb = config.neighbors[dir];
+    if (!nb || !nb.enabled) continue;
+    const effH = Math.max(0, nb.heightAboveRoofM - panelMountHeightM);
+    const dist = Math.max(0.8, nb.distanceM);
+    const cov = Math.max(0.35, Math.min(1, (nb.coveragePct ?? 85) / 100));
+    const buildingDepth = 4.2;
+
+    let rect: [number, number, number, number];
+    if (dir === 'south') {
+      const span = roofW * cov;
+      const margin = (roofW - span) / 2;
+      rect = [margin, roofD + dist, roofW - margin, roofD + dist + buildingDepth];
+    } else if (dir === 'north') {
+      const span = roofW * cov;
+      const margin = (roofW - span) / 2;
+      rect = [margin, -dist - buildingDepth, roofW - margin, -dist];
+    } else if (dir === 'east') {
+      const span = roofD * cov;
+      const margin = (roofD - span) / 2;
+      rect = [roofW + dist, margin, roofW + dist + buildingDepth, roofD - margin];
+    } else {
+      const span = roofD * cov;
+      const margin = (roofD - span) / 2;
+      rect = [-dist - buildingDepth, margin, -dist, roofD - margin];
+    }
+
     const proj = projectRectShadow(rect[0], rect[1], rect[2], rect[3], effH, solarPos);
     if (proj) {
       shapes.push({
-        obstacleId: 'neighbor-building',
-        labelAr: 'البناء المجاور',
+        obstacleId: `neighbor-${dir}`,
+        labelAr,
         kind: 'neighbor',
         polygon: proj.polygon,
         shadowLengthM: proj.shadowLengthM,
@@ -304,16 +663,22 @@ function buildObstacleShadowShapes(
     }
   }
 
-  // 3. Roof parapet walls (South, East, West edges)
+  // 4. Roof parapet walls (selectable per side)
   if (config.parapet.enabled) {
     const effH = Math.max(0, config.parapet.heightM - panelMountHeightM);
     if (effH > 0.05) {
-      const parapetEdges: Array<{ id: string; rect: [number, number, number, number] }> = [
-        { id: 'parapet-south', rect: [0, ROOF_DEPTH_M - 0.2, ROOF_WIDTH_M, ROOF_DEPTH_M] },
-        { id: 'parapet-east', rect: [ROOF_WIDTH_M - 0.2, 0, ROOF_WIDTH_M, ROOF_DEPTH_M] },
-        { id: 'parapet-west', rect: [0, 0, 0.2, ROOF_DEPTH_M] },
+      const parapetEdges: Array<{
+        dir: CardinalDirection4;
+        id: string;
+        rect: [number, number, number, number];
+      }> = [
+        { dir: 'south', id: 'parapet-south', rect: [0, roofD - 0.22, roofW, roofD] },
+        { dir: 'east', id: 'parapet-east', rect: [roofW - 0.22, 0, roofW, roofD] },
+        { dir: 'west', id: 'parapet-west', rect: [0, 0, 0.22, roofD] },
+        { dir: 'north', id: 'parapet-north', rect: [0, 0, roofW, 0.22] },
       ];
       for (const edge of parapetEdges) {
+        if (!config.parapet.sides[edge.dir]) continue;
         const proj = projectRectShadow(
           edge.rect[0],
           edge.rect[1],
@@ -325,7 +690,7 @@ function buildObstacleShadowShapes(
         if (proj) {
           shapes.push({
             obstacleId: edge.id,
-            labelAr: 'ستارة السطح (التصوينة)',
+            labelAr: 'تصوينة السطح',
             kind: 'parapet',
             polygon: proj.polygon,
             shadowLengthM: proj.shadowLengthM,
@@ -338,52 +703,130 @@ function buildObstacleShadowShapes(
   return shapes;
 }
 
+function determinePanelGrid(
+  panelCount: number,
+  arrayBounds: { x1: number; y1: number; x2: number; y2: number }
+): { rows: number; cols: number; numberOfStrings: number } {
+  const count = Math.max(4, Math.min(120, Math.round(panelCount || 10)));
+  const aspect = (arrayBounds.x2 - arrayBounds.x1) / Math.max(0.5, arrayBounds.y2 - arrayBounds.y1);
+
+  const rows = Math.max(2, Math.min(6, Math.round(Math.sqrt(count / Math.max(0.7, aspect)))));
+  const cols = Math.max(2, Math.min(16, Math.ceil(count / rows)));
+  const numberOfStrings = count <= 10 ? 1 : count <= 22 ? 2 : count <= 42 ? 3 : 4;
+
+  return { rows, cols, numberOfStrings };
+}
+
 function evaluateArrayShadingAtTime(
   config: ShadingSimulationConfig,
   arrayBounds: { x1: number; y1: number; x2: number; y2: number },
   solarPos: SolarPosition
 ) {
-  const cols = 8;
-  const rows = 6;
+  const { rows, cols, numberOfStrings } = determinePanelGrid(config.panelCount, arrayBounds);
   const cellW = (arrayBounds.x2 - arrayBounds.x1) / cols;
   const cellH = (arrayBounds.y2 - arrayBounds.y1) / rows;
   const castShadows = buildObstacleShadowShapes(config, solarPos);
 
-  const panelCells: Array<{ x: number; y: number; w: number; h: number; shaded: boolean }> = [];
-  let shadedCount = 0;
+  const totalPanels = rows * cols;
+  const panelsPerString = Math.max(1, Math.ceil(totalPanels / numberOfStrings));
+  const panelCells: PanelCellSnapshot[] = [];
+
+  let totalSubstringsShaded = 0;
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const cx = arrayBounds.x1 + (c + 0.5) * cellW;
-      const cy = arrayBounds.y1 + (r + 0.5) * cellH;
-      const pt = { x: cx, y: cy };
-      const isShaded =
-        solarPos.isDaylight &&
-        castShadows.some((shadow) => isPointInPolygon(pt, shadow.polygon));
-      if (isShaded) shadedCount++;
+      const idx = r * cols + c;
+      const stringIndex = Math.min(numberOfStrings - 1, Math.floor(idx / panelsPerString));
+      const x = arrayBounds.x1 + c * cellW;
+      const y = arrayBounds.y1 + r * cellH;
+
+      // Test 3 longitudinal bypass-diode substrings inside each PV module
+      let shadedSubstrings = 0;
+      if (solarPos.isDaylight && castShadows.length > 0) {
+        for (let s = 0; s < 3; s++) {
+          const sx = x + ((s + 0.5) / 3) * cellW;
+          const sy = y + 0.5 * cellH;
+          const pt = { x: sx, y: sy };
+          if (castShadows.some((shadow) => isPointInPolygon(pt, shadow.polygon))) {
+            shadedSubstrings++;
+          }
+        }
+      }
+
+      totalSubstringsShaded += shadedSubstrings;
       panelCells.push({
-        x: arrayBounds.x1 + c * cellW,
-        y: arrayBounds.y1 + r * cellH,
+        index: idx,
+        row: r,
+        col: c,
+        stringIndex,
+        x,
+        y,
         w: cellW,
         h: cellH,
-        shaded: isShaded,
+        shadedSubstrings,
+        shadedFraction: Number((shadedSubstrings / 3).toFixed(2)),
+        shaded: shadedSubstrings > 0,
       });
     }
   }
 
-  const totalCells = cols * rows;
-  const shadedFraction = shadedCount / totalCells;
-  // Half-cut bypass diodes reduce string collapse, but partial shade still induces ~1.18x mismatch loss
-  const effectiveLossFraction = Math.min(
-    1,
-    shadedFraction === 0 ? 0 : Math.max(shadedFraction, Math.min(1, shadedFraction * 1.18))
-  );
+  // Group into strings & compute bypass-diode electrical loss per string
+  const stringDiagnostics: StringShadingDiagnostic[] = [];
+  let totalElectricalLossSum = 0;
+
+  for (let sIdx = 0; sIdx < numberOfStrings; sIdx++) {
+    const strPanels = panelCells.filter((p) => p.stringIndex === sIdx);
+    const pCount = strPanels.length;
+    if (pCount === 0) continue;
+
+    const totalDiodes = pCount * 3;
+    const activatedDiodes = strPanels.reduce((acc, p) => acc + p.shadedSubstrings, 0);
+    const shadedPanelCount = strPanels.filter((p) => p.shaded).length;
+
+    // Electrical Physics:
+    // - Each activated bypass diode drops 1/3 of a panel + ~0.04 voltage-drop penalty.
+    // - If > 38% of substrings in a series string are bypassed, string Vmpp falls near MPPT min floor -> steep mismatch collapse!
+    const rawDiodeFraction = activatedDiodes / totalDiodes;
+    let stringLossFraction = 0;
+    let status: StringShadingDiagnostic['status'] = 'optimal';
+
+    if (activatedDiodes > 0) {
+      const diodeForwardPenalty = Math.min(0.12, activatedDiodes * 0.008);
+      if (rawDiodeFraction > 0.38) {
+        // String voltage drops below inverter MPPT window
+        stringLossFraction = Math.min(1, 0.45 + rawDiodeFraction * 0.65);
+        status = 'string_collapse';
+      } else {
+        stringLossFraction = Math.min(1, rawDiodeFraction * 1.15 + diodeForwardPenalty);
+        status = 'bypass_active';
+      }
+    }
+
+    totalElectricalLossSum += stringLossFraction * pCount;
+    stringDiagnostics.push({
+      stringIndex: sIdx + 1,
+      panelCount: pCount,
+      shadedPanelCount,
+      activatedBypassDiodes: activatedDiodes,
+      totalBypassDiodes: totalDiodes,
+      stringLossPct: Math.round(stringLossFraction * 100),
+      status,
+    });
+  }
+
+  const totalSubstrings = totalPanels * 3;
+  const geometricShadedFraction = totalSubstrings > 0 ? totalSubstringsShaded / totalSubstrings : 0;
+  const electricalLossFraction = totalPanels > 0 ? totalElectricalLossSum / totalPanels : 0;
 
   return {
+    rows,
+    cols,
+    numberOfStrings,
     panelCells,
+    stringDiagnostics,
     castShadows,
-    shadedArrayPct: Math.round(shadedFraction * 100),
-    effectiveLossPct: Math.round(effectiveLossFraction * 100),
+    shadedArrayPct: Math.round(geometricShadedFraction * 100),
+    effectiveLossPct: Math.round(Math.min(1, electricalLossFraction) * 100),
   };
 }
 
@@ -392,11 +835,16 @@ export function runShadingSimulation(
   selectedSeason: SeasonProfileId,
   selectedHour: number
 ): ShadingSimulationSnapshot {
-  const arrayBounds = computeArrayBounds(config.requiredAreaM2);
+  const arrayBounds = computeArrayBounds(
+    config.requiredAreaM2,
+    config.roofWidthM,
+    config.roofDepthM,
+    config.arrayOffsetXM,
+    config.arrayOffsetYM
+  );
   const currentPos = computeSolarPosition(config.latitudeDeg, selectedSeason, selectedHour);
   const currentEval = evaluateArrayShadingAtTime(config, arrayBounds, currentPos);
 
-  // Sample hourly curve across the day (6:00 -> 18:00 every 0.5h) for selected season and annual average
   const hours: number[] = [];
   for (let h = 6; h <= 18; h += 0.5) {
     hours.push(h);
@@ -427,26 +875,25 @@ export function runShadingSimulation(
         totalIrradianceWeight += irrWeight;
       }
 
-      if (season === selectedSeason && Number.isInteger(h * 2) && h >= 6 && h <= 18) {
-        if (Math.abs(h - Math.round(h)) < 0.01) {
-          const potentialPct = Math.round(irrWeight * 100);
-          const yieldPct = Math.round(potentialPct * (1 - evalRes.effectiveLossPct / 100));
-          seasonPoints.push({
-            hour: h,
-            hourLabel: formatSolarHour(h),
-            altitudeDeg: pos.altitudeDeg,
-            azimuthDeg: pos.azimuthDeg,
-            clearSkyWeight: potentialPct,
-            shadedArrayPct: evalRes.shadedArrayPct,
-            effectiveYieldPct: yieldPct,
-          });
-        }
+      if (season === selectedSeason && Math.abs(h - Math.round(h)) < 0.01) {
+        const potentialPct = Math.round(irrWeight * 100);
+        const yieldPct = Math.round(potentialPct * (1 - evalRes.effectiveLossPct / 100));
+        seasonPoints.push({
+          hour: h,
+          hourLabel: formatSolarHour(h),
+          altitudeDeg: pos.altitudeDeg,
+          azimuthDeg: pos.azimuthDeg,
+          clearSkyWeight: potentialPct,
+          shadedArrayPct: evalRes.shadedArrayPct,
+          electricalLossPct: evalRes.effectiveLossPct,
+          effectiveYieldPct: yieldPct,
+        });
       }
     }
 
     seasonalLosses[season] =
       totalIrradianceWeight > 0
-        ? Math.min(35, Math.round((weightedLossSum / totalIrradianceWeight) * 100))
+        ? Math.min(40, Math.round((weightedLossSum / totalIrradianceWeight) * 100))
         : 0;
 
     if (season === selectedSeason) {
@@ -455,7 +902,7 @@ export function runShadingSimulation(
   });
 
   const annualWeighted = Math.min(
-    35,
+    40,
     Math.round(
       seasonalLosses.winter * SEASON_WEIGHTS.winter +
         seasonalLosses.equinox * SEASON_WEIGHTS.equinox +
@@ -474,14 +921,22 @@ export function runShadingSimulation(
     .filter((t) => t.enabled)
     .reduce((acc, t) => Math.max(acc, t.heightM), 1.6);
   const tankEffH = Math.max(0, tallestTankM - panelMountHeightM);
-  const neighborEffH = config.neighbor.enabled
-    ? Math.max(0, config.neighbor.heightAboveRoofM - panelMountHeightM)
-    : 4;
+  const bulkheadEffH = config.bulkhead.enabled
+    ? Math.max(0, config.bulkhead.heightM - panelMountHeightM)
+    : 2.5;
+  const maxNeighborH = (['south', 'east', 'west', 'north'] as CardinalDirection4[])
+    .filter((d) => config.neighbors[d].enabled)
+    .reduce((acc, d) => Math.max(acc, config.neighbors[d].heightAboveRoofM), 4);
+  const neighborEffH = Math.max(0, maxNeighborH - panelMountHeightM);
 
   return {
     solarPos: currentPos,
     arrayBounds,
+    panelRows: currentEval.rows,
+    panelCols: currentEval.cols,
+    numberOfStrings: currentEval.numberOfStrings,
     panelCells: currentEval.panelCells,
+    stringDiagnostics: currentEval.stringDiagnostics,
     castShadows: currentEval.castShadows,
     instantShadedPct: currentEval.shadedArrayPct,
     instantEffectiveLossPct: currentEval.effectiveLossPct,
@@ -490,6 +945,7 @@ export function runShadingSimulation(
     hourlyProfile,
     winterNoonShadowRatio,
     recommendedTankClearanceM: Number((tankEffH * winterNoonShadowRatio).toFixed(1)),
+    recommendedBulkheadClearanceM: Number((bulkheadEffH * winterNoonShadowRatio).toFixed(1)),
     recommendedNeighborClearanceM: Number((neighborEffH * winterNoonShadowRatio).toFixed(1)),
   };
 }

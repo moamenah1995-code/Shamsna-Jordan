@@ -16,6 +16,7 @@ import type {
   InverterBrandSpec,
   PvModuleBrandSpec,
 } from '../data/jordanEquipmentCatalog';
+import type { ShadingSimulationUserState } from './solarShadingSimulation';
 
 export type { MountingType, RoofObstacleId, RoofStructureType, SectorType };
 
@@ -110,6 +111,7 @@ export interface CalculatorInput {
   azimuthDeg?: number;
   tiltDeg?: number;
   shadingLossPct?: number;
+  shadingSimConfig?: ShadingSimulationUserState;
   availableRoofAreaM2?: number | null;
   siteLocation?: SiteLocationInfo | null;
 }
