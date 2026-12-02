@@ -108,6 +108,67 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Compact single-line mobile navigation strip */}
+      <nav
+        aria-label="التنقل السريع للجوال"
+        className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600"
+      >
+        <a
+          href="#calculator"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateSection('calculator');
+          }}
+          className="hover:text-slate-900 whitespace-nowrap shrink-0"
+        >
+          الحاسبة الفورية
+        </a>
+        <a
+          href="/pro-calculator"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateProCalculator();
+          }}
+          className={`whitespace-nowrap shrink-0 ${
+            isProCalculatorRoute ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+          }`}
+        >
+          الحاسبة المطوّرة
+        </a>
+        <a
+          href="/engineer"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateEngineer();
+          }}
+          className={`whitespace-nowrap shrink-0 ${
+            isEngineerRoute ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+          }`}
+        >
+          نظام المهندس
+        </a>
+        <a
+          href="#site-analyzer"
+          onClick={(e) => {
+            e.preventDefault();
+            onOpenRoofMapTab();
+          }}
+          className="hover:text-slate-900 whitespace-nowrap shrink-0"
+        >
+          تحليل السطح
+        </a>
+        <a
+          href="#solar-news"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateSection('solar-news');
+          }}
+          className="hover:text-slate-900 whitespace-nowrap shrink-0"
+        >
+          أخبار الشمس
+        </a>
+      </nav>
     </header>
   );
 };

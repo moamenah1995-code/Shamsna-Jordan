@@ -125,10 +125,23 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
         usedTool?: 'maps' | 'search';
         groundingSources?: GroundingSource[];
         error?: string;
+        code?: string;
       };
 
+      if (res.status === 429 || data.code === 'RESOURCE_EXHAUSTED') {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `m-quota-${Date.now()}`,
+            role: 'model',
+            text: `عذراً، تم الوصول مؤقتاً إلى الحد اليومي المجاني للمستشار الذكي في هذه الجلسة.\n\nيمكنك إعادة إرسال سؤالك بعد قليل، أو الاعتماد حالياً على نتائج دراستك المباشرة في الحاسبة: محافظة ${result.governorate.nameAr} (${result.utility.shortName}) بحجم مقترح ${formatNumber(result.systemSizeKwp, 1)} kWp وعدد ${result.panelCount} لوحاً وفترة استرداد تقارب ${formatNumber(result.paybackYears, 1)} سنة.`,
+          },
+        ]);
+        return;
+      }
+
       if (!res.ok) {
-        setErrorMsg(data.error || 'تعذر الحصول على إجابة حالياً.');
+        setErrorMsg(data.error || 'تعذر الحصول على إجابة حالياً، يرجى المحاولة بعد قليل.');
         return;
       }
 

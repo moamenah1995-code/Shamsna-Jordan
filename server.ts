@@ -849,27 +849,51 @@ async function startServer() {
 [${contextLines || 'لا توجد معطيات مخصصة بعد، افترض عمّان كمرجع'}]
 ملاحظة: لا تخترع عناوين أو أسماء شركات من الذاكرة؛ اعتمد على نتائج أداة الخرائط أو البحث المفعّلة.`;
 
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: sanitizedHistory,
-        config: {
-          systemInstruction,
-          tools: useMapsTool ? [{ googleMaps: {} }] : [{ googleSearch: {} }],
-          ...(useMapsTool
-            ? {
-                toolConfig: {
-                  retrievalConfig: {
-                    latLng: {
-                      latitude: siteLat,
-                      longitude: siteLng,
-                    },
+    const isQuotaError = (err: unknown): boolean => {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      return msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
+    };
+
+    const generateChatWithFallback = async () => {
+      const chatConfig = {
+        systemInstruction,
+        tools: useMapsTool ? [{ googleMaps: {} }] : [{ googleSearch: {} }],
+        ...(useMapsTool
+          ? {
+              toolConfig: {
+                retrievalConfig: {
+                  latLng: {
+                    latitude: siteLat,
+                    longitude: siteLng,
                   },
                 },
-              }
-            : {}),
-        },
-      });
+              },
+            }
+          : {}),
+      };
+
+      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+      let lastErr: unknown;
+      for (let i = 0; i < modelsToTry.length; i++) {
+        try {
+          return await ai.models.generateContent({
+            model: modelsToTry[i],
+            contents: sanitizedHistory,
+            config: chatConfig,
+          });
+        } catch (err) {
+          lastErr = err;
+          if (!isQuotaError(err) || i === modelsToTry.length - 1) {
+            throw err;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
+      throw lastErr;
+    };
+
+    try {
+      const response = await generateChatWithFallback();
 
       const replyText =
         response.text?.trim() || 'تعذّر صياغة رد واضح، يرجى إعادة صياغة سؤالك بشكل أدق.';
@@ -924,9 +948,534 @@ async function startServer() {
         groundingSources,
       });
     } catch (err: unknown) {
+      if (isQuotaError(err)) {
+        console.warn('Gemini /api/chat quota reached (429 RESOURCE_EXHAUSTED).');
+        return res.status(429).json({
+          error:
+            'عذراً، تم بلوغ الحد اليومي المؤقت لاستخدام المستشار الذكي على المفتاح المجاني حالياً. يمكنك المحاولة مرة أخرى بعد قليل أو مراجعة الأرقام الهندسية المباشرة في الحاسبة.',
+          code: 'RESOURCE_EXHAUSTED',
+        });
+      }
       console.error('Gemini /api/chat error:', err);
       const message = err instanceof Error ? err.message : 'حدث خطأ أثناء الاتصال بالمساعد الذكي.';
       return res.status(500).json({ error: message });
+    }
+  });
+
+  // Daily Google AI Grounded Solar News (Jordan + Global Science Discoveries)
+  interface SolarNewsItem {
+    id: string;
+    category: 'jordan' | 'global_science';
+    subLabelAr: string;
+    titleAr: string;
+    summaryAr: string;
+    engineeringImpactAr: string;
+    publishedDate: string;
+    keyMetric: string | null;
+    sourceTitle: string;
+    sourceUrl: string | null;
+  }
+
+  interface SolarNewsFeedPayload {
+    dateAmman: string;
+    dateLabelAr: string;
+    updatedAtIso: string;
+    nextManualRefreshAtIso: string;
+    modelUsed: string;
+    dailyBriefAr: string;
+    items: SolarNewsItem[];
+    groundingSources: Array<{ title: string; uri: string }>;
+    isFallbackArchive?: boolean;
+    statusNoticeAr?: string;
+  }
+
+  const NEWS_CACHE_FILE = '/tmp/shamsna-daily-solar-news.json';
+  const MANUAL_REFRESH_COOLDOWN_MS = 60_000;
+  const QUOTA_BACKOFF_MS = 10 * 60_000;
+  let dailyNewsCache: SolarNewsFeedPayload | null = null;
+  let lastStaleCache: SolarNewsFeedPayload | null = null;
+  let lastManualRefreshMs = 0;
+  let quotaCooldownUntilMs = 0;
+  let inFlightNewsFetch: Promise<SolarNewsFeedPayload> | null = null;
+
+  const isGeminiQuotaError = (err: unknown): boolean => {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    return msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
+  };
+
+  const getAmmanDateKey = (date = new Date()): string =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Amman',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+
+  const getAmmanDateLabelAr = (date = new Date()): string =>
+    new Intl.DateTimeFormat('ar-JO', {
+      timeZone: 'Asia/Amman',
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(date);
+
+  const buildReferenceSolarArchive = (
+    reasonNoticeAr: string
+  ): SolarNewsFeedPayload => {
+    const now = new Date();
+    const dateAmman = getAmmanDateKey(now);
+    const dateLabelAr = getAmmanDateLabelAr(now);
+
+    if (lastStaleCache && Array.isArray(lastStaleCache.items) && lastStaleCache.items.length > 0) {
+      return {
+        ...lastStaleCache,
+        dateLabelAr,
+        nextManualRefreshAtIso: new Date(now.getTime() + MANUAL_REFRESH_COOLDOWN_MS).toISOString(),
+        isFallbackArchive: true,
+        statusNoticeAr: reasonNoticeAr,
+      };
+    }
+
+    const items: SolarNewsItem[] = [
+      {
+        id: 'ref-jordan-emrc-net-billing',
+        category: 'jordan',
+        subLabelAr: 'الأردن · تشريعات صافي الفوترة',
+        titleAr: 'ضوابط صافي الفوترة وتعظيم الاستهلاك النهاري المباشر في الشبكات الأردنية',
+        summaryAr:
+          'تؤكد تعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) على أهمية مطابقة حجم المنظومة الشمسية للاستهلاك الفعلي مع احتساب تعرفة التصدير للشبكة مقابل توفير الشريحة عند الاستهلاك النهاري المباشر.',
+        engineeringImpactAr:
+          'رفع الاستهلاك الذاتي نهاراً أو دمج بطاريات الليثيوم يحسن العائد المالي ويقلص فترة الاسترداد مقارنة بالاعتماد الكلي على التصدير.',
+        publishedDate: dateAmman,
+        keyMetric: 'DC/AC ≤ 1.20',
+        sourceTitle: 'هيئة تنظيم قطاع الطاقة والمعادن (EMRC)',
+        sourceUrl: 'https://emrc.gov.jo',
+      },
+      {
+        id: 'ref-jordan-memr-grid-storage',
+        category: 'jordan',
+        subLabelAr: 'الأردن · الشبكة والتخزين',
+        titleAr: 'توسع مشاريع تخزين الطاقة والشبكات الذكية لدعم حصة الطاقة المتجددة في الأردن',
+        summaryAr:
+          'تعمل وزارة الطاقة والثروة المعدنية وشركات التوزيع (JEPCO وIDECO وEDCO) على تحديث قدرات التحويل وتبنّي حلول التخزين بالبطاريات لاستيعاب ذروة التوليد الشمسي ظهراً دون اختناقات في الشبكة.',
+        engineeringImpactAr:
+          'يُفضّل التحقق من سعة المحول المغذي في الحي قبل التوسع لأنظمة 3 فاز، والاعتماد على عواكس ذكية تدعم تحديد التصدير Zero Export عند الحاجة.',
+        publishedDate: dateAmman,
+        keyMetric: '3 شركات توزيع',
+        sourceTitle: 'وزارة الطاقة والثروة المعدنية الأردنية (MEMR)',
+        sourceUrl: 'https://www.memr.gov.jo',
+      },
+      {
+        id: 'ref-jordan-utility-phase-rules',
+        category: 'jordan',
+        subLabelAr: 'الأردن · مواصفات الربط',
+        titleAr: 'معايير تحميل عاكس 5 كيلوواط (1 فاز) والتحويل إلى 3 فاز لدى JEPCO وIDECO وEDCO',
+        summaryAr:
+          'تسمح الممارسات الهندسية المعتمدة بتركيب مصفوفة ألواح تصل حتى 6.0 kWp على عاكس 5 kW أحادي الطور، بينما يتطلب تجاوز هذا السقف ترقية الاشتراك إلى 3 فاز لتحقيق توازن الأحمال.',
+        engineeringImpactAr:
+          'اختيار قدرة ألواح 610W عالية الكفاءة يتيح بلوغ 6.1 kWp بعدد ألواح أقل واستغلال أمثل لمساحة السطح في عمّان والمحافظات.',
+        publishedDate: dateAmman,
+        keyMetric: '6.0 kWp · 1 فاز',
+        sourceTitle: 'شركة الكهرباء الأردنية (JEPCO)',
+        sourceUrl: 'https://www.jepco.com.jo',
+      },
+      {
+        id: 'ref-jordan-south-irradiation',
+        category: 'jordan',
+        subLabelAr: 'الأردن · مشاريع الجنوب',
+        titleAr: 'تفوق الإشعاع الشمسي في معان والعقبة وحاجة المناطق الساحلية لحماية SS316',
+        summaryAr:
+          'تسجل محافظتا معان والعقبة أعلى معدلات ساعات ذروة شمسية في المملكة بين 6.0 و6.1 ساعة يومياً، ما يرفع الإنتاجية السنوية لكل كيلوواط مركب مقارنة بالوسط والشمال.',
+        engineeringImpactAr:
+          'في العقبة والمناطق عالية الحرارة والرطوبة، يُوصى بهياكل ألمنيوم مؤكسد وبراغي ستانلس ستيل SS316 وألواح بمعامل حرارة منخفض.',
+        publishedDate: dateAmman,
+        keyMetric: '6.1 PSH/يوم',
+        sourceTitle: 'شركة توزيع الكهرباء (EDCO)',
+        sourceUrl: 'https://www.edco.jo',
+      },
+      {
+        id: 'ref-science-perovskite-tandem',
+        category: 'global_science',
+        subLabelAr: 'علوم الطاقة الشمسية · خلايا ترادفية',
+        titleAr: 'تقدم خلايا البيروفسكايت–سيليكون الترادفية نحو كفاءات مخبرية تتجاوز 34%',
+        summaryAr:
+          'تُظهر قياسات المختبرات المرجعية مثل NREL استمرار تسارع كفاءة الخلايا الترادفية (Perovskite-Silicon Tandem) متجاوزةً الحدود النظرية لخلية السيليكون الأحادية عبر امتصاص طيفين ضوئيين معاً.',
+        engineeringImpactAr:
+          'تمهد هذه التقنية مستقبلاً لإنتاج ألواح تولّد طاقة أكبر من نفس مساحة السطح المحدودة للمباني السكنية.',
+        publishedDate: dateAmman,
+        keyMetric: '> 34% كفاءة',
+        sourceTitle: 'المختبر الوطني للطاقة المتجددة (NREL)',
+        sourceUrl: 'https://www.nrel.gov/pv/cell-efficiency.html',
+      },
+      {
+        id: 'ref-science-ntype-topcon-hjt',
+        category: 'global_science',
+        subLabelAr: 'تقنيات الألواح · N-Type TOPCon & HJT',
+        titleAr: 'هيمنة خلايا N-Type TOPCon وHJT على السوق العالمي بانخفاض التدهور الحراري',
+        summaryAr:
+          'حلّت تقنيات N-Type محل خلايا PERC التقليدية عالمياً بفضل معامل حرارة محسّن يقارب ‎-0.29%/°C وانخفاض ظاهرة التدهور الضوئي LID، إلى جانب كفاءة ثنائية الوجه تتجاوز 80% للوجه الخلفي.',
+        engineeringImpactAr:
+          'في صيف الأردن الحار، تقلل ألواح N-Type TOPCon بقدرة 610W فاقد الحرارة مقارنة بالألواح القديمة وتمنح إنتاجية أعلى في الصيف.',
+        publishedDate: dateAmman,
+        keyMetric: '-0.29%/°C',
+        sourceTitle: 'الوكالة الدولية للطاقة — برنامج الأنظمة الشمسية (IEA PVPS)',
+        sourceUrl: 'https://iea-pvps.org',
+      },
+      {
+        id: 'ref-science-lfp-sodium-storage',
+        category: 'global_science',
+        subLabelAr: 'علوم التخزين · البطاريات الحديثة',
+        titleAr: 'انخفاض تكلفة بطاريات LFP وتطور أبحاث بطاريات الصوديوم للتخزين الشمسي',
+        summaryAr:
+          'تشير تقارير الوكالة الدولية للطاقة المتجددة (IRENA) إلى استمرار تراجع تكلفة أنظمة التخزين المعتمدة على فوسفات حديد الليثيوم (LiFePO4) بأكثر من 6000 دورة شحن مع أمان حراري مرتفع.',
+        engineeringImpactAr:
+          'يعزز ذلك جدوى الأنظمة الهجينة للمنازل والمزارع في الأردن لتخزين فائض النهار واستهلاكه مساءً بدلاً من البيع بسعر التصدير المنخفض.',
+        publishedDate: dateAmman,
+        keyMetric: '6000+ دورة',
+        sourceTitle: 'الوكالة الدولية للطاقة المتجددة (IRENA)',
+        sourceUrl: 'https://www.irena.org/Energy-Transition/Technology/Solar-energy',
+      },
+      {
+        id: 'ref-science-agrivoltaics-research',
+        category: 'global_science',
+        subLabelAr: 'أبحاث عالمية · الزراعة الشمسية',
+        titleAr: 'توسع أبحاث الزراعة الشمسية (Agrivoltaics) لتقليل التبخر وتبريد الألواح',
+        summaryAr:
+          'تثبت دراسات معهد فراونهوفر لأنظمة الطاقة الشمسية (Fraunhofer ISE) أن دمج الألواح المرتفعة فوق المحاصيل يقلل تبخر المياه ويخفض حرارة ظهر الألواح في البيئات شبه الجافة.',
+        engineeringImpactAr:
+          'يُعد نموذجاً واعداً للمزارع في الأغوار والمفرق والبادية الأردنية للجمع بين الضخ الشمسي والزراعة الموفرة للمياه.',
+        publishedDate: dateAmman,
+        keyMetric: 'تبريد + توفير مياه',
+        sourceTitle: 'معهد فراونهوفر للطاقة الشمسية (Fraunhofer ISE)',
+        sourceUrl: 'https://www.ise.fraunhofer.de/en.html',
+      },
+    ];
+
+    return {
+      dateAmman,
+      dateLabelAr,
+      updatedAtIso: now.toISOString(),
+      nextManualRefreshAtIso: new Date(now.getTime() + MANUAL_REFRESH_COOLDOWN_MS).toISOString(),
+      modelUsed: 'reference-archive',
+      dailyBriefAr:
+        'موجز مرجعي لأبرز معايير الطاقة المتجددة وصافي الفوترة في الأردن وأهم الاتجاهات العلمية العالمية في تقنيات الخلايا الشمسية والتخزين.',
+      items,
+      groundingSources: [
+        { title: 'هيئة تنظيم قطاع الطاقة والمعادن (EMRC)', uri: 'https://emrc.gov.jo' },
+        { title: 'وزارة الطاقة والثروة المعدنية (MEMR)', uri: 'https://www.memr.gov.jo' },
+        { title: 'NREL Solar Cell Efficiency Chart', uri: 'https://www.nrel.gov/pv/cell-efficiency.html' },
+        { title: 'IEA PVPS Solar Research', uri: 'https://iea-pvps.org' },
+      ],
+      isFallbackArchive: true,
+      statusNoticeAr: reasonNoticeAr,
+    };
+  };
+
+  // Hydrate disk cache on startup (matching today for live cache, or preserving as stale backup)
+  try {
+    if (fs.existsSync(NEWS_CACHE_FILE)) {
+      const raw = fs.readFileSync(NEWS_CACHE_FILE, 'utf-8');
+      const parsed = JSON.parse(raw) as SolarNewsFeedPayload;
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+        lastStaleCache = parsed;
+        if (parsed.dateAmman === getAmmanDateKey()) {
+          dailyNewsCache = parsed;
+        }
+      }
+    }
+  } catch {
+    // Ignore disk cache read errors cleanly
+  }
+
+  const extractJsonBlock = (rawText: string): string => {
+    const trimmed = rawText.trim();
+    const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fencedMatch?.[1]) {
+      return fencedMatch[1].trim();
+    }
+    const firstBrace = trimmed.indexOf('{');
+    const lastBrace = trimmed.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return trimmed.slice(firstBrace, lastBrace + 1);
+    }
+    return trimmed;
+  };
+
+  async function fetchDailySolarNewsFromGemini(): Promise<SolarNewsFeedPayload> {
+    const ai = getGeminiClient();
+    if (!ai) {
+      throw new Error('GEMINI_NOT_CONFIGURED');
+    }
+
+    const now = new Date();
+    const dateAmman = getAmmanDateKey(now);
+    const dateLabelAr = getAmmanDateLabelAr(now);
+
+    const prompt = `تاريخ اليوم بتوقيت عمّان، الأردن: ${dateAmman} (${dateLabelAr}).
+استخدم أداة البحث Google Search للبحث عن أحدث الأخبار والتقارير الحقيقية المنشورة حديثاً في مجالين:
+1) أخبار الطاقة المتجددة والطاقة الشمسية وتخزين الطاقة والهيدروجين الأخضر وتشريعات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) ووزارة الطاقة والثروة المعدنية (MEMR) وشركات الكهرباء (JEPCO / IDECO / EDCO) ومشاريع الطاقة النظيفة في الأردن (4 أخبار متنوعة ومؤكدة).
+2) أحدث الاكتشافات العلمية والأبحاث والابتكارات العالمية والأحداث والمؤتمرات الدولية في علوم الطاقة الشمسية (مثل كفاءة خلايا البيروفسكايت الترادفية Perovskite-Silicon، وتقنيات TOPCon و HJT و IBC، وتقنيات البطاريات الشمسية الحديثة، والزراعة الشمسية Agrivoltaics، والمؤتمرات والمعارض العالمية الحديثة) (4 أخبار/اكتشافات مؤكدة).
+
+أعد الإجابة بصيغة JSON صالحة فقط بدون أي نص تمهيدي أو تعليقات خارج JSON، وفق البنية التالية بدقة:
+{
+  "dailyBriefAr": "ملخص تنفيذي من جملتين باللغة العربية يوجز أبرز مستجدات الطاقة الشمسية في الأردن والعالم اليوم.",
+  "items": [
+    {
+      "id": "unique-slug",
+      "category": "jordan",
+      "subLabelAr": "الأردن · سياسات ومشاريع",
+      "titleAr": "عنوان الخبر بالعربية الواضحة",
+      "summaryAr": "ملخص هندسي وإخباري من جملتين يذكر الأرقام والوقائع الحقيقية.",
+      "engineeringImpactAr": "جملة عملية توضح الأثر المباشر على مهندسي الطاقة الشمسية أو المستثمرين أو أصحاب المنازل في الأردن.",
+      "publishedDate": "YYYY-MM-DD",
+      "keyMetric": "رقم رئيسي موجز أو null مثل: 34.6% كفاءة أو 100 ميجاواط",
+      "sourceTitle": "اسم المصدر أو الجهة الناشرة",
+      "sourceUrl": "https://..."
+    }
+  ]
+}
+
+قواعد صارمة:
+- استخدم فقط قيماً موثقة وجدتها فعلياً في نتائج البحث، ولا تخترع أي أرقام أو روابط وهمية.
+- اجعل حقل category إما "jordan" (لأخبار الأردن، 4 عناصر) أو "global_science" (للاكتشافات والعلوم والأحداث العالمية في الطاقة الشمسية، 4 عناصر).
+- إذا لم يتوفر رابط مباشر دقيق لأحد العناصر، ضع null في sourceUrl وسيتم ربطه بمصادر البحث الموثقة.`;
+
+    const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+    let modelUsed = candidateModels[0];
+    let lastError: unknown = null;
+
+    for (let i = 0; i < candidateModels.length; i++) {
+      const candidateModel = candidateModels[i];
+      try {
+        response = await ai.models.generateContent({
+          model: candidateModel,
+          contents: prompt,
+          config: {
+            tools: [{ googleSearch: {} }],
+          },
+        });
+        modelUsed = candidateModel;
+        break;
+      } catch (err) {
+        lastError = err;
+        if (!isGeminiQuotaError(err) || i === candidateModels.length - 1) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      }
+    }
+
+    if (!response) {
+      throw lastError ?? new Error('EMPTY_GEMINI_RESPONSE');
+    }
+
+    const rawText = response.text?.trim();
+    if (!rawText) {
+      throw new Error('EMPTY_GEMINI_RESPONSE');
+    }
+
+    const jsonText = extractJsonBlock(rawText);
+    const parsed = JSON.parse(jsonText) as {
+      dailyBriefAr?: string;
+      items?: Array<{
+        id?: string;
+        category?: string;
+        subLabelAr?: string;
+        titleAr?: string;
+        summaryAr?: string;
+        engineeringImpactAr?: string;
+        publishedDate?: string;
+        keyMetric?: string | null;
+        sourceTitle?: string;
+        sourceUrl?: string | null;
+      }>;
+    };
+
+    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+    const groundingSources: Array<{ title: string; uri: string }> = [];
+    const seenUris = new Set<string>();
+    for (const chunk of rawChunks as Array<{ web?: { uri?: string; title?: string } }>) {
+      if (chunk.web?.uri) {
+        const safeUri = sanitizeSafeUri(chunk.web.uri);
+        if (safeUri && !seenUris.has(safeUri)) {
+          seenUris.add(safeUri);
+          groundingSources.push({
+            title: (chunk.web.title || 'مصدر ويب موثق').trim(),
+            uri: safeUri,
+          });
+        }
+      }
+    }
+
+    const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
+    const normalizedItems: SolarNewsItem[] = rawItems
+      .filter((item) => item && typeof item.titleAr === 'string' && item.titleAr.trim().length > 0)
+      .slice(0, 10)
+      .map((item, idx) => {
+        const cat: 'jordan' | 'global_science' =
+          item.category === 'jordan' ? 'jordan' : 'global_science';
+        const safeItemUri = sanitizeSafeUri(item.sourceUrl ?? null);
+        const fallbackGroundingUri = groundingSources[idx]?.uri ?? groundingSources[0]?.uri ?? null;
+        return {
+          id:
+            typeof item.id === 'string' && item.id.trim()
+              ? item.id.trim().slice(0, 80)
+              : `solar-news-${dateAmman}-${idx + 1}`,
+          category: cat,
+          subLabelAr:
+            typeof item.subLabelAr === 'string' && item.subLabelAr.trim()
+              ? item.subLabelAr.trim()
+              : cat === 'jordan'
+                ? 'الأردن · الطاقة المتجددة'
+                : 'علوم الطاقة الشمسية عالمياً',
+          titleAr: item.titleAr!.trim(),
+          summaryAr:
+            typeof item.summaryAr === 'string' ? item.summaryAr.trim() : '',
+          engineeringImpactAr:
+            typeof item.engineeringImpactAr === 'string' ? item.engineeringImpactAr.trim() : '',
+          publishedDate:
+            typeof item.publishedDate === 'string' && item.publishedDate.trim()
+              ? item.publishedDate.trim()
+              : dateAmman,
+          keyMetric:
+            typeof item.keyMetric === 'string' &&
+            item.keyMetric.trim() &&
+            item.keyMetric.trim().toLowerCase() !== 'null'
+              ? item.keyMetric.trim()
+              : null,
+          sourceTitle:
+            typeof item.sourceTitle === 'string' && item.sourceTitle.trim()
+              ? item.sourceTitle.trim()
+              : groundingSources[idx]?.title || 'Google Search Grounding',
+          sourceUrl: safeItemUri ?? fallbackGroundingUri,
+        };
+      });
+
+    if (normalizedItems.length === 0) {
+      throw new Error('NO_NEWS_ITEMS_PARSED');
+    }
+
+    const updatedAtIso = now.toISOString();
+    const payload: SolarNewsFeedPayload = {
+      dateAmman,
+      dateLabelAr,
+      updatedAtIso,
+      nextManualRefreshAtIso: new Date(now.getTime() + MANUAL_REFRESH_COOLDOWN_MS).toISOString(),
+      modelUsed,
+      dailyBriefAr:
+        typeof parsed.dailyBriefAr === 'string' && parsed.dailyBriefAr.trim()
+          ? parsed.dailyBriefAr.trim()
+          : 'رصد يومي لأحدث مستجدات الطاقة المتجددة في الأردن وأبرز الابتكارات العلمية العالمية في الخلايا والتخزين الشمسي.',
+      items: normalizedItems,
+      groundingSources,
+      isFallbackArchive: false,
+    };
+
+    quotaCooldownUntilMs = 0;
+    dailyNewsCache = payload;
+    lastStaleCache = payload;
+    try {
+      fs.writeFileSync(NEWS_CACHE_FILE, JSON.stringify(payload), 'utf-8');
+    } catch {
+      // Ignore write failures in read-only filesystems
+    }
+
+    return payload;
+  }
+
+  async function getOrRefreshDailySolarNews(forceRefresh = false): Promise<SolarNewsFeedPayload> {
+    const todayAmman = getAmmanDateKey();
+    const cacheIsFreshForToday = dailyNewsCache !== null && dailyNewsCache.dateAmman === todayAmman;
+
+    if (cacheIsFreshForToday && !forceRefresh && dailyNewsCache) {
+      return dailyNewsCache;
+    }
+
+    if (forceRefresh && cacheIsFreshForToday && dailyNewsCache) {
+      const elapsed = Date.now() - lastManualRefreshMs;
+      if (elapsed < MANUAL_REFRESH_COOLDOWN_MS) {
+        return {
+          ...dailyNewsCache,
+          nextManualRefreshAtIso: new Date(lastManualRefreshMs + MANUAL_REFRESH_COOLDOWN_MS).toISOString(),
+        };
+      }
+    }
+
+    if (!forceRefresh && Date.now() < quotaCooldownUntilMs) {
+      return buildReferenceSolarArchive(
+        'تم بلوغ الحد اليومي المؤقت لطلبات Google AI المجانية؛ يتم حالياً عرض النشرة الهندسية المرجعية المحفوظة لليوم، ويمكنك محاولة التحديث المباشر لاحقاً.'
+      );
+    }
+
+    if (!inFlightNewsFetch) {
+      if (forceRefresh) {
+        lastManualRefreshMs = Date.now();
+      }
+      inFlightNewsFetch = fetchDailySolarNewsFromGemini()
+        .catch((err) => {
+          if (isGeminiQuotaError(err)) {
+            quotaCooldownUntilMs = Date.now() + QUOTA_BACKOFF_MS;
+          }
+          throw err;
+        })
+        .finally(() => {
+          inFlightNewsFetch = null;
+        });
+    }
+
+    return inFlightNewsFetch;
+  }
+
+  app.get('/api/solar-news', async (req, res) => {
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const categoryParam = String(req.query.category ?? 'all');
+
+    const respondWithFeed = (feed: SolarNewsFeedPayload) => {
+      const filteredItems =
+        categoryParam === 'jordan' || categoryParam === 'global_science'
+          ? feed.items.filter((item) => item.category === categoryParam)
+          : feed.items;
+
+      return res.json({
+        ...feed,
+        items: filteredItems,
+        totalItemsCount: feed.items.length,
+        jordanCount: feed.items.filter((i) => i.category === 'jordan').length,
+        globalScienceCount: feed.items.filter((i) => i.category === 'global_science').length,
+      });
+    };
+
+    if (!getGeminiClient()) {
+      return respondWithFeed(
+        buildReferenceSolarArchive(
+          'يتم عرض النشرة الهندسية المرجعية المحفوظة لليوم حتى يتم تفعيل التحديث المباشر عبر Google AI.'
+        )
+      );
+    }
+
+    try {
+      const feed = await getOrRefreshDailySolarNews(forceRefresh);
+      return respondWithFeed(feed);
+    } catch (err: unknown) {
+      if (isGeminiQuotaError(err)) {
+        console.warn('Gemini /api/solar-news quota reached (429), serving reference archive.');
+        return respondWithFeed(
+          buildReferenceSolarArchive(
+            'تم بلوغ الحد اليومي المؤقت لطلبات Google AI المجانية (429)؛ يتم الآن عرض النشرة الهندسية المرجعية المحفوظة لليوم دون انقطاع.'
+          )
+        );
+      }
+      console.warn(
+        'Gemini /api/solar-news fallback archive served due to upstream issue:',
+        err instanceof Error ? err.message : err
+      );
+      return respondWithFeed(
+        buildReferenceSolarArchive(
+          'تعذّر الوصول اللحظي لخدمة التحديث الذكي حالياً؛ يتم عرض النشرة الهندسية المرجعية المحفوظة مؤقتاً.'
+        )
+      );
     }
   });
 

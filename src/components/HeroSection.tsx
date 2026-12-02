@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowDownLeft, CheckCircle2, RotateCcw, Sun, Wrench } from 'lucide-react';
+import heroJordanSolarImg from '../assets/images/hero_jordan_solar_1795740565162.jpg';
 import type { SeoPageConfig } from '../data/seoPages';
 
 interface HeroSectionProps {
@@ -140,6 +141,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     </a>
                   );
                 })}
+                <span aria-hidden="true" className="text-slate-300">·</span>
+                <a
+                  href="#solar-news"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    const el = document.getElementById('solar-news');
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth' });
+                    } else {
+                      onNavigateSeoPath('/#solar-news');
+                    }
+                  }}
+                  className="font-semibold text-amber-700 hover:text-amber-800 transition-colors"
+                >
+                  أخبار واكتشافات الشمس اليوم
+                </a>
               </div>
             </div>
 
@@ -176,7 +193,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div className="relative h-64 sm:h-80 lg:h-full min-h-[290px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
               {!imgFailed ? (
                 <img
-                  src="/src/assets/images/hero_jordan_solar_1795740565162.jpg"
+                  src={heroJordanSolarImg}
                   alt="منظومة ألواح شمسية حديثة مركبة على سطح منزل حجري في عمّان، الأردن"
                   width={1200}
                   height={675}

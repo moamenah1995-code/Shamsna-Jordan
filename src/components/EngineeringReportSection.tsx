@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Compass, FileCheck2, FileSpreadsheet, Layers } from 'lucide-react';
+import reportPreviewImg from '../assets/images/report_engineering_preview_1795740566128.jpg';
 import { FullSolarFeasibilityResult, formatJod, formatNumber } from '../utils/calculatorEngine';
 
 interface EngineeringReportSectionProps {
@@ -143,7 +144,7 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
             <div className="relative h-56 sm:h-64 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
               {!imgFailed ? (
                 <img
-                  src="/src/assets/images/report_engineering_preview_1795740566128.jpg"
+                  src={reportPreviewImg}
                   alt="نموذج التقرير الهندسي والمالي لمخطط الألواح الشمسية ومنحنى العائد"
                   width={800}
                   height={533}

@@ -19,6 +19,7 @@ import { Navbar } from './components/Navbar';
 import { SEOHead } from './components/SEOHead';
 import { SolarAdvisorChat } from './components/SolarAdvisorChat';
 import { CalculatorResultTab, SolarCalculator } from './components/SolarCalculator';
+import { SolarNewsSection } from './components/SolarNewsSection';
 import { JORDAN_SOLAR_FAQS } from './data/jordanSolarData';
 import {
   DEFAULT_SEO_META,
@@ -156,6 +157,8 @@ const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
         onNavigateSeoPath={onNavigateSeoPath}
       />
 
+      <SolarNewsSection />
+
       <FaqSection activeSeoPage={matchedCostPage} />
     </>
   );
@@ -227,6 +230,15 @@ function AppContent() {
       setInput((prev) => ({ ...prev, ...activeSeoPage.presetInput }));
     }
   }, [activeSeoPage]);
+
+  // Smooth scroll to anchored section if hash is present
+  useEffect(() => {
+    if (location.hash === '#solar-news') {
+      setTimeout(() => {
+        document.getElementById('solar-news')?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    }
+  }, [location.hash, location.pathname]);
 
   const isEngineerRoute = location.pathname === '/engineer';
   const isProCalculatorRoute = location.pathname === '/pro-calculator';
@@ -490,6 +502,8 @@ function AppContent() {
                     onSelectGovernorate={(govId) => handleChangeInput({ governorateId: govId })}
                     onNavigateSeoPath={handleNavigateSeoPath}
                   />
+
+                  <SolarNewsSection />
 
                   <FaqSection activeSeoPage={null} />
                 </>

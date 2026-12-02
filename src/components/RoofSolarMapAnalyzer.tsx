@@ -98,7 +98,7 @@ interface RoofSolarMapAnalyzerProps {
 }
 
 const AZIMUTH_PRESETS: Array<{ deg: number; labelAr: string; noteAr: string }> = [
-  { deg: 180, labelAr: 'جنوب حقيقى (180°)', noteAr: 'الاتجاه المثالي في الأردن' },
+  { deg: 180, labelAr: 'جنوب حقيقي (180°)', noteAr: 'الاتجاه المثالي في الأردن' },
   { deg: 150, labelAr: 'جنوب شرق (150°)', noteAr: 'إنتاجية ممتازة صباحاً' },
   { deg: 210, labelAr: 'جنوب غرب (210°)', noteAr: 'إنتاجية قوية عصراً' },
   { deg: 90, labelAr: 'شرق (90°)', noteAr: 'انخفاض ~14% عن الجنوب' },

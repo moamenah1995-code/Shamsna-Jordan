@@ -221,6 +221,19 @@ export const Footer: React.FC<FooterProps> = ({
               >
                 نظام المهندس الشمسي
               </Link>
+              <a
+                href="/#solar-news"
+                onClick={(e) => {
+                  const el = document.getElementById('solar-news');
+                  if (el) {
+                    e.preventDefault();
+                    el.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                className="text-slate-300 hover:text-amber-400 transition-colors"
+              >
+                أخبار واكتشافات الطاقة الشمسية
+              </a>
             </div>
           </div>
         </div>
