@@ -952,7 +952,7 @@ async function startServer() {
         console.warn('Gemini /api/chat quota reached (429 RESOURCE_EXHAUSTED).');
         return res.status(429).json({
           error:
-            'عذراً، تم بلوغ الحد اليومي المؤقت لاستخدام المستشار الذكي على المفتاح المجاني حالياً. يمكنك المحاولة مرة أخرى بعد قليل أو مراجعة الأرقام الهندسية المباشرة في الحاسبة.',
+            'يشهد المستشار الهندسي ضغطاً مرتفعاً في الاستفسارات حالياً. يمكنك المحاولة مرة أخرى بعد قليل أو مراجعة الأرقام الهندسية المباشرة في الحاسبة.',
           code: 'RESOURCE_EXHAUSTED',
         });
       }
@@ -1020,9 +1020,7 @@ async function startServer() {
       day: 'numeric',
     }).format(date);
 
-  const buildReferenceSolarArchive = (
-    reasonNoticeAr: string
-  ): SolarNewsFeedPayload => {
+  const buildReferenceSolarArchive = (): SolarNewsFeedPayload => {
     const now = new Date();
     const dateAmman = getAmmanDateKey(now);
     const dateLabelAr = getAmmanDateLabelAr(now);
@@ -1033,7 +1031,6 @@ async function startServer() {
         dateLabelAr,
         nextManualRefreshAtIso: new Date(now.getTime() + MANUAL_REFRESH_COOLDOWN_MS).toISOString(),
         isFallbackArchive: true,
-        statusNoticeAr: reasonNoticeAr,
       };
     }
 
@@ -1168,7 +1165,6 @@ async function startServer() {
         { title: 'IEA PVPS Solar Research', uri: 'https://iea-pvps.org' },
       ],
       isFallbackArchive: true,
-      statusNoticeAr: reasonNoticeAr,
     };
   };
 
@@ -1404,9 +1400,7 @@ async function startServer() {
     }
 
     if (!forceRefresh && Date.now() < quotaCooldownUntilMs) {
-      return buildReferenceSolarArchive(
-        'تم بلوغ الحد اليومي المؤقت لطلبات Google AI المجانية؛ يتم حالياً عرض النشرة الهندسية المرجعية المحفوظة لليوم، ويمكنك محاولة التحديث المباشر لاحقاً.'
-      );
+      return buildReferenceSolarArchive();
     }
 
     if (!inFlightNewsFetch) {
@@ -1448,11 +1442,7 @@ async function startServer() {
     };
 
     if (!getGeminiClient()) {
-      return respondWithFeed(
-        buildReferenceSolarArchive(
-          'يتم عرض النشرة الهندسية المرجعية المحفوظة لليوم حتى يتم تفعيل التحديث المباشر عبر Google AI.'
-        )
-      );
+      return respondWithFeed(buildReferenceSolarArchive());
     }
 
     try {
@@ -1461,21 +1451,13 @@ async function startServer() {
     } catch (err: unknown) {
       if (isGeminiQuotaError(err)) {
         console.warn('Gemini /api/solar-news quota reached (429), serving reference archive.');
-        return respondWithFeed(
-          buildReferenceSolarArchive(
-            'تم بلوغ الحد اليومي المؤقت لطلبات Google AI المجانية (429)؛ يتم الآن عرض النشرة الهندسية المرجعية المحفوظة لليوم دون انقطاع.'
-          )
-        );
+        return respondWithFeed(buildReferenceSolarArchive());
       }
       console.warn(
         'Gemini /api/solar-news fallback archive served due to upstream issue:',
         err instanceof Error ? err.message : err
       );
-      return respondWithFeed(
-        buildReferenceSolarArchive(
-          'تعذّر الوصول اللحظي لخدمة التحديث الذكي حالياً؛ يتم عرض النشرة الهندسية المرجعية المحفوظة مؤقتاً.'
-        )
-      );
+      return respondWithFeed(buildReferenceSolarArchive());
     }
   });
 

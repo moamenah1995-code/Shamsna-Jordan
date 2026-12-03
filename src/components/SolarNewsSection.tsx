@@ -313,8 +313,8 @@ export const SolarNewsSection: React.FC = () => {
               <div className="space-y-1">
                 <h3 className="font-display text-base font-bold text-slate-900">
                   {errorCode === 'RESOURCE_EXHAUSTED'
-                    ? 'التحديث اليومي للأخبار في انتظار تجدد حصة Google AI'
-                    : 'تعذّر جلب النشرة اليومية من Google AI'}
+                    ? 'جاري تجهيز التحديث اليومي للأخبار'
+                    : 'تعذّر تحميل النشرة اليومية مؤقتاً'}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{errorMsg}</p>
               </div>
@@ -347,18 +347,6 @@ export const SolarNewsSection: React.FC = () => {
         {/* Feed Content */}
         {feed && (
           <div className="space-y-6">
-            {feed.isFallbackArchive && feed.statusNoticeAr && (
-              <div className="bg-amber-50/60 border border-amber-200 rounded-2xl px-4 py-3 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-start sm:items-center gap-2">
-                  <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-                  <span>{feed.statusNoticeAr}</span>
-                </div>
-                <span className="text-[11px] font-semibold text-amber-800 shrink-0">
-                  نشرة مرجعية موثقة
-                </span>
-              </div>
-            )}
-
             {/* Daily Executive Digest */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">

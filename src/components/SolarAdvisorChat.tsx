@@ -134,7 +134,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
           {
             id: `m-quota-${Date.now()}`,
             role: 'model',
-            text: `عذراً، تم الوصول مؤقتاً إلى الحد اليومي المجاني للمستشار الذكي في هذه الجلسة.\n\nيمكنك إعادة إرسال سؤالك بعد قليل، أو الاعتماد حالياً على نتائج دراستك المباشرة في الحاسبة: محافظة ${result.governorate.nameAr} (${result.utility.shortName}) بحجم مقترح ${formatNumber(result.systemSizeKwp, 1)} kWp وعدد ${result.panelCount} لوحاً وفترة استرداد تقارب ${formatNumber(result.paybackYears, 1)} سنة.`,
+            text: `يشهد المستشار الهندسي ضغطاً مرتفعاً في الاستفسارات حالياً.\n\nيمكنك إعادة إرسال سؤالك بعد قليل، أو الاعتماد حالياً على نتائج دراستك المباشرة في الحاسبة: محافظة ${result.governorate.nameAr} (${result.utility.shortName}) بحجم مقترح ${formatNumber(result.systemSizeKwp, 1)} kWp وعدد ${result.panelCount} لوحاً وفترة استرداد تقارب ${formatNumber(result.paybackYears, 1)} سنة.`,
           },
         ]);
         return;
