@@ -228,6 +228,9 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
               صمّم منظومتك الشمسية حسب فاتورتك ونظام المحاسبة
             </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              تقديرات هندسية عالية الدقة لمساعدتك على التخطيط قبل الكشف الميداني النهائي
+            </p>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 font-mono-num">
             PR = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · PVGIS 5.3 / Global Solar Atlas
@@ -1085,18 +1088,32 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </table>
                   </div>
 
-                  {/* High-Precision Engineering Estimate Notice (Not Final Value) */}
-                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
-                    <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div>
-                      <strong className="text-slate-900">
-                        تقدير هندسي عالي الدقة وليس قيمة نهائية:
-                      </strong>{' '}
-                      تعتمد النتائج على معامل الأداء{' '}
-                      <strong className="font-mono-num text-slate-900">
-                        (Performance Ratio) البالغ {Math.round(result.performanceRatio * 100)}%
-                      </strong>{' '}
-                      وبيانات الإشعاع لمحافظة {result.governorate.nameAr}؛ ويُعتمد التصميم النهائي والسعر والكميات بعد الكشف الميداني للسطح والعداد الكهربائي.
+                  {/* High-Precision Engineering Disclaimer & Supervising Engineer Verification */}
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-2 text-xs text-slate-700 leading-relaxed">
+                    <div className="flex items-start gap-2.5">
+                      <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div>
+                        <strong className="text-slate-900">
+                          إخلاء المسؤولية الهندسية (تقديرات هندسية عالية الدقة وليست قيماً نهائية):
+                        </strong>{' '}
+                        تعتمد هذه النتائج على معامل الأداء{' '}
+                        <strong className="font-mono-num text-slate-900">
+                          (Performance Ratio) البالغ {Math.round(result.performanceRatio * 100)}%
+                        </strong>{' '}
+                        وبيانات الإشعاع لمحافظة {result.governorate.nameAr}؛ ويُعتمد التصميم النهائي والأسعار والكميات بعد الكشف الميداني للسطح والعداد الكهربائي.
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
+                      <span>
+                        <strong className="text-slate-900">المهندس المشرف:</strong> م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                      </span>
+                      <a
+                        href="tel:+962770795947"
+                        dir="ltr"
+                        className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
+                      >
+                        0770795947
+                      </a>
                     </div>
                   </div>
                 </div>

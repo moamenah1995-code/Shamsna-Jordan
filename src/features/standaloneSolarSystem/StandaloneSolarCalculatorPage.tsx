@@ -697,11 +697,27 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   </table>
                 </div>
 
-                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs text-slate-700 leading-relaxed">
-                  <strong className="text-slate-900">تقدير هندسي عالي الدقة وليس قيمة نهائية:</strong>{' '}
-                  تم احتساب النتائج وفق معامل الأداء{' '}
-                  <strong className="font-mono-num text-slate-900">(Performance Ratio) البالغ 81%</strong>{' '}
-                  (ضمن النطاق 75%–85%)، وتُعتمد القيم النهائية بعد الكشف الميداني للموقع.
+                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs text-slate-700 leading-relaxed">
+                  <div>
+                    <strong className="text-slate-900">
+                      إخلاء المسؤولية الهندسية (تقديرات هندسية عالية الدقة وليست قيماً نهائية):
+                    </strong>{' '}
+                    تم احتساب النتائج وفق معامل الأداء{' '}
+                    <strong className="font-mono-num text-slate-900">(Performance Ratio) البالغ 81%</strong>{' '}
+                    (ضمن النطاق 75%–85%)، وتُعتمد القيم النهائية بعد الكشف الميداني للموقع.
+                  </div>
+                  <div className="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span>
+                      <strong className="text-slate-900">المهندس المشرف:</strong> م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                    </span>
+                    <a
+                      href="tel:+962770795947"
+                      dir="ltr"
+                      className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
+                    >
+                      0770795947
+                    </a>
+                  </div>
                 </div>
 
                 <div className="flex justify-end">

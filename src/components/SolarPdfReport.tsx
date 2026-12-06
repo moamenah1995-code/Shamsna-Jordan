@@ -658,7 +658,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
-        <strong style={{ color: '#0f172a' }}>ملاحظة هندسية:</strong> تمثل هذه الدراسة تقديرات هندسية عالية الدقة اعتماداً على مصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% ضمن النطاق القياسي 75%–85%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (95 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، ونظام {result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} لدى EMRC؛ ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
+        <strong style={{ color: '#0f172a' }}>إخلاء المسؤولية الهندسية:</strong> تمثل هذه الدراسة تقديرات هندسية عالية الدقة وليست قيماً نهائية، اعتماداً على مصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% ضمن النطاق القياسي 75%–85%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (95 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، ونظام {result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} لدى EMRC؛ بإشراف المهندس: م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
       </div>
     </div>
   );
