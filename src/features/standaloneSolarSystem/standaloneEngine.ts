@@ -23,6 +23,9 @@ export interface StandaloneCalculatorInput {
   selfConsumptionPct: number; // 20..95
   hybridBatteryKwh: number; // 5 | 10 | 15 | 20
   offGridAutonomyDays: 1.5 | 2.0; // 1.5 to 2 days autonomy
+  roofOrientationMode?: 'south' | 'east_west' | 'flat';
+  hasPartialShading?: boolean;
+  daytimeHeaterOrPump?: boolean;
 }
 
 export interface StandaloneCashFlowRow {
@@ -80,6 +83,9 @@ export interface StandaloneCalculationResult {
   roi25YearsPct: number;
   netProfit25YearsJod: number;
   co2SavedTonsPerYear: number;
+  performanceRatio: number;
+  orientationEfficiencyPct: number;
+  shadingLossPct: number;
   cashFlow25Years: StandaloneCashFlowRow[];
   engineeringSpecs: DynamicEngineeringSpecsResult;
 }
@@ -188,9 +194,9 @@ function buildDynamicEngineeringSpecs(params: {
     `يُفضّل النظام المتصل بالشبكة (On-Grid) لتحقيق أسرع فترة استرداد (${paybackYears} سنة)، خاصة عند ترحيل الأحمال الثقيلة إلى ساعات الذروة (10 ص – 3 عصراً) لتقليل التصدير المخفض في صافي الفوترة.`;
 
   if (architecture === 'hybrid') {
-    architectureAdviceTitleAr = 'توصية النظام الهجين (Hybrid + LiFePO4)';
+    architectureAdviceTitleAr = 'توصية النظام الهجين للأحمال الأساسية (Hybrid + LiFePO4)';
     architectureAdviceBodyAr =
-      `تم اختيار النظام الهجين بسعة تخزين ${batteryKwh} kWh؛ وهو الخيار الأمثل عند الرغبة في تغطية الاستهلاك الليلي وتأمين الأحمال الحرجة تلقائياً عند انقطاع الكهرباء دون خسارة فارق تسعيرة التصدير.`;
+      `تم اختيار النظام الهجين بسعة تخزين ${batteryKwh} kWh؛ وهو خيار عملي لتغطية الأحمال الأساسية (الإضاءة، الثلاجة، والإنترنت) لنحو 4–8 ساعات عند انقطاع الكهرباء وتقليل السحب الليلي دون تضخيم التكلفة الرأسمالية.`;
   } else if (architecture === 'off_grid') {
     architectureAdviceTitleAr = 'توصية النظام المستقل خارج الشبكة (Off-Grid)';
     architectureAdviceBodyAr =
@@ -229,7 +235,7 @@ function buildDynamicEngineeringSpecs(params: {
 
   // 5. Cables & protection
   const cablesAndProtectionAr =
-    'كابلات شمسية نحاس مطلي بالقصدير مقطع 6 ملم² معزولة XLPO مزدوجة العزل، موصلات MC4 أصلية IP68، قواطع حماية DC/AC مع مانعات صواعق SPD Type II، وبئر تأريض بمقاومة < 5 أوم.';
+    'يشمل العرض لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) وهو شرط إلزامي لموافقة شركات التوزيع (JEPCO/IDECO/EDCO)، مع كابلات XLPO 6 ملم² وبئر تأريض < 5 أوم.';
 
   // 6. Phase limit alert (> 5.0 kWp residential)
   let phaseAlertStatus: DynamicEngineeringSpecsResult['phaseAlertStatus'] = 'single_phase_ok';
@@ -245,8 +251,8 @@ function buildDynamicEngineeringSpecs(params: {
     phaseAlertTitleAr = `تنبيه الفاز التلقائي: يتطلب عداد 3 فاز لدى ${governorate.utilityId}`;
     phaseAlertBodyAr =
       sector === 'residential_subsidized' || sector === 'residential_unsubsidized'
-        ? `لأن حجم النظام المحسوب (${systemSizeKwp} kWp) يتجاوز الحد الأقصى للقطاع المنزلي أحادي الطور (5.0 kWp)، يجب تقديم طلب تحويل العداد من 1 فاز إلى 3 فاز لدى ${governorate.utilityNameAr} قبل التنفيذ.`
-        : `القدرة المطلوبة (${systemSizeKwp} kWp) تتجاوز 5.0 kWp وتُربط على اشتراك 3 فاز مع دراسة قدرة المحول لدى ${governorate.utilityNameAr}.`;
+        ? `لأن حجم النظام المحسوب (${systemSizeKwp} kWp) يتجاوز الحد الأقصى للقطاع المنزلي أحادي الطور (5.0 kWp)، يجب تقديم طلب تحويل العداد من 1 فاز إلى 3 فاز لدى ${governorate.utilityNameAr} (مخصص 320 د.أ رسوم تقديرية لشركة التوزيع وقد تختلف حسب حالة العداد الحالي والموقع).`
+        : `القدرة المطلوبة (${systemSizeKwp} kWp) تتجاوز 5.0 kWp وتُربط على اشتراك 3 فاز مع دراسة قدرة المحول لدى ${governorate.utilityNameAr} (رسوم ترقية تقديرية ~320 د.أ وقد تختلف حسب حالة العداد الحالي والموقع).`;
   }
 
   return {
@@ -290,10 +296,22 @@ export function calculateStandaloneSolarFeasibility(
       ? 1.0
       : Math.max(0.5, Math.min(1.0, input.coverageTargetPct / 100));
 
+  const orientationMode = input.roofOrientationMode ?? 'south';
+  const orientationFactor =
+    orientationMode === 'east_west' ? 0.95 : orientationMode === 'flat' ? 0.96 : 1.0;
+  const orientationEfficiencyPct = Math.round(orientationFactor * 100);
+  const shadingLossPct = input.hasPartialShading ? 6.2 : 0;
+  const effectivePR = Number(
+    Math.max(
+      0.7,
+      Math.min(0.85, PERFORMANCE_RATIO * orientationFactor * (1 - shadingLossPct / 100))
+    ).toFixed(3)
+  );
+
   const dailyTargetKwh = (monthlyKwh * coverageRatio) / 30;
   const offGridSafetyFactor = input.architecture === 'off_grid' ? 1.15 : 1.0;
 
-  const rawKwp = (dailyTargetKwh * offGridSafetyFactor) / (governorate.psh * PERFORMANCE_RATIO);
+  const rawKwp = (dailyTargetKwh * offGridSafetyFactor) / (governorate.psh * effectivePR);
   const systemSizeKwp = Math.max(2.0, Math.ceil(rawKwp * 2) / 2);
 
   const panelCount = Math.ceil((systemSizeKwp * 1000) / input.panelWattage);
@@ -314,8 +332,12 @@ export function calculateStandaloneSolarFeasibility(
 
   const batteryUsableKwh = Number((batteryKwh * BATTERY_DOD * BATTERY_EFF).toFixed(1));
   const dailyKwh = Math.max(1, monthlyKwh / 30);
+  const basicCriticalLoadKw =
+    input.architecture === 'off_grid'
+      ? Math.max(0.5, dailyKwh / 24)
+      : Math.max(0.75, Math.min(1.25, (dailyKwh / 24) * 0.72));
   const backupAutonomyHours =
-    batteryUsableKwh > 0 ? Number((batteryUsableKwh / Math.max(0.5, dailyKwh / 24)).toFixed(1)) : 0;
+    batteryUsableKwh > 0 ? Number((batteryUsableKwh / basicCriticalLoadKw).toFixed(1)) : 0;
 
   // Pricing per kWp (Industrial explicitly 340 - 390 JOD/kWp)
   let baseRateMinPerKwp = 420;
@@ -361,7 +383,7 @@ export function calculateStandaloneSolarFeasibility(
   const estimatedCostAvgJod = Math.round((estimatedCostMinJod + estimatedCostMaxJod) / 2);
 
   // Generation & Net Billing / Hybrid / Off-Grid energy balance
-  const annualGenerationKwh = Math.round(systemSizeKwp * governorate.psh * 365 * PERFORMANCE_RATIO);
+  const annualGenerationKwh = Math.round(systemSizeKwp * governorate.psh * 365 * effectivePR);
   const annualConsumptionKwh = monthlyKwh * 12;
 
   let selfSufficiencyPct = input.selfConsumptionPct;
@@ -512,6 +534,9 @@ export function calculateStandaloneSolarFeasibility(
     roi25YearsPct,
     netProfit25YearsJod,
     co2SavedTonsPerYear,
+    performanceRatio: effectivePR,
+    orientationEfficiencyPct,
+    shadingLossPct,
     cashFlow25Years,
     engineeringSpecs,
   };

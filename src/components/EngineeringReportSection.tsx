@@ -128,13 +128,13 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
               <button
                 type="button"
                 onClick={onOpenReportModal}
-                className="px-6 py-3 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                className="px-6 py-3 text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
-                إصدار التقرير الهندسي المفصل (PDF)
+                تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل
               </button>
-              <span className="text-xs text-slate-500 flex items-center gap-1.5">
+              <span className="text-xs text-emerald-800 font-semibold flex items-center gap-1.5">
                 <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                <span>تفعيل فوري عبر CliQ (15 د.أ) أو معاينة عينة تجريبية ({formatNumber(result.systemSizeKwp, 1)} kWp)</span>
+                <span>مجاني 100% بدون رسوم أو رموز تفعيل (نظام {formatNumber(result.systemSizeKwp, 1)} kWp)</span>
               </span>
             </div>
           </div>

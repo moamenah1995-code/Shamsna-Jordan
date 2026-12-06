@@ -1,14 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
-  Copy,
   FileText,
   GraduationCap,
   Send,
-  Smartphone,
   Sun,
-  X,
 } from 'lucide-react';
 import { GOVERNORATES_SEO } from '../data/governoratesSeoData';
 import { SYSTEM_COST_SEO_PAGES } from '../data/seoPages';
@@ -20,12 +17,7 @@ export interface FooterProps {
   onNavigateSeoPath?: (path: string) => void;
   onNavigateServices?: () => void;
   onNavigateServiceSection?: (serviceId: SiteServiceId) => void;
-  onUnlockPremiumReport?: (accessCode: string) => boolean | Promise<boolean>;
   isPremiumUnlocked?: boolean;
-  externalModalOpen?: boolean;
-  onModalOpenChange?: (open: boolean) => void;
-  cliqAlias?: string;
-  whatsappNumber?: string;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -34,75 +26,16 @@ export const Footer: React.FC<FooterProps> = ({
   onNavigateSeoPath,
   onNavigateServices,
   onNavigateServiceSection,
-  onUnlockPremiumReport,
-  isPremiumUnlocked = false,
-  externalModalOpen,
-  onModalOpenChange,
-  cliqAlias = 'SHAMSNA.JO',
-  whatsappNumber = '962790000000',
 }) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [accessCode, setAccessCode] = useState('');
-  const [codeError, setCodeError] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [copiedCliq, setCopiedCliq] = useState(false);
-
-  const isOpen = externalModalOpen !== undefined ? externalModalOpen : isModalOpen;
-  const setOpen = (val: boolean) => {
-    setIsModalOpen(val);
-    onModalOpenChange?.(val);
-  };
-
   const governoratesList = Object.values(GOVERNORATES_SEO);
 
-  const handleOpenGate = () => {
+  const handleOpenFreeReport = () => {
     if (onOpenReportModal) {
       onOpenReportModal();
-    } else {
-      setOpen(true);
+    } else if (onNavigateServiceSection) {
+      onNavigateServiceSection('report');
     }
   };
-
-  const handleCopyCliq = async () => {
-    try {
-      await navigator.clipboard.writeText(cliqAlias);
-      setCopiedCliq(true);
-      setTimeout(() => setCopiedCliq(false), 2500);
-    } catch {
-      // Clipboard fallback ignored safely
-    }
-  };
-
-  const handleVerifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accessCode.trim()) {
-      setCodeError('يرجى إدخال رمز التفعيل المرسل إليك.');
-      return;
-    }
-
-    if (onUnlockPremiumReport) {
-      setIsVerifying(true);
-      setCodeError('');
-      try {
-        const success = await onUnlockPremiumReport(accessCode.trim());
-        if (success) {
-          setAccessCode('');
-          setCodeError('');
-          setOpen(false);
-        } else {
-          setCodeError('الرمز غير صحيح أو تم استخدامه مسبقاً.');
-        }
-      } catch {
-        setCodeError('تعذر التحقق من الرمز حالياً، يرجى المحاولة لاحقاً.');
-      } finally {
-        setIsVerifying(false);
-      }
-    }
-  };
-
-  const whatsappPaymentLink = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-    'مرحباً، قمت بتحويل رسوم التقرير الهندسي المفصل عبر CliQ وأرغب بالحصول على رمز التفعيل.'
-  )}`;
 
   return (
     <footer
@@ -304,41 +237,30 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        {/* Column 3 (3 cols): Detailed PDF Report & Contractor Quotes Conversion Gate */}
+        {/* Column 3 (3 cols): 100% Free Detailed PDF Report & Contractor Quotes */}
         <div className="lg:col-span-3 space-y-3">
-          <div className="bg-slate-800/80 border border-amber-500/35 rounded-2xl p-5 space-y-3.5">
-            <div className="text-[11px] font-bold text-amber-400">
-              تقرير هندسي معتمد (7 صفحات)
+          <div className="bg-slate-800/80 border border-emerald-500/35 rounded-2xl p-5 space-y-3.5">
+            <div className="text-[11px] font-bold text-emerald-400">
+              تقرير هندسي مجاني 100% (7 صفحات)
             </div>
             <h3 className="font-display text-base font-extrabold text-white leading-snug">
               احصل على دراسة الجدوى الكاملة PDF
             </h3>
             <ul className="text-xs text-slate-300 space-y-1.5">
-              <li>· تحليل الظل وزوايا الميل للسطح</li>
+              <li>· تحليل الظل وتوجيه السطح ومعامل PR</li>
               <li>· مواصفات الإنفيرتر والألواح والبطاريات</li>
               <li>· جدول التدفقات النقدية لـ 25 سنة</li>
-              <li>· جاهز للمقارنة وطلب عروض الأسعار</li>
+              <li>· متاح مجاناً بدون رسوم أو رموز تفعيل</li>
             </ul>
 
-            {isPremiumUnlocked ? (
-              <button
-                type="button"
-                onClick={handleOpenGate}
-                className="w-full inline-flex items-center justify-center gap-1.5 bg-emerald-900/60 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-200 text-xs font-bold py-2.5 px-3 rounded-xl transition-colors cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>التقرير المفصل مفعّل — فتح التقرير</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenGate}
-                className="w-full inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl transition-colors cursor-pointer"
-              >
-                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>فتح بوابة التقرير المفصل (CliQ)</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenFreeReport}
+              className="w-full inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl transition-colors cursor-pointer"
+            >
+              <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل</span>
+            </button>
 
             {onOpenLeadModal && (
               <button
@@ -354,105 +276,23 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
       </div>
 
-      {/* Bottom Engineering Disclaimer & Copyright */}
+      {/* Bottom Engineering Disclaimer & Free Transparency Statement */}
       <div className="bg-slate-950/70 border-t border-slate-800 py-5 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
-          <p className="text-center md:text-right leading-relaxed">
-            <strong className="text-slate-200">إخلاء مسؤولية هندسية:</strong>{' '}
-            الأرقام والأسعار المعروضة تمثل تقديرات هندسية عالية الدقة ومؤشرات مالية استرشادية مبنية على بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas) ومتوسطات السوق الأردني لعام 2026، بإشراف م. مؤمنه العليمات (بكالوريوس هندسة صناعية، ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج أي تصميم نهائي إلى كشف ميداني وموافقة شركة التوزيع المختصة.
-          </p>
-          <div className="shrink-0 font-semibold text-slate-300 tabular-nums">
-            © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة
+        <div className="max-w-6xl mx-auto space-y-2.5">
+          <div className="text-[11px] font-semibold text-emerald-400 text-center md:text-right">
+            هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+          </div>
+          <div className="flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
+            <p className="text-center md:text-right leading-relaxed">
+              <strong className="text-slate-200">إخلاء مسؤولية هندسية:</strong>{' '}
+              الأرقام والأسعار المعروضة تمثل تقديرات هندسية عالية الدقة ومؤشرات مالية استرشادية مبنية على بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas) ومتوسطات السوق الأردني لعام 2026، بإشراف م. مؤمنه العليمات (بكالوريوس هندسة صناعية، ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج أي تصميم نهائي إلى كشف ميداني وموافقة شركة التوزيع المختصة.
+            </p>
+            <div className="shrink-0 font-semibold text-slate-300 tabular-nums">
+              © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة
+            </div>
           </div>
         </div>
       </div>
-
-      {/* Built-in Controlled CliQ Modal (active when Footer is controlled via externalModalOpen or standalone) */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="تفعيل التقرير الهندسي المفصل عبر CliQ"
-        >
-          <div className="bg-white text-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 relative">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="absolute left-4 top-4 text-slate-400 hover:text-slate-700 cursor-pointer p-1"
-              aria-label="إغلاق"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-
-            <div>
-              <span className="text-xs font-bold text-amber-700">بوابة التقارير الهندسية</span>
-              <h3 className="font-display text-lg font-extrabold text-slate-900 mt-0.5">
-                تفعيل التقرير الهندسي المفصل (PDF)
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">
-                يمكنك الحصول على التقرير الكامل فوراً عبر التحويل السريع (CliQ) أو إدخال رمز التفعيل المرسل إليك.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
-              <div className="text-xs font-bold text-slate-700">
-                1. حوّل عبر نظام CliQ إلى الاسم المستعار (Alias):
-              </div>
-              <div className="flex items-center justify-between bg-white border border-slate-300 rounded-lg px-3 py-2">
-                <span className="font-mono-num font-extrabold text-base text-slate-900 tracking-wider">
-                  {cliqAlias}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyCliq()}
-                  className="inline-flex items-center gap-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-900 px-3 py-1 rounded-md transition-colors cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{copiedCliq ? 'تم النسخ' : 'نسخ الاسم'}</span>
-                </button>
-              </div>
-              <a
-                href={whatsappPaymentLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline pt-1"
-              >
-                <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>أرسل صورة الإيصال عبر واتساب لاستلام رمز التفعيل</span>
-              </a>
-            </div>
-
-            <form onSubmit={(e) => void handleVerifyCode(e)} className="space-y-2.5">
-              <label
-                htmlFor="footer-access-code"
-                className="block text-xs font-bold text-slate-700"
-              >
-                2. أدخل رمز التفعيل لتنزيل التقرير مباشرة:
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="footer-access-code"
-                  type="text"
-                  placeholder="مثال: JO-2026"
-                  value={accessCode}
-                  disabled={isVerifying}
-                  onChange={(e) => setAccessCode(e.target.value)}
-                  className="flex-1 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-mono-num uppercase focus:ring-2 focus:ring-slate-900 outline-none disabled:bg-slate-100"
-                />
-                <button
-                  type="submit"
-                  disabled={isVerifying}
-                  className="bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs px-4 py-2 rounded-xl transition disabled:opacity-60 cursor-pointer whitespace-nowrap"
-                >
-                  {isVerifying ? 'جاري التحقق...' : 'تفعيل الآن'}
-                </button>
-              </div>
-              {codeError && <p className="text-xs text-rose-600 font-semibold">{codeError}</p>}
-            </form>
-          </div>
-        </div>
-      )}
     </footer>
   );
 };

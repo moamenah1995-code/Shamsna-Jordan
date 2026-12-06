@@ -68,9 +68,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
     mountingType: 'concrete_rooftop',
     panelWattage: 610,
     coverageTargetPct: 95,
-    selfConsumptionPct: 35,
-    hybridBatteryKwh: 10,
+    selfConsumptionPct: 38,
+    hybridBatteryKwh: 5,
     offGridAutonomyDays: 1.5,
+    roofOrientationMode: 'south',
+    hasPartialShading: false,
+    daytimeHeaterOrPump: false,
   });
 
   const [showReportPreview, setShowReportPreview] = useState(false);
@@ -135,6 +138,19 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
   return (
     <section dir="rtl" className="py-8 sm:py-12 bg-slate-50 min-h-screen">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+        {/* 100% Free Engineering Transparency Badge */}
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+          <span className="flex items-center gap-2 font-bold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span>
+              هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+            </span>
+          </span>
+          <span className="font-mono-num text-[11px] font-bold text-emerald-800">
+            مجانية بالكامل · 100% Free
+          </span>
+        </div>
+
         {/* Header Card */}
         <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -157,7 +173,11 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
             >
               <FileText className="w-4 h-4" aria-hidden="true" />
-              <span>{showReportPreview ? 'إخفاء التقرير المفصل' : 'معاينة التقرير المفصل PDF'}</span>
+              <span>
+                {showReportPreview
+                  ? 'إخفاء التقرير المفصل'
+                  : 'تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل'}
+              </span>
             </button>
 
             {onBackHome && (
@@ -381,6 +401,41 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               {/* Architecture Specific Controls */}
               {input.architecture === 'on_grid' && (
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3 text-xs">
+                  <div className="bg-white border border-slate-200 rounded-lg p-2.5 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-bold text-slate-900">
+                        هل يعمل سخان المياه الكهربائي أو مضخة المياه نهاراً؟
+                      </span>
+                      <div className="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateInput({ daytimeHeaterOrPump: true, selfConsumptionPct: 62 })
+                          }
+                          className={`px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer ${
+                            input.daytimeHeaterOrPump
+                              ? 'bg-emerald-700 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          نعم (60%+)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateInput({ daytimeHeaterOrPump: false, selfConsumptionPct: 38 })
+                          }
+                          className={`px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer ${
+                            !input.daytimeHeaterOrPump
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          لا (38%)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                   <div>
                     <div className="flex justify-between font-bold text-slate-800 mb-1">
                       <span>نسبة الاستهلاك النهاري المباشر (Net Billing):</span>
@@ -392,9 +447,13 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       max={95}
                       step={5}
                       value={input.selfConsumptionPct}
-                      onChange={(e) =>
-                        updateInput({ selfConsumptionPct: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        const pct = Number(e.target.value);
+                        updateInput({
+                          selfConsumptionPct: pct,
+                          daytimeHeaterOrPump: pct >= 58,
+                        });
+                      }}
                       className="w-full accent-emerald-600 cursor-pointer"
                     />
                   </div>
@@ -415,6 +474,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       className="w-full accent-amber-600 cursor-pointer"
                     />
                   </div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed bg-amber-50/70 border border-amber-200 rounded-lg p-2">
+                    <strong className="text-slate-900">
+                      سعر التصدير التقديري ({Math.round(result.sectorConfig.exportTariffJod * 1000)} فلس/kWh):
+                    </strong>{' '}
+                    سعر تصدير الفائض هو تقدير بناءً على متوسط تعرفة صافي الفوترة المعتمد من هيئة تنظيم قطاع الطاقة والمعادن (EMRC) وقد يخضع للتحديث حسب أحدث التعليمات أو نوع عقد الربط.
+                  </p>
                 </div>
               )}
 
@@ -482,8 +547,67 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               )}
             </div>
 
-            {/* 5. Mounting & Wattage */}
+            {/* 5. Orientation, Shading, Mounting & Wattage */}
             <div className="space-y-3 pt-4 border-t border-slate-100">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs">
+                <div>
+                  <label className="block font-extrabold text-slate-900 mb-1.5">
+                    توجيه السطح (حقل إلزامي)
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'south', label: 'جنوب (0%)' },
+                        { id: 'east_west', label: 'شرق/غرب (-5%)' },
+                        { id: 'flat', label: 'مسطح (-4%)' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateInput({ roofOrientationMode: opt.id })}
+                        className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                          (input.roofOrientationMode ?? 'south') === opt.id
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                  <span className="font-bold text-slate-900">
+                    هل يوجد ظلال جزئية على السطح؟
+                  </span>
+                  <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 p-0.5 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => updateInput({ hasPartialShading: false })}
+                      className={`px-2.5 py-1 text-[11px] font-bold rounded-md cursor-pointer ${
+                        !input.hasPartialShading
+                          ? 'bg-emerald-700 text-white'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      لا (81%)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateInput({ hasPartialShading: true })}
+                      className={`px-2.5 py-1 text-[11px] font-bold rounded-md cursor-pointer ${
+                        input.hasPartialShading
+                          ? 'bg-amber-600 text-white'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      نعم (75–77%)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-extrabold text-slate-900 mb-1.5">
                   5. طبيعة السطح والهيكل
@@ -631,8 +755,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     معامل الأداء <strong className="text-slate-900">Performance Ratio (PR)</strong>:{' '}
-                    <strong className="font-mono-num text-emerald-700">81% (0.81)</strong>{' '}
-                    <span className="text-slate-500">(النطاق القياسي: 75% / 80% / 85%)</span>
+                    <strong className="font-mono-num text-emerald-700">
+                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                    </strong>{' '}
+                    <span className="text-slate-500">
+                      (توجيه {result.orientationEfficiencyPct}% · ظلال {result.shadingLossPct}%)
+                    </span>
                   </span>
                   <span>
                     مصدر بيانات الإشعاع:{' '}
@@ -648,7 +776,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     Energy = kWp × PSH × 365 × PR
                   </span>
                   <span className="font-mono-num text-slate-200">
-                    {result.systemSizeKwp} × {result.governorate.psh} × 365 × 0.81 ={' '}
+                    {result.systemSizeKwp} × {result.governorate.psh} × 365 × {result.performanceRatio} ={' '}
                     <strong className="text-emerald-400">{formatNum(result.annualGenerationKwh)} kWh/yr</strong>
                   </span>
                 </div>
@@ -656,7 +784,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                   <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5">
                     <span className="text-emerald-900 font-semibold block">معامل الأداء (PR)</span>
-                    <strong className="font-mono-num text-emerald-700">81% (0.81)</strong>
+                    <strong className="font-mono-num text-emerald-700">
+                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                    </strong>
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
                     <span className="text-slate-500 block">PSH المستخدمة</span>
@@ -703,7 +833,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       إخلاء المسؤولية الهندسية (تقديرات هندسية عالية الدقة وليست قيماً نهائية):
                     </strong>{' '}
                     تم احتساب النتائج وفق معامل الأداء{' '}
-                    <strong className="font-mono-num text-slate-900">(Performance Ratio) البالغ 81%</strong>{' '}
+                    <strong className="font-mono-num text-slate-900">
+                      (Performance Ratio) البالغ {Math.round(result.performanceRatio * 100)}%
+                    </strong>{' '}
                     (ضمن النطاق 75%–85%)، وتُعتمد القيم النهائية بعد الكشف الميداني للموقع.
                   </div>
                   <div className="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -828,7 +960,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 ) : (
                   <>
                     <Download className="w-4 h-4 text-amber-400" />
-                    <span>تنزيل التقرير كـ PDF</span>
+                    <span>تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل</span>
                   </>
                 )}
               </button>
@@ -958,9 +1090,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 px-3 font-bold text-slate-900">كابلات DC والتأريض</td>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">لوحات الحماية والتأريض (BOS)</td>
                       <td className="py-2.5 px-3 text-slate-700">
-                        كابلات نحاس مطلي بالقصدير مقطع {result.systemSizeKwp <= 6 ? '4 أو 6' : '6'} ملم² XLPO + موصلات MC4 + مانع صواعق AC/DC SPD Type II + بئر تأريض
+                        يشمل العرض لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) وهو شرط إلزامي لموافقة شركات التوزيع (JEPCO/IDECO/EDCO)، مع كابلات {result.systemSizeKwp <= 6 ? '4 أو 6' : '6'} ملم² XLPO وبئر تأريض
                       </td>
                       <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
                         &lt; 5 Ω

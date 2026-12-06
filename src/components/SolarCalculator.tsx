@@ -36,6 +36,7 @@ import {
   CalculatorInput,
   FullSolarFeasibilityResult,
   Governorate,
+  RoofOrientationMode,
   SystemArchitecture,
   computeBatteryUsableKwh,
   computeHybridSelfSufficiencyPct,
@@ -93,7 +94,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   onOpenReportModal,
   onOpenMethodology,
   initialGovernorate,
-  isReportUnlocked = false,
+  isReportUnlocked = true,
   reportClientName,
 }) => {
   useEffect(() => {
@@ -210,7 +211,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
         >
           <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-          <span>التقرير الهندسي والمالي (PDF)</span>
+          <span>تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل</span>
         </button>
       </div>
     </div>
@@ -219,6 +220,19 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   return (
     <section id="calculator" className="py-12 sm:py-16 bg-slate-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        {/* 100% Free Engineering Transparency Badge */}
+        <div className="mb-5 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+          <span className="flex items-center gap-2 font-bold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span>
+              هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+            </span>
+          </span>
+          <span className="font-mono-num text-[11px] font-bold text-emerald-800">
+            مجانية بالكامل · 100% Free
+          </span>
+        </div>
+
         <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-amber-700 mb-1.5 flex items-center gap-2">
@@ -497,38 +511,185 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
 
                     {result.billingScheme === 'net_billing' && (
-                      <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <label htmlFor="self-consumption-slider" className="font-bold text-slate-800">
-                            نسبة الاستهلاك النهاري المباشر
-                          </label>
-                          <span className="font-mono-num font-bold text-emerald-700">
-                            {result.selfConsumptionRatioPct}%
-                          </span>
+                      <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                        {/* Mandatory Daytime Heater / Water Pump Load Question */}
+                        <div className="bg-white border border-slate-200 rounded-lg p-2.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-slate-900">
+                              هل يعمل سخان المياه الكهربائي أو مضخة المياه نهاراً؟
+                            </span>
+                            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onChangeInput({
+                                    daytimeHeaterOrPump: true,
+                                    selfConsumptionRatioPct: 62,
+                                  })
+                                }
+                                className={`px-2.5 py-1 text-[11px] font-bold rounded-md cursor-pointer transition-colors ${
+                                  input.daytimeHeaterOrPump
+                                    ? 'bg-emerald-700 text-white'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                نعم (60%+)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onChangeInput({
+                                    daytimeHeaterOrPump: false,
+                                    selfConsumptionRatioPct:
+                                      input.sector === 'industrial'
+                                        ? 72
+                                        : input.sector === 'commercial'
+                                          ? 55
+                                          : 38,
+                                  })
+                                }
+                                className={`px-2.5 py-1 text-[11px] font-bold rounded-md cursor-pointer transition-colors ${
+                                  !input.daytimeHeaterOrPump
+                                    ? 'bg-slate-900 text-white'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                لا (38%)
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-slate-500">
+                            تشغيل الأحمال الحرارية ومضخات المياه نهاراً يرفع الاستهلاك الذاتي من 38% إلى +60% ويُسرّع استرداد النظام بشكل جوهري.
+                          </p>
                         </div>
-                        <input
-                          id="self-consumption-slider"
-                          type="range"
-                          min={20}
-                          max={85}
-                          step={1}
-                          value={result.selfConsumptionRatioPct}
-                          onChange={(e) =>
-                            onChangeInput({ selfConsumptionRatioPct: Number(e.target.value) })
-                          }
-                          className="w-full accent-emerald-600 cursor-pointer"
-                        />
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          في صافي الفوترة، الاستهلاك أثناء النهار يوفّر كامل سعر الشريحة، بينما الفائض المُصدّر للشبكة يُباع بسعر{' '}
-                          <strong className="font-mono-num text-slate-700">
-                            {Math.round(result.exportTariffJodPerKwh * 1000)} فلس
-                          </strong>
-                          /وحدة.
+
+                        <div>
+                          <div className="flex items-center justify-between text-xs mb-1.5">
+                            <label htmlFor="self-consumption-slider" className="font-bold text-slate-800">
+                              نسبة الاستهلاك النهاري المباشر (Slider)
+                            </label>
+                            <span className="font-mono-num font-bold text-emerald-700">
+                              {result.selfConsumptionRatioPct}%
+                            </span>
+                          </div>
+                          <input
+                            id="self-consumption-slider"
+                            type="range"
+                            min={20}
+                            max={85}
+                            step={1}
+                            value={result.selfConsumptionRatioPct}
+                            onChange={(e) => {
+                              const pct = Number(e.target.value);
+                              onChangeInput({
+                                selfConsumptionRatioPct: pct,
+                                daytimeHeaterOrPump: pct >= 58,
+                              });
+                            }}
+                            className="w-full accent-emerald-600 cursor-pointer"
+                          />
+                        </div>
+
+                        <p className="text-[11px] text-slate-600 leading-relaxed bg-amber-50/60 border border-amber-200/80 rounded-lg p-2.5">
+                          <strong className="text-slate-900">
+                            سعر التصدير التقديري ({Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh):
+                          </strong>{' '}
+                          سعر تصدير الفائض هو تقدير بناءً على متوسط تعرفة صافي الفوترة المعتمد من هيئة تنظيم قطاع الطاقة والمعادن (EMRC) وقد يخضع للتحديث حسب أحدث التعليمات أو نوع عقد الربط.
                         </p>
                       </div>
                     )}
                   </>
                 )}
+              </div>
+
+              {/* Mandatory Roof Orientation & Partial Shading Controls */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-900 mb-1.5">
+                    توجيه السطح (حقل إلزامي)
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'south', label: 'جنوب (0%)' },
+                        { id: 'east_west', label: 'شرق/غرب (-5%)' },
+                        { id: 'flat', label: 'مسطح (-4%)' },
+                      ] as Array<{ id: RoofOrientationMode; label: string }>
+                    ).map((opt) => {
+                      const active = (input.roofOrientationMode ?? 'south') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeInput({
+                              roofOrientationMode: opt.id,
+                              azimuthDeg: opt.id === 'east_west' ? 90 : 180,
+                              tiltDeg:
+                                opt.id === 'flat'
+                                  ? 10
+                                  : opt.id === 'east_west'
+                                    ? 15
+                                    : result.governorate.optimalTiltDeg,
+                            })
+                          }
+                          className={`py-2 px-1.5 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      هل يوجد ظلال جزئية على السطح؟
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      (خزانات مياه، بيت درج، أو مبانٍ مجاورة — يخفض PR إلى 75%–77%)
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 p-0.5 rounded-lg shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeInput({
+                          hasPartialShading: false,
+                          shadingLossPct: 0,
+                        })
+                      }
+                      className={`px-3 py-1 text-[11px] font-bold rounded-md cursor-pointer transition-colors ${
+                        !input.hasPartialShading
+                          ? 'bg-emerald-700 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      لا (81%)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeInput({
+                          hasPartialShading: true,
+                          shadingLossPct: 6.2,
+                        })
+                      }
+                      className={`px-3 py-1 text-[11px] font-bold rounded-md cursor-pointer transition-colors ${
+                        input.hasPartialShading
+                          ? 'bg-amber-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      نعم (75–77%)
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Coverage Target Slider */}
@@ -1151,11 +1312,29 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         {result.systemArchitecture === 'off_grid'
                           ? `بما أن النظام معزول بالكامل عن الشبكة العامة، لا يتطلب معاملات ربط أو تحويل العداد إلى 3 فاز لدى ${result.utility.nameAr}، مع مراعاة توزيع قواطع الأحمال المستقلة (Backup/Critical Loads) حسب قدرة العاكس (${result.inverterCapacityKw} kW).`
                           : result.gridLimitStatus === 'three_phase_required'
-                            ? `قدرة الألواح (${formatNumber(result.systemSizeKwp, 1)} kWp) تتجاوز حد التحميل المسموح على عاكس 5 kW (DC/AC ≤ 1.20)؛ لذا يُعتمد عاكس ${result.inverterCapacityKw} kW ثلاثي الأطوار ويتطلب طلب تحويل العداد إلى 3 فاز (3-Phase) بتكلفة تقديرية ~${formatJod(result.threePhaseUpgradeCostJod)} د.أ مضافة مع رسوم العداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
+                            ? `قدرة الألواح (${formatNumber(result.systemSizeKwp, 1)} kWp) تتجاوز حد التحميل المسموح على عاكس 5 kW (DC/AC ≤ 1.20)؛ لذا يُعتمد عاكس ${result.inverterCapacityKw} kW ثلاثي الأطوار ويتطلب طلب تحويل العداد إلى 3 فاز (3-Phase) مع مخصص ~${formatJod(result.threePhaseUpgradeCostJod)} د.أ (رسوم تقديرية لشركة التوزيع وقد تختلف حسب حالة العداد الحالي والموقع) مضافة مع رسوم العداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
                             : result.gridLimitStatus === 'single_phase_borderline'
-                              ? `تم تحميل عاكس 5 kW (1 فاز) بنسبة DC/AC تبلغ ${result.dcAcRatio} (ضمن الحد الهندسي 1.20)، مما يتيح ربط حتى 6.0 kWp على اشتراك 1 فاز في اغلب محولات ${result.utility.shortName} دون رسوم تحويل 3 فاز، مع احتساب رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
+                              ? `تم تحميل عاكس 5 kW (1 فاز) بنسبة DC/AC تبلغ ${result.dcAcRatio} (ضمن الحد الهندسي 1.20)، مما يتيح ربط حتى 6.0 kWp على اشتراك 1 فاز في أغلب محولات ${result.utility.shortName} دون رسوم تحويل 3 فاز، مع احتساب رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
                               : `هذا الحجم (≤ 3.6 kWp) يُربط مباشرة على عداد 1 فاز دون الحاجة لتحويل العداد إلى 3 فاز، مع احتساب رسوم المعاملات والعداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ) ضمن التكلفة الإجمالية.`}
                       </p>
+                    </div>
+                  </div>
+
+                  {/* BOS Protection (SPD Type 2 + RCCB) & Inductive Loads Power Factor Notice */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-2.5 text-xs text-slate-700 leading-relaxed">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div>
+                        <strong className="text-slate-900">مكونات الحماية والتوازن المشمولة (BOS):</strong>{' '}
+                        يشمل العرض التقديري لوحات حماية <span className="font-mono-num font-semibold">DC</span> و <span className="font-mono-num font-semibold">AC</span> مزودة بمانعات صواعق (<span className="font-mono-num font-semibold">SPD Type 2</span>) وقواطع تيار تسربي (<span className="font-mono-num font-semibold">RCCB</span>)، وهو شرط إلزامي لموافقة شركات التوزيع (<span className="font-mono-num">JEPCO / IDECO / EDCO</span>).
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 flex items-start gap-2.5">
+                      <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div>
+                        <strong className="text-slate-900">تحذير الأحمال الحثية (للورش والمصانع والمضخات):</strong>{' '}
+                        في حال وجود أحمال حثية عالية (مضخات كبيرة، مكيفات مركزية)، يجب أخذ عامل القدرة (<span className="font-mono-num font-semibold">Power Factor</span>) في الاعتبار، وقد يتطلب الأمر تركيب بنوك مكثفات (<span className="font-mono-num font-semibold">Capacitor Banks</span>).
+                      </div>
                     </div>
                   </div>
 
@@ -1284,7 +1463,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             <div className="text-[10px] text-slate-500">
                               {result.systemArchitecture === 'off_grid'
                                 ? 'استقلالية 1.5–2 يوم معيارياً'
-                                : 'أحمال أساسية متوسطة'}
+                                : 'الأحمال الأساسية (إضاءة، ثلاجة، إنترنت)'}
                             </div>
                           </div>
                         </div>

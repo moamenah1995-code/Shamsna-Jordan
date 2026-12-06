@@ -52,7 +52,7 @@ export const GovernorateLandingPage: React.FC<GovernorateLandingPageProps> = ({
   onOpenLeadModal,
   onOpenReportModal,
   onNavigateSeoPath,
-  isReportUnlocked = false,
+  isReportUnlocked = true,
   reportClientName,
 }) => {
   const { citySlug } = useParams<{ citySlug: string }>();

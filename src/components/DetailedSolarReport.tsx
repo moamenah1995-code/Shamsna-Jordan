@@ -39,7 +39,7 @@ export interface ReportPersonalization {
   customerName: string;
   neighborhood: string;
   phone: string;
-  accessMode: 'code' | 'demo' | 'cliq';
+  accessMode: 'free' | 'code' | 'demo' | 'cliq';
   referenceCode: string;
   accessCode?: string;
   orderId?: string;
@@ -238,10 +238,9 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
   };
 
   const renderPageFooter = (pageNum: number) => (
-    <div className="mt-auto pt-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+    <div className="mt-auto pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
       <span>
-        شمسنا الأردن · الدراسة الهندسية والمالية ({personalization.referenceCode}
-        {personalization.accessCode ? ` · ${personalization.accessCode}` : ''})
+        شمسنا الأردن · دراسة مجانية 100% للشفافية بدون رسوم ({personalization.referenceCode})
       </span>
       <span className="font-mono-num">صفحة {pageNum} من 7</span>
     </div>
@@ -412,11 +411,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                 </span>
               </div>
               <span className="font-mono-num text-emerald-700 font-bold">
-                {personalization.accessMode === 'cliq'
-                  ? 'نسخة موثقة (CliQ)'
-                  : personalization.accessMode === 'code'
-                    ? 'نسخة مفعّلة'
-                    : 'نسخة معاينة'}
+                نسخة مجانية بالكامل (100%)
               </span>
             </div>
 
@@ -586,14 +581,13 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                 {result.systemArchitecture === 'off_grid'
                   ? 'النظام المستقل عن الشبكة (Off-Grid) لا يرتبط بشركة التوزيع ولا يخضع لتعرفة التصدير أو صافي الفوترة، مع اعتماد تغذية ذاتية 100%.'
                   : result.billingScheme === 'net_billing'
-                    ? `بموجب نظام صافي الفوترة، الاستهلاك النهاري المباشر (${result.selfConsumptionRatioPct}%) يطفئ أعلى الشرائح فوراً، بينما يُقاص الفائض المُصدّر بقيمة مالية تقديرية (${Math.round(result.exportTariffJodPerKwh * 1000)} فلس/ك.و.س).`
+                    ? `بموجب نظام صافي الفوترة، الاستهلاك النهاري المباشر (${result.selfConsumptionRatioPct}%) يطفئ أعلى الشرائح فوراً، بينما يُقاص الفائض المُصدّر بقيمة تقديرية (${Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh)؛ سعر تصدير الفائض هو تقدير بناءً على متوسط تعرفة صافي الفوترة المعتمد من هيئة تنظيم قطاع الطاقة والمعادن (EMRC) وقد يخضع للتحديث حسب أحدث التعليمات أو نوع عقد الربط.`
                     : 'في نظام صافي القياس الكلاسيكي تُقاص الطاقة المصدرة للشبكة مقابل المسحوبة ليلاً بنسبة 1:1 مع بقاء الرسوم الثابتة.'}
               </div>
-              {sector === 'industrial' && (
-                <div className="pt-2 border-t border-slate-100 text-amber-950">
-                  <strong>ملاحظة هندسية للقطاع الصناعي:</strong> يغطي هذا الحساب استهلاك الطاقة الفعالة (kWh) والرسوم الثابتة التقديرية فقط، ولا يشمل تعرفة الحمل الأقصى (Maximum Demand Charge - دينار/كيلوواط شهرياً) أو غرامات معامل القدرة (Power Factor &lt; 0.90)؛ إذ لا تخفّض الأنظمة الشمسية الحمل الأقصى المسائي للمصنع إلا بدمج بطاريات تخزين أو لوحات تحسين معامل القدرة.
-                </div>
-              )}
+              <div className="pt-2 border-t border-slate-100 text-amber-950">
+                <strong>تحذير الأحمال الحثية (للورش والمصانع والمضخات):</strong>{' '}
+                في حال وجود أحمال حثية عالية (مضخات كبيرة، مكيفات مركزية)، يجب أخذ عامل القدرة (Power Factor) في الاعتبار، وقد يتطلب الأمر بنوك مكثفات (Capacitor Banks)؛ كما لا يشمل الحساب تعرفة الحمل الأقصى (Maximum Demand Charge).
+              </div>
             </div>
           </div>
 
@@ -674,11 +668,11 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-3.5 font-bold text-slate-900">الكوابل والحماية والرسوم</td>
+                    <td className="py-3 px-3.5 font-bold text-slate-900">لوحات الحماية والتوازن (BOS) والرسوم</td>
                     <td className="py-3 px-3.5 text-slate-700">
-                      كوابل شمسية PV 6mm² مزدوجة العزل (UV Resistant) + قواطع DC/AC + مانعات صواعق Type II + بئر تأريض مستقل (مقاومة &lt; 5 أوم)
+                      يشمل العرض لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) كشرط إلزامي لموافقة شركات التوزيع (JEPCO/IDECO/EDCO) + كوابل XLPO 6mm² + تأريض &lt; 5 أوم
                       {result.gridConnectionFeeJod > 0 ? ` + رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ)` : ''}
-                      {result.threePhaseUpgradeCostJod > 0 ? ` + معاملة تحويل 3 فاز (3-Phase) (${result.threePhaseUpgradeCostJod} د.أ)` : ''}
+                      {result.threePhaseUpgradeCostJod > 0 ? ` + ترقية 3 فاز (${result.threePhaseUpgradeCostJod} د.أ رسوم تقديرية لشركة التوزيع وقد تختلف حسب حالة العداد الحالي والموقع)` : ''}
                     </td>
                     <td className="py-3 px-3.5 font-semibold text-slate-800 whitespace-nowrap">
                       طقم كامل
@@ -992,7 +986,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
 
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              تتضمن الحسابات: تدهور كفاءة الألواح بنسبة 0.5% سنوياً، تكلفة تنظيف وصيانة وغسيل سنوية (12 د.أ/kWp = {formatJod(result.annualOmCostJod)} د.أ/سنة)، ومخصص استبدال العاكس في السنة 12 (95 د.أ/kW = {formatJod(result.year12InverterReplacementJod)} د.أ)
+              تتضمن الحسابات: تدهور كفاءة الألواح بنسبة 0.5% سنوياً، تكلفة تنظيف وصيانة وغسيل سنوية (12 د.أ/kWp = {formatJod(result.annualOmCostJod)} د.أ/سنة)، ومخصص استبدال العاكس في السنة 12 (115 د.أ/kW ضمن هامش أمان 110–120 د.أ/kW = {formatJod(result.year12InverterReplacementJod)} د.أ)
               {result.year12BatteryReplacementJod > 0
                 ? ` + استبدال بطاريات الليثيوم في السنة 12 (140 د.أ/kWh = ${formatJod(result.year12BatteryReplacementJod)} د.أ)`
                 : ''}

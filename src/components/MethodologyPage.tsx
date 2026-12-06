@@ -259,8 +259,8 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
             >
               New_Bill = Max(FixedFee, GridImport_Bill − (Exported_kWh × ExportRate))
             </div>
-            <p className="text-xs text-slate-500">
-              سعر التصدير المستخدم: <strong className="font-mono-num text-slate-900">{Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh</strong> · رسوم العداد الثابتة مشمولة.
+            <p className="text-xs text-slate-500 leading-relaxed">
+              سعر التصدير المستخدم: <strong className="font-mono-num text-slate-900">{Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh</strong> · رسوم العداد الثابتة مشمولة. سعر تصدير الفائض هو تقدير بناءً على متوسط تعرفة صافي الفوترة المعتمد من هيئة تنظيم قطاع الطاقة والمعادن (EMRC) وقد يخضع للتحديث حسب أحدث التعليمات أو نوع عقد الربط.
             </p>
           </div>
 
@@ -313,7 +313,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  <strong className="text-slate-900">استبدال العاكس:</strong> في السنة 12 بتكلفة 95 دينار/kW، ومعدل خصم مالي (NPV) بنسبة 6%.
+                  <strong className="text-slate-900">استبدال العاكس:</strong> في السنة 12 بتكلفة 115 دينار/kW (ضمن هامش أمان 110–120 د.أ/kW)، ومعدل خصم مالي (NPV) بنسبة 6%.
                 </span>
               </li>
             </ul>

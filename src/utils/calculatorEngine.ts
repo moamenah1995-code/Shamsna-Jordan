@@ -91,6 +91,8 @@ export interface SiteLocationInfo {
   weather?: SiteWeatherSnapshot | null;
 }
 
+export type RoofOrientationMode = 'south' | 'east_west' | 'flat';
+
 export interface CalculatorInput {
   inputMode: InputMode;
   monthlyBillJod: number;
@@ -100,6 +102,9 @@ export interface CalculatorInput {
   sector: SectorType;
   mountingType: MountingType;
   roofStructureType?: RoofStructureType;
+  roofOrientationMode?: RoofOrientationMode;
+  hasPartialShading?: boolean;
+  daytimeHeaterOrPump?: boolean;
   contractualPhase?: '1_phase' | '3_phase';
   obstacles?: RoofObstacleId[];
   panelWattage: PanelWattage;
@@ -222,7 +227,7 @@ const ANNUAL_DEGRADATION_RATE = 0.005; // 0.5% annual panel degradation
 const BASE_TARIFF_ESCALATION = 0.02; // Conservative 2% annual tariff/consumption drift
 const DISCOUNT_RATE = 0.06;
 const ANNUAL_OM_PER_KWP_JOD = 12; // 12 JOD / kWp / year (washing & preventive maintenance)
-const INVERTER_REPLACEMENT_PER_KW_JOD = 95; // Year 12 inverter replacement cost per kW
+const INVERTER_REPLACEMENT_PER_KW_JOD = 115; // Year 12 inverter replacement cost per kW (110-120 JOD contingency margin)
 const BATTERY_REPLACEMENT_PER_KWH_JOD = 140; // Year 12 LiFePO4 battery refresh cost per kWh
 
 // EMRC Jordan Net Billing buyback credit rate (JOD / exported kWh)
@@ -321,10 +326,10 @@ export function suggestBatteryCapacity(
     // 1.35x daily load rounded up to nearest 5 kWh module for autonomy
     return Math.max(10, Math.ceil((dailyKwh * 1.35) / 5) * 5);
   }
-  if (monthlyKwh <= 450) return 5;
-  if (monthlyKwh <= 850) return 10;
-  if (monthlyKwh <= 1600) return 15;
-  return 20;
+  // Hybrid residential sizing based on Basic Critical Loads (lighting, fridge, internet = 4-8 hours)
+  if (monthlyKwh <= 700) return 5;
+  if (monthlyKwh <= 1500) return 10;
+  return 15;
 }
 
 export function getRecommendedBatteryKwh(
@@ -759,14 +764,27 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const systemArchitecture: SystemArchitecture = input.systemArchitecture ?? 'on_grid';
   const coverageTargetPct = Math.max(40, Math.min(100, input.coverageTargetPct ?? 100));
 
-  const azimuthDeg = input.azimuthDeg ?? 180;
-  const tiltDeg = input.tiltDeg ?? governorate.optimalTiltDeg;
-  const shadingLossPct = Math.max(0, Math.min(40, input.shadingLossPct ?? 0));
-  const orientationFactor = estimateOrientationEfficiency(
-    azimuthDeg,
-    tiltDeg,
-    governorate.optimalTiltDeg
-  );
+  const roofOrientationMode: RoofOrientationMode = input.roofOrientationMode ?? 'south';
+  const azimuthDeg =
+    input.azimuthDeg ?? (roofOrientationMode === 'east_west' ? 90 : 180);
+  const tiltDeg =
+    input.tiltDeg ??
+    (roofOrientationMode === 'flat'
+      ? 10
+      : roofOrientationMode === 'east_west'
+        ? 15
+        : governorate.optimalTiltDeg);
+  const hasPartialShading =
+    input.hasPartialShading ?? ((input.shadingLossPct ?? 0) > 0);
+  const shadingLossPct = hasPartialShading
+    ? Math.max(6, Math.min(40, input.shadingLossPct && input.shadingLossPct > 0 ? input.shadingLossPct : 6.2))
+    : 0;
+  const orientationFactor =
+    roofOrientationMode === 'east_west'
+      ? 0.95
+      : roofOrientationMode === 'flat'
+        ? 0.96
+        : estimateOrientationEfficiency(azimuthDeg, tiltDeg, governorate.optimalTiltDeg);
   const effectivePr = Number(
     (PERFORMANCE_RATIO * orientationFactor * (1 - shadingLossPct / 100)).toFixed(3)
   );
@@ -841,8 +859,12 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const batteryCostJod = hasBatteries
     ? Math.round(batteryKwh * LITHIUM_COST_PER_KWH_JOD)
     : 0;
+  const basicCriticalLoadKw =
+    systemArchitecture === 'off_grid'
+      ? Math.max(0.45, core.monthlyKwh / 720)
+      : Math.max(0.75, Math.min(1.25, (core.monthlyKwh / 720) * 0.72));
   const backupAutonomyHours = hasBatteries
-    ? Number((batteryUsableKwh / Math.max(0.45, core.monthlyKwh / 720)).toFixed(1))
+    ? Number((batteryUsableKwh / basicCriticalLoadKw).toFixed(1))
     : 0;
 
   const gridLimitStatus: GridLimitStatus =
@@ -953,7 +975,9 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     hybridAnnualSavingsJod: hybridSavings.annualSavingsJod,
     hybridBatteryKwh: hybridCompareBatteryKwh,
     hybridSelfSufficiencyPct: hybridCompareRatio,
-    hybridBackupAutonomyHours: Number((hybridCompareUsableKwh / 0.6).toFixed(1)),
+    hybridBackupAutonomyHours: Number(
+      (hybridCompareUsableKwh / Math.max(0.85, Math.min(1.25, (core.monthlyKwh / 720) * 0.72))).toFixed(1)
+    ),
     costDeltaJod: Math.max(0, hybridCore.estimatedCostAvgJod - onGridCore.estimatedCostAvgJod),
     paybackDeltaYears: Number(
       Math.max(0, hybridPaybackYears - onGridPaybackYears).toFixed(1)

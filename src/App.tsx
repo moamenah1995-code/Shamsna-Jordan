@@ -31,7 +31,6 @@ import {
   findSeoPageByPath,
 } from './data/seoPages';
 import { CalculatorInput, calculateSolarFeasibility } from './utils/calculatorEngine';
-import { isSupabaseConfigured, supabase } from './supabaseClient';
 
 const DetailedSolarReport = lazy(() =>
   import('./components/DetailedSolarReport').then((m) => ({ default: m.DetailedSolarReport }))
@@ -69,6 +68,9 @@ const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   roofStructureType: 'concrete',
   contractualPhase: '1_phase',
   obstacles: ['parapet', 'water_tank'],
+  roofOrientationMode: 'south',
+  hasPartialShading: false,
+  daytimeHeaterOrPump: false,
 };
 
 const RouteLoadingFallback = () => (
@@ -103,7 +105,7 @@ const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
   activeTab,
   onTabChange,
   onOpenLeadModal,
-  isReportUnlocked = false,
+  isReportUnlocked = true,
   reportClientName,
 }) => {
   const { seoSlug } = useParams<{ seoSlug: string }>();
@@ -180,13 +182,7 @@ function AppContent() {
   const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isReportViewerOpen, setIsReportViewerOpen] = useState(false);
-  const [isPremiumUnlocked, setIsPremiumUnlocked] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('shams_premium_unlocked') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const isPremiumUnlocked = true;
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [reportPersonalization, setReportPersonalization] = useState<ReportPersonalization>(() => {
     try {
@@ -199,20 +195,10 @@ function AppContent() {
       customerName: '',
       neighborhood: '',
       phone: '',
-      accessMode: 'demo',
+      accessMode: 'free',
       referenceCode: 'RPT-JO-100001',
     };
   });
-
-  useEffect(() => {
-    try {
-      if (isPremiumUnlocked) {
-        localStorage.setItem('shams_premium_unlocked', 'true');
-      }
-    } catch {
-      // Ignore storage error
-    }
-  }, [isPremiumUnlocked]);
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -346,62 +332,12 @@ function AppContent() {
     [navigate]
   );
 
-  const handleUnlockPremiumReport = useCallback(
-    async (enteredCode: string): Promise<boolean> => {
-      const cleanCode = enteredCode.trim().toUpperCase();
-      if (!cleanCode) return false;
-
-      try {
-        if (isSupabaseConfigured && supabase) {
-          const { data, error } = await supabase.rpc('verify_and_consume_code', {
-            input_code: cleanCode,
-          });
-
-          if (error) {
-            console.error('خطأ في الاتصال بقاعدة البيانات:', error.message);
-            return false;
-          }
-
-          if (data === true) {
-            setIsPremiumUnlocked(true);
-            setIsReportModalOpen(false);
-            return true;
-          }
-
-          return false;
-        }
-
-        const res = await fetch('/api/orders/verify-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: cleanCode }),
-        });
-
-        const data = (await res.json()) as { valid?: boolean };
-        if (res.ok && data.valid) {
-          setIsPremiumUnlocked(true);
-          setIsReportModalOpen(false);
-          return true;
-        }
-
-        return false;
-      } catch (err) {
-        console.error('خطأ غير متوقع أثناء التحقق:', err);
-        return false;
-      }
-    },
-    []
-  );
-
   const handleOpenReportViewer = (personalization: ReportPersonalization) => {
     setReportPersonalization(personalization);
     try {
       localStorage.setItem('shams_report_personalization', JSON.stringify(personalization));
     } catch {
       // Ignore storage error
-    }
-    if (personalization.accessMode === 'cliq' || personalization.accessMode === 'code') {
-      setIsPremiumUnlocked(true);
     }
     setIsReportModalOpen(false);
     setIsReportViewerOpen(true);
@@ -562,7 +498,6 @@ function AppContent() {
           onNavigateSeoPath={handleNavigateSeoPath}
           onNavigateServiceSection={handleNavigateServiceSection}
           onNavigateServices={handleNavigateServices}
-          onUnlockPremiumReport={handleUnlockPremiumReport}
           isPremiumUnlocked={isPremiumUnlocked}
         />
 

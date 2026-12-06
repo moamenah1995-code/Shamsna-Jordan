@@ -107,10 +107,13 @@ export const EngineeringTrustSection: React.FC<EngineeringTrustSectionProps> = (
               <button
                 type="button"
                 onClick={onOpenReportModal}
-                className="w-full py-2.5 px-4 text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                className="w-full py-2.5 px-4 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer"
               >
-                اطلب التقرير الهندسي الموثق (15 د.أ عبر CliQ)
+                تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل
               </button>
+              <p className="text-[11px] text-emerald-800 text-center font-semibold">
+                هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+              </p>
             </div>
           </div>
         </div>

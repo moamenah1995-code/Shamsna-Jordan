@@ -6,7 +6,6 @@ import {
   EyeOff,
   FileText,
   Loader2,
-  Lock,
 } from 'lucide-react';
 import {
   CalculatorInput,
@@ -30,8 +29,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
   result,
   clientName = 'عميلنا العزيز',
   governorateLabel,
-  isUnlocked = false,
-  onRequestUnlock,
+  isUnlocked = true,
 }) => {
   const reportRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -90,10 +88,6 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
   const maintenancePlan = generateSolarMaintenancePlan(resolvedInput, result, 'standard');
 
   const handleDownloadPdf = async () => {
-    if (!isUnlocked) {
-      onRequestUnlock?.();
-      return;
-    }
     if (!reportRef.current || isGenerating) return;
     setIsGenerating(true);
 
@@ -333,7 +327,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             {result.threePhaseUpgradeCostJod > 0 && (
               <tr style={{ backgroundColor: '#f8fafc' }}>
                 <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
-                  ترقية وتجهيز اشتراك 3 فاز (3-Phase) تقديري
+                  ترقية اشتراك 3 فاز (رسوم تقديرية لشركة التوزيع وقد تختلف حسب حالة العداد الحالي والموقع)
                 </td>
                 <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', fontWeight: 600 }}>
                   {formatJod(result.threePhaseUpgradeCostJod)} دينار
@@ -586,10 +580,11 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
             قائمة التحقق للعميل قبل استلام المشروع:
           </strong>
+          <div>□ لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) لموافقة شركات التوزيع (JEPCO/IDECO/EDCO).</div>
           <div>□ فصل مسارات كابلات DC عن AC في مواسير مستقلة (UV-PVC أو EMT) مع عمل حلقات تنقيط (Drip Loops).</div>
           <div>□ رفع موصلات Stäubli MC4 الأصلية وتثبيتها أسفل إطار الألواح بعيداً عن مياه الأمطار.</div>
           <div>□ التحقق من العزل المائي (بولي يوريثان Sikalastic / إيبوكسي Hilti) ومنع استخدام السيليكون العادي.</div>
-          <div>□ ترك تهوية 15–20 سم خلف الألواح، وفحص مقاومة التأريض (&lt; 5Ω) وفحص العزل (&gt; 1 MΩ).</div>
+          <div>□ ترك تهوية 15–20 سم خلف الألواح، وفحص مقاومة التأريض (&lt; 5Ω) وفحص العزل (&gt; 1 MΩ)، ومراعاة بنوك المكثفات (Power Factor) للأحمال الحثية العالية.</div>
           {hasBatteries && (
             <div>□ نظام تخزين/هجين: التحقق من تفعيل ربط المحايد بالأرضي (N-PE Bonding)، مفتاح Bypass (I-0-II)، وكابل BMS مع ضبط Cutoff 20%.</div>
           )}
@@ -658,7 +653,10 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
-        <strong style={{ color: '#0f172a' }}>إخلاء المسؤولية الهندسية:</strong> تمثل هذه الدراسة تقديرات هندسية عالية الدقة وليست قيماً نهائية، اعتماداً على مصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% ضمن النطاق القياسي 75%–85%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (95 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، ونظام {result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} لدى EMRC؛ بإشراف المهندس: م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
+        <strong style={{ color: '#0f172a' }}>إخلاء المسؤولية الهندسية:</strong> تمثل هذه الدراسة تقديرات هندسية عالية الدقة وليست قيماً نهائية، اعتماداً على مصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% ضمن النطاق القياسي 75%–85%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (115 د.أ/kW ضمن هامش أمان 110–120 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، وسعر تصدير الفائض التقديري وفق متوسط تعرفة صافي الفوترة المعتمد من EMRC (قابل للتحديث حسب أحدث التعليمات أو نوع عقد الربط)؛ بإشراف المهندس: م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
+        <div style={{ marginTop: '6px', color: '#065f46', fontWeight: 700 }}>
+          هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+        </div>
       </div>
     </div>
   );
@@ -677,8 +675,8 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
               {isUnlocked
-                ? 'التقرير مفعّل وجاهز للتحميل والطباعة بمقاس A4'
-                : 'يتضمن المواصفات الفنية، تحليل البطاريات، وجدول التدفقات النقدية لـ 25 سنة'}
+                ? 'التقرير متاح مجاناً 100% وجاهز للتحميل والطباعة بمقاس A4 بدون أي رسوم'
+                : 'متاح مجاناً بالكامل بصيغة A4 PDF'}
             </p>
           </div>
         </div>
@@ -702,74 +700,38 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             )}
           </button>
 
-          {isUnlocked ? (
-            <button
-              type="button"
-              onClick={() => void handleDownloadPdf()}
-              disabled={isGenerating}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>جاري التجهيز...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>تحميل التقرير الهندسي PDF</span>
-                </>
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onRequestUnlock}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <span>تفعيل وتحميل التقرير (CliQ)</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleDownloadPdf()}
+            disabled={isGenerating}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                <span>جاري التجهيز...</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Report Preview: Crisp when unlocked, frosted conversion gate before payment */}
+      {/* Report Preview: Always crisp and 100% free */}
       {showPreview ? (
-        <div
-          className={`relative overflow-x-auto border border-slate-200 rounded-xl bg-slate-100 p-4 ${
-            !isUnlocked ? 'max-h-[380px] overflow-y-hidden' : ''
-          }`}
-        >
-          {!isUnlocked && (
-            <div className="absolute inset-0 z-10 bg-white/60 backdrop-blur-[3px] flex flex-col items-center justify-center p-6 text-center">
-              <div className="bg-slate-900 text-white p-6 rounded-2xl shadow-xl max-w-sm space-y-3 border border-slate-800">
-                <div className="inline-flex items-center gap-1.5 text-amber-400 font-display font-extrabold text-base">
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                  <span>معاينة التقرير الهندسي المفصل</span>
-                </div>
-                <p className="text-xs text-slate-200 leading-relaxed">
-                  أدخل رمز التفعيل المستلم بعد التحويل عبر CliQ أو اطلب تفعيل النسخة الكاملة بصيغة PDF القابلة للطباعة.
-                </p>
-                <button
-                  type="button"
-                  onClick={onRequestUnlock}
-                  className="w-full bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs py-2.5 px-4 rounded-xl transition-colors cursor-pointer"
-                >
-                  إدخال رمز التفعيل / الدفع عبر CliQ
-                </button>
-              </div>
-            </div>
-          )}
-
-          {isUnlocked && (
-            <div className="mb-3 flex items-center justify-between text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                <span>النسخة الكاملة مفعّلة — يمكنك المعاينة أو التحميل المباشر بصيغة A4 PDF</span>
+        <div className="relative overflow-x-auto border border-slate-200 rounded-xl bg-slate-100 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+              <span>
+                هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
               </span>
-            </div>
-          )}
+            </span>
+          </div>
 
           {renderA4Sheet()}
         </div>

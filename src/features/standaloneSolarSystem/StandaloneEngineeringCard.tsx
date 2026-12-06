@@ -109,9 +109,18 @@ export const StandaloneEngineeringCard: React.FC<StandaloneEngineeringCardProps>
         <div className="border border-slate-200 rounded-xl p-3.5 space-y-1">
           <div className="font-bold text-slate-900 flex items-center gap-1.5">
             <Cable className="w-4 h-4 text-sky-700 shrink-0" aria-hidden="true" />
-            <span>الكابلات، الحماية والتأريض</span>
+            <span>الكابلات، الحماية والتأريض (BOS)</span>
           </div>
           <p className="text-slate-600 leading-relaxed">{engineeringSpecs.cablesAndProtectionAr}</p>
+        </div>
+      </div>
+
+      {/* Inductive Loads & Power Factor Warning */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+        <div>
+          <strong className="text-slate-900">تحذير الأحمال الحثية (للورش والمصانع):</strong>{' '}
+          في حال وجود أحمال حثية عالية (مضخات كبيرة، مكيفات مركزية)، يجب أخذ عامل القدرة (Power Factor) في الاعتبار، وقد يتطلب الأمر بنوك مكثفات (Capacitor Banks).
         </div>
       </div>
     </div>

@@ -156,7 +156,7 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
             التحليل المالي وتدهور الألواح على مدار 25 سنة
           </h3>
           <p className="text-xs text-slate-500 mt-1 tabular-nums">
-            يشمل التدهور السنوي (0.5%)، صيانة وغسيل (12 د.أ/kWp سنوياً)، واستبدال العاكس في السنة 12 (95 د.أ/kW)
+            يشمل التدهور السنوي (0.5%)، صيانة وغسيل (12 د.أ/kWp سنوياً)، واستبدال العاكس في السنة 12 (115 د.أ/kW ضمن هامش أمان 110–120 د.أ/kW)
             {isHybrid ? ' + استبدال البطاريات (140 د.أ/kWh)' : ''}
           </p>
         </div>
