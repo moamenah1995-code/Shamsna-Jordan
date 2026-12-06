@@ -247,10 +247,10 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             </tr>
             <tr style={{ backgroundColor: '#f8fafc' }}>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 700 }}>
-                معامل الظلال والأداء الفعلي
+                معامل الأداء والظلال والإشعاع
               </td>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
-                فواقد ظلال {result.shadingLossPct}% · معامل أداء فعلي (PR = {result.performanceRatio}) · التوجيه {result.azimuthDeg}°
+                Performance Ratio (PR) = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · ظلال {result.shadingLossPct}% · مصدر الإشعاع: PVGIS 5.3 / Global Solar Atlas
               </td>
             </tr>
             {hasBatteries && (
@@ -658,7 +658,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
-        <strong style={{ color: '#0f172a' }}>ملاحظة هندسية:</strong> تم احتساب هذه الدراسة بناءً على معامل أداء فعلي (PR = {result.performanceRatio})، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (95 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، ونظام {result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} المعتمد لدى هيئة تنظيم قطاع الطاقة والمعادن (EMRC) في الأردن.
+        <strong style={{ color: '#0f172a' }}>ملاحظة هندسية:</strong> تمثل هذه الدراسة تقديرات هندسية عالية الدقة اعتماداً على مصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% ضمن النطاق القياسي 75%–85%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 (95 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، ونظام {result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'} لدى EMRC؛ ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
       </div>
     </div>
   );

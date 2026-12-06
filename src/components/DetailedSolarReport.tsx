@@ -321,7 +321,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                   {formatNumber(result.systemSizeKwp, 1)} <span className="text-xs font-semibold">kWp</span>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-1">
-                  تغطية {result.coverageTargetPct}% · PR = {result.performanceRatio}
+                  تغطية {result.coverageTargetPct}% · PR = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
                 </div>
               </div>
 
@@ -401,11 +401,14 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
 
             {/* Supervising Engineer Signature Strip */}
-            <div className="border border-slate-200 rounded-xl p-3.5 bg-white mb-4 flex items-center justify-between gap-3 text-xs">
+            <div className="border border-slate-200 rounded-xl p-3.5 bg-white mb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
-                <span className="font-bold text-slate-900">مراجعة ومنهجية: م. مؤمن أحمد</span>
-                <span className="text-slate-500 mr-2">
-                  · مهندس طاقة متجددة (عضوية JEA) · معيار IEC 61724
+                <span className="font-bold text-slate-900">إشراف ومراجعة: م. مؤمنه العليمات</span>
+                <span className="text-slate-600 mr-2">
+                  · بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف:{' '}
+                  <span dir="ltr" className="font-mono-num font-bold text-slate-800">
+                    0770795947
+                  </span>
                 </span>
               </div>
               <span className="font-mono-num text-emerald-700 font-bold">
@@ -706,13 +709,13 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                     </strong>
                   </li>
                   <li className="flex justify-between border-b border-slate-200 pb-1.5">
-                    <span>فاقد الظلال المحتسب (Shading):</span>
+                    <span>معامل الأداء Performance Ratio (PR) والظلال:</span>
                     <strong className="font-mono-num text-slate-900">
-                      {result.shadingLossPct}% (PR الفعلي {result.performanceRatio})
+                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · ظلال {result.shadingLossPct}%
                     </strong>
                   </li>
                   <li className="flex justify-between border-b border-slate-200 pb-1.5">
-                    <span>ساعات الذروة الشمسية (PSH):</span>
+                    <span>ساعات الذروة (PVGIS 5.3 / Global Solar Atlas):</span>
                     <strong className="font-mono-num text-slate-900">
                       {result.governorate.psh} ساعة/يوم
                     </strong>

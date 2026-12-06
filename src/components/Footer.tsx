@@ -126,7 +126,7 @@ export const Footer: React.FC<FooterProps> = ({
                 شمسنا الأردن — منصة الجدوى الشمسية
               </Link>
               <p className="text-xs text-amber-400 font-semibold">
-                دراسات هندسية ومالية دقيقة لأنظمة الطاقة المتجددة
+                تقديرات هندسية ومالية عالية الدقة لأنظمة الطاقة المتجددة
               </p>
             </div>
           </div>
@@ -134,29 +134,47 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
               <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>الإشراف الهندسي والمنهجية العلمية</span>
+              <span>الإشراف الهندسي ومصادر البيانات</span>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3 space-y-1 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-400">
+                  المهندس المشرف: <strong className="text-white">م. مؤمنه العليمات</strong>
+                </span>
+                <a
+                  href="tel:+962770795947"
+                  dir="ltr"
+                  className="font-mono-num font-bold text-amber-400 hover:text-amber-300 underline underline-offset-2"
+                >
+                  0770795947
+                </a>
+              </div>
+              <div className="text-slate-300">
+                المؤهل العلمي:{' '}
+                <strong className="text-white">
+                  بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
+                </strong>
+              </div>
             </div>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              تُدار وتُحدّث هذه المنصة بإشراف{' '}
+              تعتمد جميع المعادلات على شرائح التعرفة الصادرة عن هيئة تنظيم قطاع الطاقة والمعادن (EMRC)، و
               <strong className="text-white">
-                مهندس متخصص في الطاقة المتجددة والهندسة الصناعية
-              </strong>{' '}
-              في الأردن. تعتمد جميع المعادلات على شرائح التعرفة الصادرة عن هيئة تنظيم
-              قطاع الطاقة والمعادن (EMRC)، وبيانات الإشعاع الشمسي لكل محافظة، ومعايير
-              التحجيم لدى شركات التوزيع (JEPCO, IDECO, EDCO).
+                مصدر بيانات الإشعاع: PVGIS 5.3 / Global Solar Atlas
+              </strong>
+              ، ومعامل الأداء <strong className="text-white">Performance Ratio (PR: 75%–85%)</strong>، ومعايير التحجيم لدى شركات التوزيع (JEPCO, IDECO, EDCO).
             </p>
             <div className="pt-1 flex flex-wrap gap-2 text-[11px] text-slate-200">
               <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                <span>PVGIS 5.3 / Global Solar Atlas</span>
+              </span>
+              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                <span>PR قياسي 75%–85%</span>
+              </span>
+              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
                 <span>معايير IEC &amp; EMRC</span>
-              </span>
-              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                <span>محاكاة تدهور 25 سنة</span>
-              </span>
-              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                <span>أنظمة On-Grid &amp; Hybrid</span>
               </span>
             </div>
           </div>
@@ -268,6 +286,20 @@ export const Footer: React.FC<FooterProps> = ({
               >
                 أخبار واكتشافات الطاقة الشمسية
               </Link>
+              <Link
+                to="/services/methodology"
+                onClick={(e) => {
+                  if (onNavigateServiceSection) {
+                    e.preventDefault();
+                    onNavigateServiceSection('methodology');
+                  } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+              >
+                كيف نحسب النتائج؟ (المعادلات)
+              </Link>
             </div>
           </div>
         </div>
@@ -327,7 +359,7 @@ export const Footer: React.FC<FooterProps> = ({
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
           <p className="text-center md:text-right leading-relaxed">
             <strong className="text-slate-200">إخلاء مسؤولية هندسية:</strong>{' '}
-            الأرقام والأسعار المعروضة تمثل تقديرات هندسية ومالية استرشادية مبنية على متوسطات السوق الأردني لعام 2026، وتخضع الموافقة النهائية على الربط للكشف الميداني وتعليمات شركة التوزيع المختصة.
+            الأرقام والأسعار المعروضة تمثل تقديرات هندسية عالية الدقة ومؤشرات مالية استرشادية مبنية على بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas) ومتوسطات السوق الأردني لعام 2026، بإشراف م. مؤمنه العليمات (بكالوريوس هندسة صناعية، ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج أي تصميم نهائي إلى كشف ميداني وموافقة شركة التوزيع المختصة.
           </p>
           <div className="shrink-0 font-semibold text-slate-300 tabular-nums">
             © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة

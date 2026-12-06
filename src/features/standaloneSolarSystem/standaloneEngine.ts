@@ -361,7 +361,7 @@ export function calculateStandaloneSolarFeasibility(
   const estimatedCostAvgJod = Math.round((estimatedCostMinJod + estimatedCostMaxJod) / 2);
 
   // Generation & Net Billing / Hybrid / Off-Grid energy balance
-  const annualGenerationKwh = Math.round(systemSizeKwp * governorate.psh * 360 * PERFORMANCE_RATIO);
+  const annualGenerationKwh = Math.round(systemSizeKwp * governorate.psh * 365 * PERFORMANCE_RATIO);
   const annualConsumptionKwh = monthlyKwh * 12;
 
   let selfSufficiencyPct = input.selfConsumptionPct;

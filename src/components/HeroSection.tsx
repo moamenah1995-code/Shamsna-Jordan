@@ -67,7 +67,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-5">
                 {activeSeoPage
                   ? activeSeoPage.subtitleAr
-                  : 'أداة هندسية ومالية فورية تحوّل فاتورتك الشهرية أو استهلاكك بالكيلوواط إلى دراسة دقيقة: صافي الفوترة، النظام الهجين أو المتصل بالشبكة، وحدود 1 فاز و3 فاز لـ 25 عاماً.'}
+                  : 'أداة هندسية ومالية فورية تحوّل فاتورتك الشهرية أو استهلاكك بالكيلوواط إلى تقديرات هندسية عالية الدقة: صافي الفوترة، النظام الهجين أو المتصل بالشبكة، وحدود 1 فاز و3 فاز لـ 25 عاماً.'}
               </p>
 
               {activeSeoPage && (
@@ -166,15 +166,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   5.2 – 6.1
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5">
-                  ساعات ذروة يومية (PSH)
+                  ساعات ذروة يومية (PVGIS 5.3)
                 </div>
               </div>
               <div>
                 <div className="font-mono-num text-lg sm:text-xl font-bold text-emerald-700">
-                  81%
+                  75%–85%
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5">
-                  معامل الأداء الهندسي (PR)
+                  معامل الأداء الهندسي (PR · افتراضي 81%)
                 </div>
               </div>
               <div>

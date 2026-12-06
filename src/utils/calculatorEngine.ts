@@ -199,6 +199,8 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   siteLocation: SiteLocationInfo | null;
   monthlyGenerationKwh: number;
   annualGenerationKwh: number;
+  annualDegradationRatePct: number;
+  effectiveTariffJodPerKwh: number;
   monthlySavingsJod: number;
   postSolarMonthlyBillJod: number;
   paybackWholeYears: number;
@@ -564,7 +566,7 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   const selfRatio =
     systemArchitecture === 'off_grid' ? 100 : input.selfConsumptionRatioPct ?? defaultSelfRatio;
 
-  const annualGenerationKwh = Math.round(systemSizeKwp * input.psh * 360 * performanceRatio);
+  const annualGenerationKwh = Math.round(systemSizeKwp * input.psh * 365 * performanceRatio);
   const billingCalc = computeNetBillingAnnualSavings({
     monthlyKwh,
     monthlyBillJod,
@@ -852,8 +854,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const threePhaseUpgradeCostJod =
     systemArchitecture !== 'off_grid' && isThreePhaseSystem ? 320 : 0;
 
-  const monthlyGenerationKwh = Math.round(core.systemSizeKwp * governorate.psh * 30 * effectivePr);
-  const annualGenerationKwh = monthlyGenerationKwh * 12;
+  const annualGenerationKwh = Math.round(core.systemSizeKwp * governorate.psh * 365 * effectivePr);
+  const monthlyGenerationKwh = Math.round(annualGenerationKwh / 12);
 
   const billingCalc = computeNetBillingAnnualSavings({
     monthlyKwh: core.monthlyKwh,
@@ -1072,6 +1074,11 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     siteLocation: input.siteLocation ?? null,
     monthlyGenerationKwh,
     annualGenerationKwh,
+    annualDegradationRatePct: Number((ANNUAL_DEGRADATION_RATE * 100).toFixed(1)),
+    effectiveTariffJodPerKwh:
+      core.monthlyKwh > 0
+        ? Number((core.monthlyBillJod / core.monthlyKwh).toFixed(3))
+        : 0,
     monthlySavingsJod,
     postSolarMonthlyBillJod,
     paybackWholeYears: adjustedWholeYears,

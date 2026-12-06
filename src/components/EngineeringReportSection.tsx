@@ -32,7 +32,7 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                 احصل على الدراسة الهندسية والمالية الكاملة لسطحك
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-6">
-                يعتمد التقرير المفصل على نفس المعادلات الأردنية الدقيقة لبناء تحليل مالي وهندسي شامل قبل التعاقد مع أي شركة تركيب، مع محاكاة تغير التعرفة وتوجيه الألواح.
+                يعتمد التقرير المفصل على تقديرات هندسية عالية الدقة وفق المعادلات الأردنية لبناء تحليل مالي وهندسي شامل قبل التعاقد والكشف الميداني النهائي، مع محاكاة تغير التعرفة وتوجيه الألواح ومعامل الأداء (PR).
               </p>
 
               {/* Dynamic Preview Metrics for current calculation */}

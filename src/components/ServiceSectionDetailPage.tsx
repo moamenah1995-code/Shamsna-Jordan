@@ -21,6 +21,9 @@ const StandaloneSolarCalculatorPage = lazy(() =>
 const SolarBosComponentsGuide = lazy(() =>
   import('./SolarBosComponentsGuide').then((m) => ({ default: m.SolarBosComponentsGuide }))
 );
+const MethodologyPage = lazy(() =>
+  import('./MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
+);
 
 interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
@@ -137,6 +140,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             onTabChange={onTabChange}
             onOpenLeadModal={onOpenLeadModal}
             onOpenReportModal={onOpenReportModal}
+            onOpenMethodology={() => onSelectService('methodology')}
             isReportUnlocked={isReportUnlocked}
             reportClientName={reportClientName}
           />
@@ -198,6 +202,16 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         {serviceId === 'news' && <SolarNewsSection />}
 
         {serviceId === 'faq' && <FaqSection activeSeoPage={null} />}
+
+        {serviceId === 'methodology' && (
+          <Suspense fallback={<SectionFallback />}>
+            <MethodologyPage
+              input={input}
+              result={result}
+              onOpenCalculator={() => onSelectService('calculator')}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

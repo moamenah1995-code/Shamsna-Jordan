@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import {
@@ -145,7 +146,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               المحرك الحسابي المطوّر للقطاعات الأردنية (منزلي، تجاري، وصناعي)
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-              محرك مستقل بالكامل لحساب شرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار بطاقة المواصفات الهندسية وتقرير الجدوى.
+              محرك مستقل لإعداد تقديرات هندسية عالية الدقة لشرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار بطاقة المواصفات الهندسية تمهيداً للكشف الميداني.
             </p>
           </div>
 
@@ -623,6 +624,93 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     </div>
                     <div className="text-slate-500">توفير سنوي بيئي</div>
                   </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 space-y-3 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    معامل الأداء <strong className="text-slate-900">Performance Ratio (PR)</strong>:{' '}
+                    <strong className="font-mono-num text-emerald-700">81% (0.81)</strong>{' '}
+                    <span className="text-slate-500">(النطاق القياسي: 75% / 80% / 85%)</span>
+                  </span>
+                  <span>
+                    مصدر بيانات الإشعاع:{' '}
+                    <strong className="font-mono-num text-slate-800">
+                      PVGIS 5.3 / Global Solar Atlas ({result.governorate.psh} PSH)
+                    </strong>
+                  </span>
+                </div>
+
+                {/* Annual Energy Equation + Parameters + Link to Methodology */}
+                <div className="bg-slate-900 text-white rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2" dir="ltr">
+                  <span className="font-mono-num font-extrabold text-amber-400">
+                    Energy = kWp × PSH × 365 × PR
+                  </span>
+                  <span className="font-mono-num text-slate-200">
+                    {result.systemSizeKwp} × {result.governorate.psh} × 365 × 0.81 ={' '}
+                    <strong className="text-emerald-400">{formatNum(result.annualGenerationKwh)} kWh/yr</strong>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5">
+                    <span className="text-emerald-900 font-semibold block">معامل الأداء (PR)</span>
+                    <strong className="font-mono-num text-emerald-700">81% (0.81)</strong>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                    <span className="text-slate-500 block">PSH المستخدمة</span>
+                    <strong className="font-mono-num text-slate-900">{result.governorate.psh} ساعة/يوم</strong>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                    <span className="text-slate-500 block">معدل التدهور</span>
+                    <strong className="font-mono-num text-slate-900">0.5% سنوياً</strong>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                    <span className="text-slate-500 block">سعر الكهرباء المستخدم</span>
+                    <strong className="font-mono-num text-slate-900">
+                      {Math.round(result.effectiveTariffRateJod * 1000)} فلس/kWh
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-right border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                        <th className="py-2 px-3 font-bold">المقارنة المباشرة</th>
+                        <th className="py-2 px-3 font-bold text-rose-700">بدون شمسي</th>
+                        <th className="py-2 px-3 font-bold text-emerald-800">مع شمسي (قيمة بعد التركيب)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      <tr>
+                        <td className="py-2 px-3 font-medium text-slate-700">فاتورة سنوية</td>
+                        <td className="py-2 px-3 font-mono-num font-bold text-rose-700">
+                          {formatNum(result.monthlyBillJod * 12)} د.أ/سنة
+                        </td>
+                        <td className="py-2 px-3 font-mono-num font-extrabold text-emerald-700">
+                          {formatNum(result.postSolarMonthlyBillJod * 12)} د.أ/سنة (توفير +{formatNum(result.annualSavingsJod)} د.أ)
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs text-slate-700 leading-relaxed">
+                  <strong className="text-slate-900">تقدير هندسي عالي الدقة وليس قيمة نهائية:</strong>{' '}
+                  تم احتساب النتائج وفق معامل الأداء{' '}
+                  <strong className="font-mono-num text-slate-900">(Performance Ratio) البالغ 81%</strong>{' '}
+                  (ضمن النطاق 75%–85%)، وتُعتمد القيم النهائية بعد الكشف الميداني للموقع.
+                </div>
+
+                <div className="flex justify-end">
+                  <Link
+                    to="/services/methodology"
+                    className="text-xs font-extrabold text-amber-700 hover:text-slate-900 underline underline-offset-4"
+                  >
+                    كيف نحسب النتائج؟ عرض جميع المعادلات الهندسية
+                  </Link>
                 </div>
               </div>
             </div>

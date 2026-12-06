@@ -455,7 +455,10 @@ function AppContent() {
             <Route
               path="/"
               element={
-                <HomeOverviewPage onEnterServices={handleNavigateServices} />
+                <HomeOverviewPage
+                  onStartCalculator={() => handleNavigateServiceSection('calculator')}
+                  onEnterServices={handleNavigateServices}
+                />
               }
             />
 
@@ -503,6 +506,11 @@ function AppContent() {
             <Route
               path="/engineer"
               element={<Navigate to="/services/engineer" replace />}
+            />
+
+            <Route
+              path="/methodology"
+              element={<Navigate to="/services/methodology" replace />}
             />
 
             <Route

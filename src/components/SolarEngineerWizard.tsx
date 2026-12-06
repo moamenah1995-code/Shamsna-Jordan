@@ -1026,12 +1026,14 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                     </strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">ساعات الذروة ({result.governorate.nameAr} PSH):</span>
+                    <span className="text-slate-500">ساعات الذروة ({result.governorate.nameAr} · PVGIS 5.3):</span>
                     <strong className="font-mono-num">{result.governorate.psh} ساعة/يوم</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">معامل الأداء الفعلي (PR):</span>
-                    <strong className="font-mono-num">{result.performanceRatio}</strong>
+                    <span className="text-slate-500">معامل الأداء Performance Ratio (PR):</span>
+                    <strong className="font-mono-num text-emerald-700">
+                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%)
+                    </strong>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500">فواقد الظلال المعتمدة (2D/3D):</span>

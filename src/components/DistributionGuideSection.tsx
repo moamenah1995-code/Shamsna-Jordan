@@ -101,6 +101,9 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
                 اختر أي محافظة لتحديث الحسابات والنتائج في الحاسبة أعلاه مباشرة
               </p>
             </div>
+            <div className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 self-start sm:self-auto">
+              مصدر بيانات الإشعاع: <span className="font-mono-num font-bold text-slate-900">PVGIS 5.3 / Global Solar Atlas</span>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">

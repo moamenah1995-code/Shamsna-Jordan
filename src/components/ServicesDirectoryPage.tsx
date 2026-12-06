@@ -1,11 +1,38 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Cable,
+  Calculator,
+  Compass,
+  FileText,
+  HelpCircle,
+  Newspaper,
+  Sigma,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { SITE_SERVICES, SiteServiceId } from '../data/siteServices';
 
 interface ServicesDirectoryPageProps {
   onSelectService: (serviceId: SiteServiceId) => void;
   onBackHome: () => void;
 }
+
+const SERVICE_ICONS: Record<
+  SiteServiceId,
+  React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+> = {
+  calculator: Calculator,
+  engineer: Compass,
+  'pro-calculator': SlidersHorizontal,
+  'bos-components': Cable,
+  report: FileText,
+  distribution: Building2,
+  news: Newspaper,
+  faq: HelpCircle,
+  methodology: Sigma,
+};
 
 export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
   onSelectService,
@@ -34,15 +61,16 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
               أقسام وخدمات منصة شمسنا الأردن
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              اختر القسم الذي تحتاجه لعرض أدواته التفاعلية ومعلوماته التفصيلية.
+              اختر القسم المطلوب لفتح الأدوات التفاعلية والمواصفات الهندسية مباشرة.
             </p>
           </div>
         </div>
 
-        {/* Asymmetric Editorial Grid of Services */}
+        {/* Asymmetric Editorial Grid of Services with Functional Icons */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
           {SITE_SERVICES.map((service) => {
             const spanClass = service.featured ? 'lg:col-span-6' : 'lg:col-span-4';
+            const Icon = SERVICE_ICONS[service.id];
             return (
               <button
                 key={service.id}
@@ -50,23 +78,32 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
                 onClick={() => onSelectService(service.id)}
                 className={`${spanClass} group text-right bg-white border border-slate-200 hover:border-slate-900 rounded-2xl p-6 flex flex-col justify-between gap-5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600`}
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono-num font-bold text-amber-700">
-                      {service.orderLabel}.
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 group-hover:bg-amber-400 group-hover:text-slate-950 group-hover:border-amber-400 transition-colors shrink-0">
+                        <Icon className="w-4.5 h-4.5" aria-hidden />
+                      </div>
+                      <span className="font-mono-num text-xs font-bold text-amber-700">
+                        {service.orderLabel}.
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-500 truncate">
+                      {service.capabilitiesLineAr}
                     </span>
-                    <span className="text-slate-500 truncate">{service.capabilitiesLineAr}</span>
                   </div>
 
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
                     {service.titleAr}
                   </h2>
 
-                  <p className="text-sm text-slate-600 leading-relaxed">{service.summaryAr}</p>
+                  <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
+                    {service.summaryAr}
+                  </p>
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-900">
-                  <span className="text-slate-500 font-medium">{service.outcomeAr}</span>
+                  <span className="text-slate-500 font-medium truncate">{service.outcomeAr}</span>
                   <span className="inline-flex items-center gap-1.5 text-amber-700 group-hover:translate-x-[-2px] transition-transform whitespace-nowrap shrink-0">
                     <span>عرض القسم</span>
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />

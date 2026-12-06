@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   BatteryCharging,
   Building2,
   Cable,
@@ -75,6 +77,7 @@ interface SolarCalculatorProps {
   onTabChange: (tab: CalculatorResultTab) => void;
   onOpenLeadModal: () => void;
   onOpenReportModal: () => void;
+  onOpenMethodology?: () => void;
   initialGovernorate?: Governorate;
   isReportUnlocked?: boolean;
   reportClientName?: string;
@@ -88,6 +91,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   onTabChange,
   onOpenLeadModal,
   onOpenReportModal,
+  onOpenMethodology,
   initialGovernorate,
   isReportUnlocked = false,
   reportClientName,
@@ -225,9 +229,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               صمّم منظومتك الشمسية حسب فاتورتك ونظام المحاسبة
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 tabular-nums">
-            PR الفعلي = {result.performanceRatio} · ألواح {input.panelWattage}W ·{' '}
-            {result.billingScheme === 'net_billing' ? 'صافي الفوترة' : 'صافي القياس'}
+          <p className="text-xs sm:text-sm text-slate-600 font-mono-num">
+            PR = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · PVGIS 5.3 / Global Solar Atlas
           </p>
         </div>
 
@@ -929,21 +932,172 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
                   </div>
 
-                  {/* Inverter DC/AC Ratio & Tiered Cost Breakdown Strip */}
-                  <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                    <span>
-                      العاكس:{' '}
-                      <strong className="font-mono-num text-slate-900">
-                        {result.inverterCapacityKw} kW ({result.isThreePhaseSystem ? '3 فاز (3-Phase)' : '1 فاز'})
+                  {/* Inverter DC/AC Ratio, Performance Ratio & Irradiance Source Strip */}
+                  <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2 text-[11px] text-slate-600">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        العاكس:{' '}
+                        <strong className="font-mono-num text-slate-900">
+                          {result.inverterCapacityKw} kW ({result.isThreePhaseSystem ? '3 فاز (3-Phase)' : '1 فاز'})
+                        </strong>{' '}
+                        · تحميل <strong className="font-mono-num text-slate-800">DC/AC = {result.dcAcRatio}</strong>
+                      </span>
+                      <span className="font-mono-num">
+                        التسعير المتدرج: <strong className="text-slate-900">{result.baseRatePerKwpJod} د.أ/kWp</strong>
+                        {result.gridConnectionFeeJod > 0 && (
+                          <> · رسوم معاملات وعدّاد: <strong className="text-slate-900">{result.gridConnectionFeeJod} د.أ</strong></>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100/80 text-slate-600">
+                      <span>
+                        معامل الأداء <strong className="text-slate-900">Performance Ratio (PR)</strong>:{' '}
+                        <strong className="font-mono-num text-emerald-700">
+                          {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                        </strong>{' '}
+                        <span className="text-slate-500">(النطاق القياسي: 75% / 80% / 85%)</span>
+                      </span>
+                      <span>
+                        مصدر بيانات الإشعاع:{' '}
+                        <strong className="font-mono-num text-slate-800">PVGIS 5.3 / Global Solar Atlas</strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Transparent Annual Energy Formula + PSH / Degradation / Tariff + Without vs With Solar Table */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                        معادلة الإنتاج والافتراضات المستخدمة في الحساب
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        شفافية كاملة للمدخلات الفيزيائية والتسعيرة المعتمدة في تقديرك
+                      </p>
+                    </div>
+                    {onOpenMethodology ? (
+                      <button
+                        type="button"
+                        onClick={onOpenMethodology}
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                      >
+                        <span>كيف نحسب النتائج؟ (شرح المعادلات)</span>
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <Link
+                        to="/services/methodology"
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap"
+                      >
+                        <span>كيف نحسب النتائج؟ (شرح المعادلات)</span>
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                    )}
+                  </div>
+
+                  {/* Annual Energy Equation Box */}
+                  <div
+                    dir="ltr"
+                    className="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-400">
+                      Energy = kWp × PSH × 365 × PR
+                    </div>
+                    <div className="font-mono-num text-xs text-slate-200">
+                      {formatNumber(result.systemSizeKwp, 1)} × {formatNumber(result.governorate.psh, 1)} × 365 × {result.performanceRatio} ={' '}
+                      <strong className="text-emerald-400">{formatJod(result.annualGenerationKwh)} kWh/yr</strong>
+                    </div>
+                  </div>
+
+                  {/* 4 Explicit Core Parameters: PR, PSH, Degradation, Electricity Tariff */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
+                      <div className="text-emerald-900 font-semibold">معامل الأداء (Performance Ratio)</div>
+                      <div className="font-mono-num font-extrabold text-emerald-700 text-sm mt-0.5">
+                        {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                      </div>
+                      <div className="text-[11px] text-emerald-800/80 mt-0.5">
+                        قياسي 75%–85% (افتراضي 81%)
+                      </div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      <div className="text-slate-500">PSH المستخدمة ({result.governorate.nameAr})</div>
+                      <div className="font-mono-num font-extrabold text-slate-900 text-sm mt-0.5">
+                        {formatNumber(result.governorate.psh, 1)} ساعة/يوم
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">PVGIS 5.3 / Solar Atlas</div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      <div className="text-slate-500">معدل التدهور السنوي</div>
+                      <div className="font-mono-num font-extrabold text-slate-900 text-sm mt-0.5">
+                        {formatNumber(result.annualDegradationRatePct, 1)}% سنوياً
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        سنة 25: {formatNumber(result.year25EfficiencyPct, 1)}%
+                      </div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      <div className="text-slate-500">سعر الكهرباء المستخدم</div>
+                      <div className="font-mono-num font-extrabold text-slate-900 text-sm mt-0.5">
+                        {Math.round(result.effectiveTariffJodPerKwh * 1000)} فلس/kWh
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        تصدير {Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Comparison Table: بدون شمسي vs مع شمسي */}
+                  <div className="overflow-x-auto pt-1">
+                    <table className="w-full text-xs sm:text-sm text-right border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                          <th className="py-2.5 px-3 font-bold">المقارنة المباشرة</th>
+                          <th className="py-2.5 px-3 font-bold text-rose-700">بدون شمسي</th>
+                          <th className="py-2.5 px-3 font-bold text-emerald-800">مع شمسي (قيمة بعد التركيب)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        <tr>
+                          <td className="py-2.5 px-3 font-medium text-slate-700">فاتورة شهرية</td>
+                          <td className="py-2.5 px-3 font-mono-num font-bold text-rose-700">
+                            {formatNumber(result.monthlyBillJod, 1)} د.أ
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-num font-extrabold text-emerald-700">
+                            {formatNumber(result.postSolarMonthlyBillJod, 1)} د.أ
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-3 font-medium text-slate-700">فاتورة سنوية</td>
+                          <td className="py-2.5 px-3 font-mono-num font-bold text-rose-700">
+                            {formatJod(result.monthlyBillJod * 12)} د.أ/سنة
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-num font-extrabold text-emerald-700">
+                            {formatJod(result.postSolarMonthlyBillJod * 12)} د.أ/سنة{' '}
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              (توفير +{formatJod(result.annualSavingsJod)} د.أ/سنة)
+                            </span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* High-Precision Engineering Estimate Notice (Not Final Value) */}
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+                    <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <strong className="text-slate-900">
+                        تقدير هندسي عالي الدقة وليس قيمة نهائية:
                       </strong>{' '}
-                      · تحميل <strong className="font-mono-num text-slate-800">DC/AC = {result.dcAcRatio}</strong>
-                    </span>
-                    <span className="font-mono-num">
-                      التسعير المتدرج: <strong className="text-slate-900">{result.baseRatePerKwpJod} د.أ/kWp</strong>
-                      {result.gridConnectionFeeJod > 0 && (
-                        <> · رسوم معاملات وعدّاد: <strong className="text-slate-900">{result.gridConnectionFeeJod} د.أ</strong></>
-                      )}
-                    </span>
+                      تعتمد النتائج على معامل الأداء{' '}
+                      <strong className="font-mono-num text-slate-900">
+                        (Performance Ratio) البالغ {Math.round(result.performanceRatio * 100)}%
+                      </strong>{' '}
+                      وبيانات الإشعاع لمحافظة {result.governorate.nameAr}؛ ويُعتمد التصميم النهائي والسعر والكميات بعد الكشف الميداني للسطح والعداد الكهربائي.
+                    </div>
                   </div>
                 </div>
 
