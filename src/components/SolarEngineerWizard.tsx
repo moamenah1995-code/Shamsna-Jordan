@@ -12,6 +12,7 @@ import {
   Compass,
   Copy,
   Cpu,
+  ExternalLink,
   Factory,
   FileCheck2,
   FileText,
@@ -1774,6 +1775,9 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                             <div className="text-slate-600">
                               {bat.cycleLife} دورة · ضمان {bat.warrantyYears}س
                             </div>
+                            {bat.ipRatingAr && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">{bat.ipRatingAr}</div>
+                            )}
                           </td>
                           <td className="py-3 px-3 font-mono-num">
                             <div className="font-bold text-slate-900">{bat.jordanPriceRangeAr}</div>
@@ -1786,7 +1790,20 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                             <div className="text-[11px] text-slate-600 mt-0.5">{bat.compatibilityAr}</div>
                             <div className="text-[11px] text-slate-500 mt-0.5">{bat.coolingAndBalancingAr}</div>
                           </td>
-                          <td className="py-3 px-3 max-w-xs text-slate-700">{bat.verdictAr}</td>
+                          <td className="py-3 px-3 max-w-xs text-slate-700 space-y-1.5">
+                            <div>{bat.verdictAr}</div>
+                            {bat.officialDatasheetUrl && (
+                              <a
+                                href={bat.officialDatasheetUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 hover:text-amber-950 hover:underline"
+                              >
+                                <span>Datasheet الرسمي</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              </a>
+                            )}
+                          </td>
                           <td className="py-3 px-3 text-center">
                             <button
                               type="button"

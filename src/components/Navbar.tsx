@@ -1,29 +1,32 @@
 import React from 'react';
+import type { SiteServiceId } from '../data/siteServices';
 
 interface NavbarProps {
   onOpenLeadModal: () => void;
-  onOpenRoofMapTab: () => void;
   onNavigateHome: () => void;
-  onNavigateEngineer: () => void;
-  onNavigateProCalculator: () => void;
-  onNavigateSection: (sectionId: string) => void;
+  onNavigateServices: () => void;
+  onNavigateServiceSection: (serviceId: SiteServiceId) => void;
+  currentPath?: string;
+  activeServiceId?: SiteServiceId | null;
   isEngineerRoute?: boolean;
   isProCalculatorRoute?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenLeadModal,
-  onOpenRoofMapTab,
   onNavigateHome,
-  onNavigateEngineer,
-  onNavigateProCalculator,
-  onNavigateSection,
+  onNavigateServices,
+  onNavigateServiceSection,
+  currentPath = '/',
+  activeServiceId = null,
   isEngineerRoute = false,
-  isProCalculatorRoute = false,
 }) => {
+  const isHome = currentPath === '/';
+  const isServicesRoot = currentPath === '/services';
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single text element wordmark */}
         <a
           href="/"
@@ -42,58 +45,68 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600"
         >
           <a
-            href="#calculator"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateSection('calculator');
-            }}
-            className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
-          >
-            الحاسبة الفورية
-          </a>
-          <a
-            href="/pro-calculator"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateProCalculator();
+              onNavigateHome();
             }}
             className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              isProCalculatorRoute ? 'text-amber-700 font-bold underline underline-offset-8' : ''
+              isHome ? 'text-amber-700 font-bold underline underline-offset-8' : ''
             }`}
           >
-            الحاسبة المطوّرة
+            الرئيسية
           </a>
           <a
-            href="/engineer"
+            href="/services"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateEngineer();
+              onNavigateServices();
+            }}
+            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
+              isServicesRoot ? 'text-amber-700 font-bold underline underline-offset-8' : ''
+            }`}
+          >
+            خدمات الموقع
+          </a>
+          <a
+            href="/services/calculator"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('calculator');
+            }}
+            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
+              activeServiceId === 'calculator'
+                ? 'text-amber-700 font-bold underline underline-offset-8'
+                : ''
+            }`}
+          >
+            الحاسبة الشمسية
+          </a>
+          <a
+            href="/services/engineer"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('engineer');
             }}
             className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
               isEngineerRoute ? 'text-amber-700 font-bold underline underline-offset-8' : ''
             }`}
           >
-            نظام المهندس الشمسي
+            نظام المهندس
           </a>
           <a
-            href="#site-analyzer"
+            href="/services/news"
             onClick={(e) => {
               e.preventDefault();
-              onOpenRoofMapTab();
+              onNavigateServiceSection('news');
             }}
-            className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
+            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
+              activeServiceId === 'news'
+                ? 'text-amber-700 font-bold underline underline-offset-8'
+                : ''
+            }`}
           >
-            تحليل السطح والخريطة
-          </a>
-          <a
-            href="#engineering-report"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateSection('engineering-report');
-            }}
-            className="hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0"
-          >
-            التقرير المفصل
+            أخبار الشمس
           </a>
         </nav>
 
@@ -112,35 +125,49 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Compact single-line mobile navigation strip */}
       <nav
         aria-label="التنقل السريع للجوال"
-        className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600"
+        className="md:hidden border-t border-slate-100 px-4 py-1.5 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600"
       >
         <a
-          href="#calculator"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
-            onNavigateSection('calculator');
-          }}
-          className="hover:text-slate-900 whitespace-nowrap shrink-0"
-        >
-          الحاسبة الفورية
-        </a>
-        <a
-          href="/pro-calculator"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateProCalculator();
+            onNavigateHome();
           }}
           className={`whitespace-nowrap shrink-0 ${
-            isProCalculatorRoute ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+            isHome ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
           }`}
         >
-          الحاسبة المطوّرة
+          الرئيسية
         </a>
         <a
-          href="/engineer"
+          href="/services"
           onClick={(e) => {
             e.preventDefault();
-            onNavigateEngineer();
+            onNavigateServices();
+          }}
+          className={`whitespace-nowrap shrink-0 ${
+            isServicesRoot ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+          }`}
+        >
+          خدمات الموقع
+        </a>
+        <a
+          href="/services/calculator"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('calculator');
+          }}
+          className={`whitespace-nowrap shrink-0 ${
+            activeServiceId === 'calculator' ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+          }`}
+        >
+          الحاسبة الشمسية
+        </a>
+        <a
+          href="/services/engineer"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('engineer');
           }}
           className={`whitespace-nowrap shrink-0 ${
             isEngineerRoute ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
@@ -149,22 +176,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           نظام المهندس
         </a>
         <a
-          href="#site-analyzer"
+          href="/services/news"
           onClick={(e) => {
             e.preventDefault();
-            onOpenRoofMapTab();
+            onNavigateServiceSection('news');
           }}
-          className="hover:text-slate-900 whitespace-nowrap shrink-0"
-        >
-          تحليل السطح
-        </a>
-        <a
-          href="#solar-news"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateSection('solar-news');
-          }}
-          className="hover:text-slate-900 whitespace-nowrap shrink-0"
+          className={`whitespace-nowrap shrink-0 ${
+            activeServiceId === 'news' ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+          }`}
         >
           أخبار الشمس
         </a>

@@ -15,12 +15,16 @@ import { EngineeringTrustSection } from './components/EngineeringTrustSection';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
+import { HomeOverviewPage } from './components/HomeOverviewPage';
 import { Navbar } from './components/Navbar';
 import { SEOHead } from './components/SEOHead';
+import { ServiceSectionDetailPage } from './components/ServiceSectionDetailPage';
+import { ServicesDirectoryPage } from './components/ServicesDirectoryPage';
 import { SolarAdvisorChat } from './components/SolarAdvisorChat';
 import { CalculatorResultTab, SolarCalculator } from './components/SolarCalculator';
 import { SolarNewsSection } from './components/SolarNewsSection';
 import { JORDAN_SOLAR_FAQS } from './data/jordanSolarData';
+import { SiteServiceId, findSiteServiceById } from './data/siteServices';
 import {
   DEFAULT_SEO_META,
   GOVERNORATE_SEO_PAGES,
@@ -41,14 +45,6 @@ const LeadQuoteModal = lazy(() =>
 const GovernorateLandingPage = lazy(() =>
   import('./components/GovernorateLandingPage').then((m) => ({
     default: m.GovernorateLandingPage,
-  }))
-);
-const SolarEngineerWizard = lazy(() =>
-  import('./components/SolarEngineerWizard').then((m) => ({ default: m.SolarEngineerWizard }))
-);
-const StandaloneSolarCalculatorPage = lazy(() =>
-  import('./features/standaloneSolarSystem/StandaloneSolarCalculatorPage').then((m) => ({
-    default: m.StandaloneSolarCalculatorPage,
   }))
 );
 
@@ -240,33 +236,54 @@ function AppContent() {
     }
   }, [location.hash, location.pathname]);
 
-  const isEngineerRoute = location.pathname === '/engineer';
-  const isProCalculatorRoute = location.pathname === '/pro-calculator';
+  const isServicesDirectoryRoute = location.pathname === '/services';
+  const activeServiceId = location.pathname.startsWith('/services/')
+    ? findSiteServiceById(location.pathname.replace('/services/', '').split('/')[0])?.id ?? null
+    : null;
+
+  const isEngineerRoute =
+    location.pathname === '/engineer' || activeServiceId === 'engineer';
+  const isProCalculatorRoute =
+    location.pathname === '/pro-calculator' || activeServiceId === 'pro-calculator';
   const isCityLandingRoute = location.pathname.startsWith('/solar/');
 
-  const headTitle = isProCalculatorRoute
-    ? 'الحاسبة الحسابية والهندسية المستقلة للطاقة الشمسية | شمسنا الأردن'
-    : isEngineerRoute
-      ? 'نظام المهندس المختص لتصميم وتركيب الطاقة الشمسية في الأردن | شمسنا الأردن'
-      : activeSeoPage
-        ? activeSeoPage.metaTitle
-        : DEFAULT_SEO_META.metaTitle;
+  const activeServiceMeta = activeServiceId ? findSiteServiceById(activeServiceId) : null;
 
-  const headDescription = isProCalculatorRoute
-    ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
-    : isEngineerRoute
-      ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
-      : activeSeoPage
-        ? activeSeoPage.metaDescription
-        : DEFAULT_SEO_META.metaDescription;
+  const headTitle = activeServiceMeta
+    ? `${activeServiceMeta.titleAr} | شمسنا الأردن`
+    : isServicesDirectoryRoute
+      ? 'أقسام وخدمات الموقع | شمسنا الأردن'
+      : isProCalculatorRoute
+        ? 'الحاسبة الحسابية والهندسية المستقلة للطاقة الشمسية | شمسنا الأردن'
+        : isEngineerRoute
+          ? 'نظام المهندس المختص لتصميم وتركيب الطاقة الشمسية في الأردن | شمسنا الأردن'
+          : activeSeoPage
+            ? activeSeoPage.metaTitle
+            : DEFAULT_SEO_META.metaTitle;
 
-  const headCanonicalPath = isProCalculatorRoute
-    ? '/pro-calculator'
-    : isEngineerRoute
-      ? '/engineer'
-      : activeSeoPage
-        ? activeSeoPage.path
-        : '/';
+  const headDescription = activeServiceMeta
+    ? activeServiceMeta.summaryAr
+    : isServicesDirectoryRoute
+      ? 'اختر القسم المطلوب في منصة شمسنا الأردن: الحاسبة الفورية، جدول الصيانة، نظام المهندس، التقارير الهندسية، دليل شركات التوزيع، والأخبار اليومية.'
+      : isProCalculatorRoute
+        ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
+        : isEngineerRoute
+          ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
+          : activeSeoPage
+            ? activeSeoPage.metaDescription
+            : DEFAULT_SEO_META.metaDescription;
+
+  const headCanonicalPath = activeServiceId
+    ? `/services/${activeServiceId}`
+    : isServicesDirectoryRoute
+      ? '/services'
+      : isProCalculatorRoute
+        ? '/pro-calculator'
+        : isEngineerRoute
+          ? '/engineer'
+          : activeSeoPage
+            ? activeSeoPage.path
+            : '/';
 
   const headFaqs = useMemo(
     () =>
@@ -316,47 +333,18 @@ function AppContent() {
     [navigate]
   );
 
-  const handleNavigateEngineer = useCallback(() => {
-    navigate('/engineer');
+  const handleNavigateServices = useCallback(() => {
+    navigate('/services');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigate]);
 
-  const handleNavigateProCalculator = useCallback(() => {
-    navigate('/pro-calculator');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigate]);
-
-  const handleNavigateSection = useCallback(
-    (sectionId: string) => {
-      if (location.pathname === '/engineer' || location.pathname === '/pro-calculator') {
-        navigate('/');
-        setTimeout(() => {
-          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-        }, 80);
-      } else {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-      }
+  const handleNavigateServiceSection = useCallback(
+    (serviceId: SiteServiceId) => {
+      navigate(`/services/${serviceId}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [location.pathname, navigate]
+    [navigate]
   );
-
-  const handleOpenRoofMapTab = useCallback(() => {
-    if (location.pathname === '/engineer' || location.pathname === '/pro-calculator') {
-      navigate('/');
-      setTimeout(() => {
-        setActiveTab('roof_map');
-        setTimeout(() => {
-          document.getElementById('site-analyzer')?.scrollIntoView({ behavior: 'smooth' });
-        }, 60);
-      }, 60);
-      return;
-    }
-    setActiveTab('roof_map');
-    setTimeout(() => {
-      const el = document.getElementById('site-analyzer');
-      el?.scrollIntoView({ behavior: 'smooth' });
-    }, 50);
-  }, [location.pathname, navigate]);
 
   const handleUnlockPremiumReport = useCallback(
     async (enteredCode: string): Promise<boolean> => {
@@ -453,11 +441,11 @@ function AppContent() {
 
         <Navbar
           onOpenLeadModal={() => setIsLeadModalOpen(true)}
-          onOpenRoofMapTab={handleOpenRoofMapTab}
           onNavigateHome={() => handleNavigateSeoPath('/')}
-          onNavigateEngineer={handleNavigateEngineer}
-          onNavigateProCalculator={handleNavigateProCalculator}
-          onNavigateSection={handleNavigateSection}
+          onNavigateServices={handleNavigateServices}
+          onNavigateServiceSection={handleNavigateServiceSection}
+          currentPath={location.pathname}
+          activeServiceId={activeServiceId}
           isEngineerRoute={isEngineerRoute}
           isProCalculatorRoute={isProCalculatorRoute}
         />
@@ -467,16 +455,29 @@ function AppContent() {
             <Route
               path="/"
               element={
-                <>
-                  <HeroSection
-                    onScrollToCalculator={scrollToCalculator}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                    activeSeoPage={null}
-                    onNavigateSeoPath={handleNavigateSeoPath}
-                    onNavigateEngineer={handleNavigateEngineer}
-                  />
+                <HomeOverviewPage onEnterServices={handleNavigateServices} />
+              }
+            />
 
-                  <SolarCalculator
+            <Route
+              path="/services"
+              element={
+                <ServicesDirectoryPage
+                  onSelectService={handleNavigateServiceSection}
+                  onBackHome={() => handleNavigateSeoPath('/')}
+                />
+              }
+            />
+
+            <Route
+              path="/services/:sectionId"
+              element={
+                activeServiceId ? (
+                  <ServiceSectionDetailPage
+                    serviceId={activeServiceId}
+                    onSelectService={handleNavigateServiceSection}
+                    onBackToServices={handleNavigateServices}
+                    onBackHome={() => handleNavigateSeoPath('/')}
                     input={input}
                     onChangeInput={handleChangeInput}
                     result={result}
@@ -484,57 +485,24 @@ function AppContent() {
                     onTabChange={setActiveTab}
                     onOpenLeadModal={() => setIsLeadModalOpen(true)}
                     onOpenReportModal={() => setIsReportModalOpen(true)}
+                    onNavigateSeoPath={handleNavigateSeoPath}
                     isReportUnlocked={isPremiumUnlocked}
                     reportClientName={reportPersonalization.customerName || undefined}
                   />
-
-                  <EngineeringReportSection
-                    result={result}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                  />
-
-                  <EngineeringTrustSection
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                  />
-
-                  <DistributionGuideSection
-                    selectedGovernorateId={input.governorateId}
-                    onSelectGovernorate={(govId) => handleChangeInput({ governorateId: govId })}
-                    onNavigateSeoPath={handleNavigateSeoPath}
-                  />
-
-                  <SolarNewsSection />
-
-                  <FaqSection activeSeoPage={null} />
-                </>
+                ) : (
+                  <Navigate to="/services" replace />
+                )
               }
             />
 
             <Route
               path="/pro-calculator"
-              element={
-                <Suspense fallback={<RouteLoadingFallback />}>
-                  <StandaloneSolarCalculatorPage
-                    onBackHome={() => handleNavigateSeoPath('/')}
-                  />
-                </Suspense>
-              }
+              element={<Navigate to="/services/pro-calculator" replace />}
             />
 
             <Route
               path="/engineer"
-              element={
-                <Suspense fallback={<RouteLoadingFallback />}>
-                  <SolarEngineerWizard
-                    input={input}
-                    onChangeInput={handleChangeInput}
-                    result={result}
-                    onOpenLeadModal={() => setIsLeadModalOpen(true)}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                    onBackHome={() => handleNavigateSeoPath('/')}
-                  />
-                </Suspense>
-              }
+              element={<Navigate to="/services/engineer" replace />}
             />
 
             <Route
@@ -584,6 +552,8 @@ function AppContent() {
           onOpenLeadModal={() => setIsLeadModalOpen(true)}
           onOpenReportModal={() => setIsReportModalOpen(true)}
           onNavigateSeoPath={handleNavigateSeoPath}
+          onNavigateServiceSection={handleNavigateServiceSection}
+          onNavigateServices={handleNavigateServices}
           onUnlockPremiumReport={handleUnlockPremiumReport}
           isPremiumUnlocked={isPremiumUnlocked}
         />

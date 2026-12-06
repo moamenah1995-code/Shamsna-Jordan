@@ -12,11 +12,14 @@ import {
 } from 'lucide-react';
 import { GOVERNORATES_SEO } from '../data/governoratesSeoData';
 import { SYSTEM_COST_SEO_PAGES } from '../data/seoPages';
+import type { SiteServiceId } from '../data/siteServices';
 
 export interface FooterProps {
   onOpenLeadModal?: () => void;
   onOpenReportModal?: () => void;
   onNavigateSeoPath?: (path: string) => void;
+  onNavigateServices?: () => void;
+  onNavigateServiceSection?: (serviceId: SiteServiceId) => void;
   onUnlockPremiumReport?: (accessCode: string) => boolean | Promise<boolean>;
   isPremiumUnlocked?: boolean;
   externalModalOpen?: boolean;
@@ -29,6 +32,8 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenLeadModal,
   onOpenReportModal,
   onNavigateSeoPath,
+  onNavigateServices,
+  onNavigateServiceSection,
   onUnlockPremiumReport,
   isPremiumUnlocked = false,
   externalModalOpen,
@@ -208,32 +213,61 @@ export const Footer: React.FC<FooterProps> = ({
                 </Link>
               ))}
               <Link
-                to="/pro-calculator"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                to="/services"
+                onClick={(e) => {
+                  if (onNavigateServices) {
+                    e.preventDefault();
+                    onNavigateServices();
+                  } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
                 className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+              >
+                جميع خدمات الموقع
+              </Link>
+              <Link
+                to="/services/pro-calculator"
+                onClick={(e) => {
+                  if (onNavigateServiceSection) {
+                    e.preventDefault();
+                    onNavigateServiceSection('pro-calculator');
+                  } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                className="text-slate-300 hover:text-amber-400 transition-colors"
               >
                 الحاسبة المطوّرة المستقلة
               </Link>
               <Link
-                to="/engineer"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                to="/services/engineer"
+                onClick={(e) => {
+                  if (onNavigateServiceSection) {
+                    e.preventDefault();
+                    onNavigateServiceSection('engineer');
+                  } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
                 className="text-slate-300 hover:text-amber-400 transition-colors"
               >
                 نظام المهندس الشمسي
               </Link>
-              <a
-                href="/#solar-news"
+              <Link
+                to="/services/news"
                 onClick={(e) => {
-                  const el = document.getElementById('solar-news');
-                  if (el) {
+                  if (onNavigateServiceSection) {
                     e.preventDefault();
-                    el.scrollIntoView({ behavior: 'smooth' });
+                    onNavigateServiceSection('news');
+                  } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }
                 }}
                 className="text-slate-300 hover:text-amber-400 transition-colors"
               >
                 أخبار واكتشافات الطاقة الشمسية
-              </a>
+              </Link>
             </div>
           </div>
         </div>

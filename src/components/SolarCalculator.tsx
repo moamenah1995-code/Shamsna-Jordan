@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BatteryCharging,
   Building2,
+  Cable,
   Calculator,
   CheckCircle2,
   Factory,
@@ -17,6 +18,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sun,
+  Wrench,
   Zap,
 } from 'lucide-react';
 import {
@@ -48,10 +50,22 @@ const RoofShadingSimulator = lazy(() =>
 const FinancialProjectionsChart = lazy(() =>
   import('./FinancialProjectionsChart').then((m) => ({ default: m.FinancialProjectionsChart }))
 );
+const SolarMaintenanceSchedule = lazy(() =>
+  import('./SolarMaintenanceSchedule').then((m) => ({ default: m.SolarMaintenanceSchedule }))
+);
+const SolarBosComponentsGuide = lazy(() =>
+  import('./SolarBosComponentsGuide').then((m) => ({ default: m.SolarBosComponentsGuide }))
+);
 import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart';
 import { SolarPdfReport } from './SolarPdfReport';
 
-export type CalculatorResultTab = 'summary' | 'financial' | 'roof_map' | 'shading_sim';
+export type CalculatorResultTab =
+  | 'summary'
+  | 'financial'
+  | 'roof_map'
+  | 'shading_sim'
+  | 'maintenance'
+  | 'bos';
 
 interface SolarCalculatorProps {
   input: CalculatorInput;
@@ -714,14 +728,14 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             <div
               role="tablist"
               aria-label="أقسام نتائج التحليل الشمسي"
-              className="bg-white border border-slate-200 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+              className="bg-white border border-slate-200 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'summary'}
                 onClick={() => onTabChange('summary')}
-                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'summary'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -736,7 +750,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'financial'}
                 onClick={() => onTabChange('financial')}
-                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'financial'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -751,7 +765,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'roof_map'}
                 onClick={() => onTabChange('roof_map')}
-                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'roof_map'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -766,14 +780,44 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'shading_sim'}
                 onClick={() => onTabChange('shading_sim')}
-                className={`py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'shading_sim'
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <span className="truncate">محاكي الظلال 2D/3D</span>
+                <span className="truncate">محاكي الظلال</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'maintenance'}
+                onClick={() => onTabChange('maintenance')}
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'maintenance'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Wrench className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                <span className="truncate">جدول الصيانة</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'bos'}
+                onClick={() => onTabChange('bos')}
+                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'bos'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Cable className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <span className="truncate">مكونات النظام</span>
               </button>
             </div>
 
@@ -1338,8 +1382,41 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               </div>
             )}
 
+            {/* TAB 5: Governorate & Climate Periodic Maintenance Schedule */}
+            {activeTab === 'maintenance' && (
+              <div className="space-y-5">
+                <Suspense
+                  fallback={
+                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                      جاري توليد جدول الصيانة الدوري المخصص للمحافظة...
+                    </div>
+                  }
+                >
+                  <SolarMaintenanceSchedule input={input} result={result} />
+                </Suspense>
+                {renderConversionBar()}
+              </div>
+            )}
+
+            {/* TAB 6: Balance of System (BOS) Components & Jordan Market Specs */}
+            {activeTab === 'bos' && (
+              <div className="space-y-5">
+                <Suspense
+                  fallback={
+                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                      جاري تحميل دليل مكونات النظام التكميلية...
+                    </div>
+                  }
+                >
+                  <SolarBosComponentsGuide input={input} result={result} compact />
+                </Suspense>
+                {renderConversionBar()}
+              </div>
+            )}
+
             {/* Instant A4 PDF Engineering Summary Report */}
             <SolarPdfReport
+              input={input}
               result={result}
               clientName={reportClientName}
               governorateLabel={result.governorate.nameAr}

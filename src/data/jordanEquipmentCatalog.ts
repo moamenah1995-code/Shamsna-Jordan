@@ -81,6 +81,8 @@ export interface BatteryBrandSpec {
   costEfficiencyScore: number;
   tier: EquipmentTier;
   verdictAr: string;
+  ipRatingAr?: string;
+  officialDatasheetUrl?: string;
 }
 
 export interface LvVsHvComparisonRow {
@@ -423,6 +425,8 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     costEfficiencyScore: 9.7,
     tier: 'best_value',
     verdictAr: 'التوليفة المثالية والأفضل قيمةً للمنازل في الأردن (5–12 kW) مع عاكس Deye وضمان 10 سنوات',
+    ipRatingAr: 'IP20 (جداري / أرضي / Rack 19")',
+    officialDatasheetUrl: 'https://www.deyeess.com/product-item/se-g5-1-pro-b/',
   },
   {
     id: 'pylontech_us5000',
@@ -435,7 +439,7 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     moduleCapacitiesKwh: [4.8, 9.6, 14.4, 19.2],
     dodPct: 95,
     roundTripEfficiencyPct: 93,
-    cycleLife: 6000,
+    cycleLife: 8000,
     warrantyYears: 10,
     pricePerKwhJod: 200,
     jordanPriceRangeAr: '190 – 210 د.أ / kWh',
@@ -448,6 +452,8 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     costEfficiencyScore: 9.1,
     tier: 'flagship',
     verdictAr: 'المعيار الأكثر موثوقية وتوافقاً في فئة LV 48V وتمنح مرونة عالية للتوسعة المستقبلية',
+    ipRatingAr: 'IP20 (تركيب داخلي / Rack)',
+    officialDatasheetUrl: 'https://en.pylontech.com.cn/products/us5000',
   },
   {
     id: 'felicity_lifepo4',
@@ -498,6 +504,9 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     costEfficiencyScore: 8.1,
     tier: 'flagship',
     verdictAr: 'الأعلى انتشاراً وجودة في فئة الجهد العالي بالأردن؛ مثالية للفلل والممرات الداخلية التي تتطلب هدوءاً تاماً',
+    ipRatingAr: 'IP66 (خارجي وداخلي)',
+    officialDatasheetUrl:
+      'https://solar.huawei.com/dam/asset/view/cc3f55c9603845749334087ea716cc23.pdf',
   },
   {
     id: 'solax_triple_power',
@@ -523,6 +532,7 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     costEfficiencyScore: 8.5,
     tier: 'best_value',
     verdictAr: 'نظام عالي الجهد متين ومعتمد في المشاريع السكنية والتجارية بالأردن مع دعم محلي من Trust Energy',
+    ipRatingAr: 'IP65',
   },
   {
     id: 'byd_battery_box_hv',
@@ -533,7 +543,7 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     voltageClassAr: 'جهد عالي HV (200–512V)',
     nominalBusVoltageV: 380,
     moduleCapacitiesKwh: [5.1, 10.2, 16.6, 22.1],
-    dodPct: 95,
+    dodPct: 100,
     roundTripEfficiencyPct: 96,
     cycleLife: 6000,
     warrantyYears: 10,
@@ -548,6 +558,9 @@ export const JORDAN_BATTERIES_CATALOG: BatteryBrandSpec[] = [
     costEfficiencyScore: 8.3,
     tier: 'flagship',
     verdictAr: 'من أقوى بطاريات الجهد العالي عالمياً للمشاريع التجارية والشركات المرتبطة بعواكس SMA أو GoodWe HV',
+    ipRatingAr: 'IP55 (خارجي محمي أو داخلي)',
+    officialDatasheetUrl:
+      'https://bydbatterybox.com/uploads/downloads/241212_Datasheet_Battery-Box%20HVS_V1.4_EN-675a34b4e7bfb.pdf',
   },
   {
     id: 'gel_tubular_lead_acid',

@@ -9,12 +9,15 @@ import {
   Lock,
 } from 'lucide-react';
 import {
+  CalculatorInput,
   FullSolarFeasibilityResult,
   formatJod,
   formatNumber,
 } from '../utils/calculatorEngine';
+import { generateSolarMaintenancePlan } from '../utils/maintenanceSchedule';
 
 export interface SolarPdfReportProps {
+  input?: CalculatorInput;
   result: FullSolarFeasibilityResult;
   clientName?: string;
   governorateLabel?: string;
@@ -23,6 +26,7 @@ export interface SolarPdfReportProps {
 }
 
 export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
+  input,
   result,
   clientName = 'عميلنا العزيز',
   governorateLabel,
@@ -71,6 +75,19 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
     month: 'long',
     day: 'numeric',
   });
+
+  const resolvedInput: CalculatorInput = input ?? {
+    inputMode: 'kwh',
+    monthlyBillJod: result.monthlyBillJod,
+    monthlyKwh: result.monthlyKwh,
+    governorateId: result.governorate.id,
+    sector: 'residential_subsidized',
+    mountingType: 'rooftop',
+    panelWattage: result.panelWattage,
+    systemArchitecture: result.systemArchitecture,
+    batteryKwh: result.batteryKwh,
+  };
+  const maintenancePlan = generateSolarMaintenancePlan(resolvedInput, result, 'standard');
 
   const handleDownloadPdf = async () => {
     if (!isUnlocked) {
@@ -576,6 +593,57 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           {hasBatteries && (
             <div>□ نظام تخزين/هجين: التحقق من تفعيل ربط المحايد بالأرضي (N-PE Bonding)، مفتاح Bypass (I-0-II)، وكابل BMS مع ضبط Cutoff 20%.</div>
           )}
+        </div>
+      </div>
+
+      {/* 4c. جدول الصيانة الدورية الموصى به لمحافظة الموقع */}
+      <div style={{ breakInside: 'avoid' }}>
+        <h2
+          style={{
+            fontSize: '14px',
+            fontWeight: 800,
+            color: '#0f172a',
+            backgroundColor: '#f1f5f9',
+            padding: '7px 12px',
+            borderRadius: '6px',
+            marginBottom: '8px',
+          }}
+        >
+          رابعاً: برنامج الصيانة الدورية الموصى به ({maintenancePlan.profile.governorateNameAr} · {maintenancePlan.profile.zoneTitleAr})
+        </h2>
+        <table
+          style={{
+            width: '100%',
+            fontSize: '11.5px',
+            borderCollapse: 'collapse',
+            border: '1px solid #cbd5e1',
+          }}
+        >
+          <thead>
+            <tr style={{ backgroundColor: '#e2e8f0', color: '#0f172a' }}>
+              <th style={{ border: '1px solid #cbd5e1', padding: '7px 8px', textAlign: 'right' }}>بند الصيانة</th>
+              <th style={{ border: '1px solid #cbd5e1', padding: '7px 8px', textAlign: 'right' }}>التكرار الموصى به</th>
+              <th style={{ border: '1px solid #cbd5e1', padding: '7px 8px', textAlign: 'right' }}>الأشهر والتوقيت</th>
+            </tr>
+          </thead>
+          <tbody>
+            {maintenancePlan.tasks.slice(0, 5).map((task, idx) => (
+              <tr key={task.id} style={{ backgroundColor: idx % 2 === 1 ? '#f8fafc' : '#ffffff' }}>
+                <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px', fontWeight: 700, color: '#0f172a' }}>
+                  {task.titleAr}
+                </td>
+                <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px', color: '#334155' }}>
+                  {task.frequencyAr}
+                </td>
+                <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px', color: '#475569' }}>
+                  {task.recommendedMonthsAr} ({task.bestTimeWindowAr})
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ fontSize: '10.5px', color: '#475569', marginTop: '6px' }}>
+          الالتزام بهذا الجدول يحمي نحو {maintenancePlan.protectedYieldPct}% من الإنتاج السنوي (~{formatJod(maintenancePlan.protectedKwhPerYear)} kWh / {formatJod(maintenancePlan.protectedJodPerYear)} د.أ سنوياً).
         </div>
       </div>
 
