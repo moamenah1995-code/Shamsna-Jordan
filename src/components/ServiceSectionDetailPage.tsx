@@ -6,6 +6,11 @@ import { DistributionGuideSection } from './DistributionGuideSection';
 import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
 import { FaqSection } from './FaqSection';
+import {
+  GovernorateIrradianceChart,
+  RealSolarSystemsShowcase,
+  TypicalRoiTrajectoryChart,
+} from './RedistributedVisuals';
 import { CalculatorResultTab, SolarCalculator } from './SolarCalculator';
 import { SolarNewsSection } from './SolarNewsSection';
 import { SolarPdfReport } from './SolarPdfReport';
@@ -29,6 +34,7 @@ interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
   onSelectService: (id: SiteServiceId) => void;
   onBackToServices: () => void;
+  onBackToSections: () => void;
   onBackHome: () => void;
   input: CalculatorInput;
   onChangeInput: (patch: Partial<CalculatorInput>) => void;
@@ -54,6 +60,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
   serviceId,
   onSelectService,
   onBackToServices,
+  onBackToSections,
   onBackHome,
   input,
   onChangeInput,
@@ -81,7 +88,15 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
                 className="inline-flex items-center gap-1.5 font-bold text-slate-900 hover:text-amber-700 transition-colors cursor-pointer"
               >
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>العودة إلى أقسام الموقع</span>
+                <span>العودة إلى خدمات الموقع</span>
+              </button>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <button
+                type="button"
+                onClick={onBackToSections}
+                className="hover:text-slate-900 transition-colors cursor-pointer"
+              >
+                أقسام الموقع
               </button>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <button
@@ -168,6 +183,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         {serviceId === 'bos-components' && (
           <Suspense fallback={<SectionFallback />}>
             <SolarBosComponentsGuide input={input} result={result} />
+            <RealSolarSystemsShowcase />
           </Suspense>
         )}
 
@@ -192,11 +208,14 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         )}
 
         {serviceId === 'distribution' && (
-          <DistributionGuideSection
-            selectedGovernorateId={input.governorateId}
-            onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
-            onNavigateSeoPath={onNavigateSeoPath}
-          />
+          <>
+            <DistributionGuideSection
+              selectedGovernorateId={input.governorateId}
+              onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
+              onNavigateSeoPath={onNavigateSeoPath}
+            />
+            <GovernorateIrradianceChart />
+          </>
         )}
 
         {serviceId === 'news' && <SolarNewsSection />}
@@ -210,6 +229,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               result={result}
               onOpenCalculator={() => onSelectService('calculator')}
             />
+            <TypicalRoiTrajectoryChart />
           </Suspense>
         )}
       </div>

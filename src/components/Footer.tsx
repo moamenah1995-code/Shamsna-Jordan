@@ -15,17 +15,21 @@ export interface FooterProps {
   onOpenLeadModal?: () => void;
   onOpenReportModal?: () => void;
   onNavigateSeoPath?: (path: string) => void;
+  onNavigateSections?: () => void;
   onNavigateServices?: () => void;
   onNavigateServiceSection?: (serviceId: SiteServiceId) => void;
   isPremiumUnlocked?: boolean;
+  compactHome?: boolean;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   onOpenLeadModal,
   onOpenReportModal,
   onNavigateSeoPath,
+  onNavigateSections,
   onNavigateServices,
   onNavigateServiceSection,
+  compactHome = false,
 }) => {
   const governoratesList = Object.values(GOVERNORATES_SEO);
 
@@ -36,6 +40,32 @@ export const Footer: React.FC<FooterProps> = ({
       onNavigateServiceSection('report');
     }
   };
+
+  if (compactHome) {
+    return (
+      <footer
+        dir="rtl"
+        className="bg-slate-900 text-slate-300 border-t border-slate-800 py-4 px-4 sm:px-6"
+      >
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+          <div className="text-slate-300 text-center sm:text-right">
+            إشراف هندسي: <strong className="text-white">م. مؤمنه العليمات</strong> ·{' '}
+            <a
+              href="tel:+962770795947"
+              dir="ltr"
+              className="font-mono-num text-amber-400 hover:text-amber-300 underline underline-offset-2"
+            >
+              0770795947
+            </a>{' '}
+            · أداة مجانية بالكامل 100%
+          </div>
+          <div className="text-slate-400 tabular-nums shrink-0">
+            © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة
+          </div>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer
@@ -164,6 +194,27 @@ export const Footer: React.FC<FooterProps> = ({
                 </Link>
               ))}
               <Link
+                to="/sections"
+                onClick={(e) => {
+                  if (onNavigateSections) {
+                    e.preventDefault();
+                    onNavigateSections();
+                  } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+              >
+                أقسام الموقع
+              </Link>
+              <Link
+                to="/install-guide"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+              >
+                تركيب النظام (مرشد مباشر)
+              </Link>
+              <Link
                 to="/services"
                 onClick={(e) => {
                   if (onNavigateServices) {
@@ -175,10 +226,10 @@ export const Footer: React.FC<FooterProps> = ({
                 }}
                 className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
               >
-                جميع خدمات الموقع
+                خدمات الموقع
               </Link>
               <Link
-                to="/services/pro-calculator"
+                to="/pro-calculator"
                 onClick={(e) => {
                   if (onNavigateServiceSection) {
                     e.preventDefault();
@@ -189,10 +240,10 @@ export const Footer: React.FC<FooterProps> = ({
                 }}
                 className="text-slate-300 hover:text-amber-400 transition-colors"
               >
-                الحاسبة المطوّرة المستقلة
+                الحاسبة المتطورة المستقلة
               </Link>
               <Link
-                to="/services/engineer"
+                to="/engineer"
                 onClick={(e) => {
                   if (onNavigateServiceSection) {
                     e.preventDefault();
@@ -206,7 +257,7 @@ export const Footer: React.FC<FooterProps> = ({
                 نظام المهندس الشمسي
               </Link>
               <Link
-                to="/services/news"
+                to="/news"
                 onClick={(e) => {
                   if (onNavigateServiceSection) {
                     e.preventDefault();
@@ -217,10 +268,10 @@ export const Footer: React.FC<FooterProps> = ({
                 }}
                 className="text-slate-300 hover:text-amber-400 transition-colors"
               >
-                أخبار واكتشافات الطاقة الشمسية
+                أخبار المهندس
               </Link>
               <Link
-                to="/services/methodology"
+                to="/methodology"
                 onClick={(e) => {
                   if (onNavigateServiceSection) {
                     e.preventDefault();

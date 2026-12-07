@@ -2,27 +2,29 @@ import React from 'react';
 import type { SiteServiceId } from '../data/siteServices';
 
 interface NavbarProps {
-  onOpenLeadModal: () => void;
+  onOpenQuotePage: () => void;
   onNavigateHome: () => void;
+  onNavigateSections: () => void;
   onNavigateServices: () => void;
   onNavigateServiceSection: (serviceId: SiteServiceId) => void;
   currentPath?: string;
   activeServiceId?: SiteServiceId | null;
   isEngineerRoute?: boolean;
-  isProCalculatorRoute?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  onOpenLeadModal,
+  onOpenQuotePage,
   onNavigateHome,
+  onNavigateSections,
   onNavigateServices,
   onNavigateServiceSection,
   currentPath = '/',
   activeServiceId = null,
   isEngineerRoute = false,
 }) => {
-  const isHome = currentPath === '/';
+  const isSectionsRoot = currentPath === '/sections';
   const isServicesRoot = currentPath === '/services';
+  const isQuoteRoute = currentPath === '/quote';
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -39,22 +41,22 @@ export const Navbar: React.FC<NavbarProps> = ({
           شمسنا الأردن
         </a>
 
-        {/* Zone 2: concise single-line nav links (5 items max) */}
+        {/* Zone 2: 5 concise single-line nav links */}
         <nav
           aria-label="التنقل الرئيسي"
           className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600"
         >
           <a
-            href="/"
+            href="/sections"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateHome();
+              onNavigateSections();
             }}
             className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              isHome ? 'text-amber-700 font-bold underline underline-offset-8' : ''
+              isSectionsRoot ? 'text-amber-700 font-bold underline underline-offset-8' : ''
             }`}
           >
-            الرئيسية
+            أقسام الموقع
           </a>
           <a
             href="/services"
@@ -69,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             خدمات الموقع
           </a>
           <a
-            href="/services/calculator"
+            href="/calculator"
             onClick={(e) => {
               e.preventDefault();
               onNavigateServiceSection('calculator');
@@ -83,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             الحاسبة الشمسية
           </a>
           <a
-            href="/services/engineer"
+            href="/engineer"
             onClick={(e) => {
               e.preventDefault();
               onNavigateServiceSection('engineer');
@@ -95,7 +97,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             نظام المهندس
           </a>
           <a
-            href="/services/news"
+            href="/news"
             onClick={(e) => {
               e.preventDefault();
               onNavigateServiceSection('news');
@@ -106,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : ''
             }`}
           >
-            أخبار الشمس
+            أخبار المهندس
           </a>
         </nav>
 
@@ -114,10 +116,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center shrink-0">
           <button
             type="button"
-            onClick={onOpenLeadModal}
-            className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.98] rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            onClick={onOpenQuotePage}
+            className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+              isQuoteRoute
+                ? 'bg-amber-400 text-slate-950 font-extrabold'
+                : 'text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.98]'
+            }`}
           >
-            اطلب عروض أسعار
+            طلب عروض أسعار
           </button>
         </div>
       </div>
@@ -128,16 +134,16 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="md:hidden border-t border-slate-100 px-4 py-1.5 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600"
       >
         <a
-          href="/"
+          href="/sections"
           onClick={(e) => {
             e.preventDefault();
-            onNavigateHome();
+            onNavigateSections();
           }}
           className={`whitespace-nowrap shrink-0 ${
-            isHome ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+            isSectionsRoot ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
           }`}
         >
-          الرئيسية
+          أقسام الموقع
         </a>
         <a
           href="/services"
@@ -152,7 +158,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           خدمات الموقع
         </a>
         <a
-          href="/services/calculator"
+          href="/calculator"
           onClick={(e) => {
             e.preventDefault();
             onNavigateServiceSection('calculator');
@@ -164,7 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           الحاسبة الشمسية
         </a>
         <a
-          href="/services/engineer"
+          href="/engineer"
           onClick={(e) => {
             e.preventDefault();
             onNavigateServiceSection('engineer');
@@ -176,7 +182,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           نظام المهندس
         </a>
         <a
-          href="/services/news"
+          href="/news"
           onClick={(e) => {
             e.preventDefault();
             onNavigateServiceSection('news');
@@ -185,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             activeServiceId === 'news' ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
           }`}
         >
-          أخبار الشمس
+          أخبار المهندس
         </a>
       </nav>
     </header>

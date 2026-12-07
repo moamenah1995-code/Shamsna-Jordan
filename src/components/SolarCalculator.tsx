@@ -1249,7 +1249,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       </button>
                     ) : (
                       <Link
-                        to="/services/methodology"
+                        to="/methodology"
                         className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap"
                       >
                         <span>كيف نحسب النتائج؟ (شرح المعادلات)</span>

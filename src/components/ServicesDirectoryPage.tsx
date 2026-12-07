@@ -16,6 +16,7 @@ import { SITE_SERVICES, SiteServiceId } from '../data/siteServices';
 
 interface ServicesDirectoryPageProps {
   onSelectService: (serviceId: SiteServiceId) => void;
+  onBackToSections: () => void;
   onBackHome: () => void;
 }
 
@@ -36,6 +37,7 @@ const SERVICE_ICONS: Record<
 
 export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
   onSelectService,
+  onBackToSections,
   onBackHome,
 }) => {
   return (
@@ -44,24 +46,32 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
         {/* Directory Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <button
+                type="button"
+                onClick={onBackToSections}
+                className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-amber-700 cursor-pointer"
+              >
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>العودة إلى أقسام الموقع</span>
+              </button>
+              <span aria-hidden="true" className="text-slate-300">·</span>
               <button
                 type="button"
                 onClick={onBackHome}
-                className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
+                className="hover:text-slate-900 cursor-pointer"
               >
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>العودة إلى الصفحة الرئيسية</span>
+                الصفحة الرئيسية
               </button>
               <span aria-hidden="true" className="text-slate-300">·</span>
-              <span className="text-amber-700 font-semibold">دليل الخدمات والأقسام</span>
+              <span className="text-amber-700 font-semibold">خدمات الموقع</span>
             </div>
 
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
-              أقسام وخدمات منصة شمسنا الأردن
+              خدمات موقع شمسنا الأردن
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              اختر القسم المطلوب لفتح الأدوات التفاعلية والمواصفات الهندسية مباشرة.
+              اختر الخدمة المطلوبة لفتح صفحتها المخصصة والمرتبة مباشرة.
             </p>
           </div>
         </div>

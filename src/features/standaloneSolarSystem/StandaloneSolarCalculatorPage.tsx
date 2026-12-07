@@ -1016,7 +1016,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
 
                 <div className="flex justify-end">
                   <Link
-                    to="/services/methodology"
+                    to="/methodology"
                     className="text-xs font-extrabold text-amber-700 hover:text-slate-900 underline underline-offset-4"
                   >
                     كيف نحسب النتائج؟ عرض جميع المعادلات الهندسية
