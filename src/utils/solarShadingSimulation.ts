@@ -1,6 +1,22 @@
 export type SeasonProfileId = 'winter' | 'equinox' | 'summer';
 export type CardinalDirection4 = 'south' | 'east' | 'west' | 'north';
 export type TankShape = 'cylinder' | 'rect';
+export type RoofBlockKind =
+  | 'water_tank'
+  | 'stairwell'
+  | 'neighbor_building'
+  | 'ac_unit'
+  | 'parapet_wall'
+  | 'custom_block';
+
+export interface RoofGridBlock {
+  id: string;
+  gx: number; // Grid column in meters (0..roofWidthM-1, West -> East)
+  gy: number; // Grid row in meters (0..roofDepthM-1, North -> South)
+  kind: RoofBlockKind;
+  heightM: number; // Total height above roof slab in meters
+  labelAr?: string;
+}
 
 export interface RoofTankObstacle {
   id: string;
@@ -49,6 +65,7 @@ export interface ShadingSimulationUserState {
   bulkhead: RoofBulkheadObstacle;
   neighbors: NeighborBuildings4Sides;
   parapet: ParapetObstacle;
+  gridBlocks?: RoofGridBlock[];
   autoSync: boolean;
 }
 
@@ -76,7 +93,7 @@ export interface Point2D {
 export interface CastShadowShape {
   obstacleId: string;
   labelAr: string;
-  kind: 'tank' | 'bulkhead' | 'neighbor' | 'parapet';
+  kind: 'tank' | 'bulkhead' | 'neighbor' | 'parapet' | 'grid_block';
   polygon: Point2D[];
   shadowLengthM: number;
 }
@@ -202,6 +219,98 @@ export function createDefaultParapet(): ParapetObstacle {
   };
 }
 
+export function createSampleRoofGridBlocks(
+  preset: 'jordan_typical' | 'dense_obstacles' | 'empty',
+  roofWidthM = DEFAULT_ROOF_WIDTH_M,
+  roofDepthM = DEFAULT_ROOF_DEPTH_M
+): RoofGridBlock[] {
+  if (preset === 'empty') return [];
+
+  const blocks: RoofGridBlock[] = [];
+  const southRow = Math.max(2, roofDepthM - 2);
+  const tankCol1 = Math.max(1, Math.min(roofWidthM - 2, 2));
+  const tankCol2 = Math.max(1, Math.min(roofWidthM - 2, Math.floor(roofWidthM * 0.72)));
+
+  // Water tank cluster near South edge (typical Jordanian roof)
+  blocks.push({
+    id: `blk-${tankCol1}-${southRow}`,
+    gx: tankCol1,
+    gy: southRow,
+    kind: 'water_tank',
+    heightM: 2.0,
+    labelAr: 'خزان مياه',
+  });
+  blocks.push({
+    id: `blk-${tankCol1 + 1}-${southRow}`,
+    gx: tankCol1 + 1,
+    gy: southRow,
+    kind: 'water_tank',
+    heightM: 2.0,
+    labelAr: 'خزان مياه',
+  });
+  blocks.push({
+    id: `blk-${tankCol2}-${southRow}`,
+    gx: tankCol2,
+    gy: southRow,
+    kind: 'ac_unit',
+    heightM: 1.5,
+    labelAr: 'سخان / مكيف',
+  });
+
+  // Stairwell room (غرفة الدرج) on North-East corner
+  const stairX = Math.max(2, roofWidthM - 3);
+  for (let dx = 0; dx < 2; dx++) {
+    for (let dy = 0; dy < 2; dy++) {
+      blocks.push({
+        id: `blk-${stairX + dx}-${dy}`,
+        gx: stairX + dx,
+        gy: dy,
+        kind: 'stairwell',
+        heightM: 3.0,
+        labelAr: 'غرفة الدرج',
+      });
+    }
+  }
+
+  if (preset === 'dense_obstacles') {
+    const midCol = Math.floor(roofWidthM / 2);
+    blocks.push({
+      id: `blk-${midCol}-${southRow}`,
+      gx: midCol,
+      gy: southRow,
+      kind: 'water_tank',
+      heightM: 2.3,
+      labelAr: 'خزان مياه إضافي',
+    });
+    // Adjacent neighboring building edge on South-West boundary
+    for (let x = 0; x < Math.min(4, roofWidthM); x++) {
+      blocks.push({
+        id: `blk-${x}-${roofDepthM - 1}`,
+        gx: x,
+        gy: roofDepthM - 1,
+        kind: 'neighbor_building',
+        heightM: 5.5,
+        labelAr: 'بناء مجاور',
+      });
+    }
+    // South parapet wall blocks
+    for (let x = 4; x < roofWidthM; x++) {
+      if (x % 2 === 0 && !blocks.some((b) => b.gx === x && b.gy === roofDepthM - 1)) {
+        blocks.push({
+          id: `blk-${x}-${roofDepthM - 1}`,
+          gx: x,
+          gy: roofDepthM - 1,
+          kind: 'parapet_wall',
+          heightM: 1.35,
+          labelAr: 'تصوينة جنوبية',
+        });
+      }
+    }
+  }
+
+  return blocks;
+}
+
 export function createDefaultShadingState(): ShadingSimulationUserState {
   return {
     roofWidthM: DEFAULT_ROOF_WIDTH_M,
@@ -212,6 +321,7 @@ export function createDefaultShadingState(): ShadingSimulationUserState {
     bulkhead: createDefaultBulkhead(),
     neighbors: createDefaultNeighbors(),
     parapet: createDefaultParapet(),
+    gridBlocks: [],
     autoSync: true,
   };
 }
@@ -700,6 +810,34 @@ function buildObstacleShadowShapes(
     }
   }
 
+  // 5. User-drawn Roof Grid Blocks (1m x 1m painted obstacles: water tanks, stairwell rooms, AC units, walls)
+  if (config.gridBlocks && config.gridBlocks.length > 0) {
+    for (const block of config.gridBlocks) {
+      const effH = Math.max(0, block.heightM - panelMountHeightM);
+      if (effH <= 0.05) continue;
+      const proj =
+        block.kind === 'water_tank'
+          ? projectCircleShadow(block.gx + 0.5, block.gy + 0.5, 0.46, effH, solarPos)
+          : projectRectShadow(
+              block.gx,
+              block.gy,
+              block.gx + 1,
+              block.gy + 1,
+              effH,
+              solarPos
+            );
+      if (proj) {
+        shapes.push({
+          obstacleId: block.id,
+          labelAr: block.labelAr ?? 'كتلة مرسومة',
+          kind: 'grid_block',
+          polygon: proj.polygon,
+          shadowLengthM: proj.shadowLengthM,
+        });
+      }
+    }
+  }
+
   return shapes;
 }
 
@@ -947,5 +1085,123 @@ export function runShadingSimulation(
     recommendedTankClearanceM: Number((tankEffH * winterNoonShadowRatio).toFixed(1)),
     recommendedBulkheadClearanceM: Number((bulkheadEffH * winterNoonShadowRatio).toFixed(1)),
     recommendedNeighborClearanceM: Number((neighborEffH * winterNoonShadowRatio).toFixed(1)),
+  };
+}
+
+export interface GridShadingEvaluation {
+  snapshot: ShadingSimulationSnapshot;
+  shadedRoofCells: boolean[][];
+  pvCellMask: boolean[][];
+  shadedPvCellsCount: number;
+  totalPvGridCellsCount: number;
+  totalRoofAreaM2: number;
+  blockedAreaM2: number;
+}
+
+export function evaluateCustomRoofGrid(params: {
+  roofWidthM: number;
+  roofDepthM: number;
+  gridBlocks: RoofGridBlock[];
+  latitudeDeg: number;
+  mountingType: 'rooftop' | 'elevated';
+  requiredAreaM2: number;
+  panelCount: number;
+  panelWattage: number;
+  panelAzimuthDeg: number;
+  panelTiltDeg: number;
+  arrayOffsetXM: number;
+  arrayOffsetYM: number;
+  season: SeasonProfileId;
+  solarHour: number;
+}): GridShadingEvaluation {
+  const emptyNeighbors: NeighborBuildings4Sides = {
+    south: { enabled: false, heightAboveRoofM: 0, distanceM: 10, coveragePct: 0 },
+    east: { enabled: false, heightAboveRoofM: 0, distanceM: 10, coveragePct: 0 },
+    west: { enabled: false, heightAboveRoofM: 0, distanceM: 10, coveragePct: 0 },
+    north: { enabled: false, heightAboveRoofM: 0, distanceM: 10, coveragePct: 0 },
+  };
+
+  const gridConfig: ShadingSimulationConfig = {
+    roofWidthM: params.roofWidthM,
+    roofDepthM: params.roofDepthM,
+    arrayOffsetXM: params.arrayOffsetXM,
+    arrayOffsetYM: params.arrayOffsetYM,
+    tanks: [],
+    bulkhead: {
+      enabled: false,
+      labelAr: '',
+      xM: 0,
+      yM: 0,
+      widthM: 0,
+      depthM: 0,
+      heightM: 0,
+    },
+    neighbors: emptyNeighbors,
+    parapet: {
+      enabled: false,
+      heightM: 0,
+      sides: { south: false, east: false, west: false, north: false },
+    },
+    gridBlocks: params.gridBlocks,
+    autoSync: true,
+    latitudeDeg: params.latitudeDeg,
+    mountingType: params.mountingType,
+    requiredAreaM2: params.requiredAreaM2,
+    panelCount: params.panelCount,
+    panelWattage: params.panelWattage,
+    panelAzimuthDeg: params.panelAzimuthDeg,
+    panelTiltDeg: params.panelTiltDeg,
+  };
+
+  const snapshot = runShadingSimulation(gridConfig, params.season, params.solarHour);
+  const cols = Math.max(1, Math.round(params.roofWidthM));
+  const rows = Math.max(1, Math.round(params.roofDepthM));
+
+  const shadedRoofCells: boolean[][] = Array.from({ length: rows }, () =>
+    Array(cols).fill(false)
+  );
+  const pvCellMask: boolean[][] = Array.from({ length: rows }, () =>
+    Array(cols).fill(false)
+  );
+
+  const blockSet = new Set(params.gridBlocks.map((b) => `${b.gx},${b.gy}`));
+  let shadedPvCellsCount = 0;
+  let totalPvGridCellsCount = 0;
+
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const center = { x: gx + 0.5, y: gy + 0.5 };
+      const inPvBounds =
+        center.x >= snapshot.arrayBounds.x1 &&
+        center.x <= snapshot.arrayBounds.x2 &&
+        center.y >= snapshot.arrayBounds.y1 &&
+        center.y <= snapshot.arrayBounds.y2;
+
+      const isBlocked = blockSet.has(`${gx},${gy}`);
+      if (inPvBounds && !isBlocked) {
+        pvCellMask[gy][gx] = true;
+        totalPvGridCellsCount++;
+      }
+
+      if (snapshot.solarPos.isDaylight && snapshot.castShadows.length > 0) {
+        const isShaded = snapshot.castShadows.some((sh) =>
+          isPointInPolygon(center, sh.polygon)
+        );
+        shadedRoofCells[gy][gx] = isShaded;
+        if (isShaded && inPvBounds && !isBlocked) {
+          shadedPvCellsCount++;
+        }
+      }
+    }
+  }
+
+  return {
+    snapshot,
+    shadedRoofCells,
+    pvCellMask,
+    shadedPvCellsCount,
+    totalPvGridCellsCount,
+    totalRoofAreaM2: cols * rows,
+    blockedAreaM2: params.gridBlocks.length,
   };
 }

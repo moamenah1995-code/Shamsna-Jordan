@@ -115,12 +115,14 @@ export const StandaloneEngineeringCard: React.FC<StandaloneEngineeringCardProps>
         </div>
       </div>
 
-      {/* Inductive Loads & Power Factor Warning */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+      {/* Inductive Loads & Power Factor (PFC) Warning */}
+      <div className="rounded-xl border-2 border-amber-300 bg-amber-50/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
         <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
         <div>
-          <strong className="text-slate-900">تحذير الأحمال الحثية (للورش والمصانع):</strong>{' '}
-          في حال وجود أحمال حثية عالية (مضخات كبيرة، مكيفات مركزية)، يجب أخذ عامل القدرة (Power Factor) في الاعتبار، وقد يتطلب الأمر بنوك مكثفات (Capacitor Banks).
+          <strong className="text-slate-900">
+            ملاحظة فنية تحذيرية للعملاء الصناعيين والورش:
+          </strong>{' '}
+          في حال وجود أحمال حثية كبيرة مثل <strong>المضخات والمكيفات المركزية</strong>، يجب دراسة عامل القدرة (<strong>Power Factor</strong>) وتركيب <strong>بنوك مكثفات (PFC)</strong> لضمان كفاءة النظام وتجنب الغرامات الكهربائية وهبوط الجهد.
         </div>
       </div>
     </div>

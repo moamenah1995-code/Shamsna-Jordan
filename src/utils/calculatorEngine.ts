@@ -16,6 +16,10 @@ import type {
   InverterBrandSpec,
   PvModuleBrandSpec,
 } from '../data/jordanEquipmentCatalog';
+import {
+  SolarMarketPriceIndex,
+  getActiveSolarMarketIndex,
+} from '../data/marketPriceIndex';
 import type { ShadingSimulationUserState } from './solarShadingSimulation';
 
 export type { MountingType, RoofObstacleId, RoofStructureType, SectorType };
@@ -105,6 +109,7 @@ export interface CalculatorInput {
   roofOrientationMode?: RoofOrientationMode;
   hasPartialShading?: boolean;
   daytimeHeaterOrPump?: boolean;
+  waterHeaterType?: 'solar_heater' | 'electric_heater';
   contractualPhase?: '1_phase' | '3_phase';
   obstacles?: RoofObstacleId[];
   panelWattage: PanelWattage;
@@ -218,6 +223,7 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   roi25YearsPercentage: number;
   year25EfficiencyPct: number;
   totalDegradationImpactJod: number;
+  marketPriceIndex: SolarMarketPriceIndex;
   cashFlow25Years: YearlyCashFlowPoint[];
   sensitivityScenarios: SensitivityScenario[];
 }
@@ -354,21 +360,28 @@ export function getStandardInverterSizeKw(systemSizeKwp: number): number {
   );
 }
 
-export function getTieredOnGridPricingJod(systemSizeKwp: number): {
+export function getTieredOnGridPricingJod(
+  systemSizeKwp: number,
+  marketIndex: SolarMarketPriceIndex = getActiveSolarMarketIndex()
+): {
   baseRate: number;
   minRate: number;
   maxRate: number;
 } {
+  let raw = { baseRate: 345, minRate: 325, maxRate: 365 };
   if (systemSizeKwp <= 5) {
-    return { baseRate: 520, minRate: 495, maxRate: 545 };
+    raw = { baseRate: 520, minRate: 495, maxRate: 545 };
+  } else if (systemSizeKwp <= 15) {
+    raw = { baseRate: 440, minRate: 415, maxRate: 465 };
+  } else if (systemSizeKwp <= 40) {
+    raw = { baseRate: 380, minRate: 355, maxRate: 405 };
   }
-  if (systemSizeKwp <= 15) {
-    return { baseRate: 440, minRate: 415, maxRate: 465 };
-  }
-  if (systemSizeKwp <= 40) {
-    return { baseRate: 380, minRate: 355, maxRate: 405 };
-  }
-  return { baseRate: 345, minRate: 325, maxRate: 365 };
+  const f = marketIndex.systemKwpIndexFactor;
+  return {
+    baseRate: Math.round(raw.baseRate * f),
+    minRate: Math.round(raw.minRate * f),
+    maxRate: Math.round(raw.maxRate * f),
+  };
 }
 
 export function getGridConnectionAndMeterFeeJod(
@@ -389,7 +402,7 @@ export function computeHybridSelfSufficiencyPct(
   batteryUsableKwh: number,
   sector: SectorType
 ): number {
-  const baseDirect = sector === 'industrial' ? 0.82 : sector === 'commercial' ? 0.55 : 0.35;
+  const baseDirect = sector === 'industrial' ? 0.82 : sector === 'commercial' ? 0.55 : 0.18;
   if (batteryUsableKwh <= 0) return Math.round(baseDirect * 100);
   const dailyConsumption = Math.max(1, monthlyKwh / 30);
   // Hybrid baseline centers around ~85% for standard matched LiFePO4 storage and scales with larger banks
@@ -513,10 +526,13 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   const panelCount = Math.ceil((systemSizeKwp * 1000) / panelWatt);
   const requiredAreaM2 = Math.round(panelCount * (input.mounting === 'elevated' ? 2.35 : 2.7));
 
+  const marketIndex = getActiveSolarMarketIndex();
   const { minRate: minRatePerKwp, maxRate: maxRatePerKwp } =
-    getTieredOnGridPricingJod(systemSizeKwp);
+    getTieredOnGridPricingJod(systemSizeKwp, marketIndex);
 
-  const elevationAdder = input.mounting === 'elevated' ? 75 : 0;
+  const elevationAdder = Math.round(
+    (input.mounting === 'elevated' ? 75 : 0) * marketIndex.bosStructureFactor
+  );
   const hasBatteries = systemArchitecture === 'hybrid' || systemArchitecture === 'off_grid';
   const batteryKwh = hasBatteries
     ? input.batteryKwh ?? getRecommendedBatteryKwh(systemSizeKwp, monthlyKwh, systemArchitecture)
@@ -524,11 +540,12 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   const batteryUsableKwh = computeBatteryUsableKwh(batteryKwh);
   const inverterCapacityKw = getStandardInverterSizeKw(systemSizeKwp);
   const hybridInverterDelta = hasBatteries
-    ? inverterCapacityKw <= 5
-      ? HYBRID_INVERTER_EXTRA_1P_JOD
-      : HYBRID_INVERTER_EXTRA_3P_JOD
+    ? Math.round(
+        (inverterCapacityKw <= 5 ? HYBRID_INVERTER_EXTRA_1P_JOD : HYBRID_INVERTER_EXTRA_3P_JOD) *
+          marketIndex.inverterFactor
+      )
     : 0;
-  const batteryCostExact = batteryKwh * LITHIUM_COST_PER_KWH_JOD;
+  const batteryCostExact = batteryKwh * marketIndex.batteryBenchmarkJodPerKwh;
   const batteryMinCost = Math.round(batteryCostExact * 0.92);
   const batteryMaxCost = Math.round(batteryCostExact * 1.08);
   const gridConnectionFeeJod = getGridConnectionAndMeterFeeJod(systemSizeKwp, systemArchitecture);
@@ -567,7 +584,7 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
           ? 82
           : input.sector === 'commercial'
             ? 55
-            : 35;
+            : 18;
   const selfRatio =
     systemArchitecture === 'off_grid' ? 100 : input.selfConsumptionRatioPct ?? defaultSelfRatio;
 
@@ -664,10 +681,15 @@ function run25YearCashFlow(
   let breakEvenYear = 25;
   let foundBreakEven = false;
 
+  const activeMarketIndex = getActiveSolarMarketIndex();
   const annualOmCost = Math.round(systemSizeKwp * ANNUAL_OM_PER_KWP_JOD);
-  const year12InverterCost = Math.round(inverterCapacityKw * INVERTER_REPLACEMENT_PER_KW_JOD);
+  const year12InverterCost = Math.round(
+    inverterCapacityKw * activeMarketIndex.year12InverterReservePerKwJod
+  );
   const year12BatteryCost =
-    hasBatteries && batteryKwh > 0 ? Math.round(batteryKwh * BATTERY_REPLACEMENT_PER_KWH_JOD) : 0;
+    hasBatteries && batteryKwh > 0
+      ? Math.round(batteryKwh * BATTERY_REPLACEMENT_PER_KWH_JOD * activeMarketIndex.batteryFactor)
+      : 0;
 
   for (let year = 1; year <= 25; year++) {
     const degradationFactor = Math.pow(1 - ANNUAL_DEGRADATION_RATE, year - 1);
@@ -774,11 +796,15 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       : roofOrientationMode === 'east_west'
         ? 15
         : governorate.optimalTiltDeg);
+  const hasExplicitShadingPct =
+    typeof input.shadingLossPct === 'number' && input.shadingLossPct > 0;
   const hasPartialShading =
-    input.hasPartialShading ?? ((input.shadingLossPct ?? 0) > 0);
-  const shadingLossPct = hasPartialShading
-    ? Math.max(6, Math.min(40, input.shadingLossPct && input.shadingLossPct > 0 ? input.shadingLossPct : 6.2))
-    : 0;
+    input.hasPartialShading ?? hasExplicitShadingPct;
+  const shadingLossPct = hasExplicitShadingPct
+    ? Math.max(0, Math.min(40, Number(input.shadingLossPct)))
+    : hasPartialShading
+      ? 6.2
+      : 0;
   const orientationFactor =
     roofOrientationMode === 'east_west'
       ? 0.95
@@ -800,6 +826,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     ? input.batteryKwh ?? recommendedBattery
     : 0;
   const batteryUsableKwh = computeBatteryUsableKwh(activeBatteryKwh);
+  const isElectricHeaterOrDaytimeLoad =
+    input.waterHeaterType === 'electric_heater' || Boolean(input.daytimeHeaterOrPump);
   const selfSufficiencyPct =
     systemArchitecture === 'off_grid'
       ? 100
@@ -809,7 +837,9 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
           ? 82
           : input.sector === 'commercial'
             ? 55
-            : 35;
+            : isElectricHeaterOrDaytimeLoad
+              ? 25
+              : 18;
 
   const defaultSelfRatio =
     systemArchitecture === 'off_grid'
@@ -820,7 +850,9 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
           ? 82
           : input.sector === 'commercial'
             ? 55
-            : 35;
+            : isElectricHeaterOrDaytimeLoad
+              ? 25
+              : 18;
   const selfConsumptionRatioPct =
     systemArchitecture === 'off_grid'
       ? 100
@@ -841,23 +873,28 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     batteryKwh: activeBatteryKwh,
   });
 
+  const marketPriceIndex = getActiveSolarMarketIndex();
   const inverterCapacityKw = getStandardInverterSizeKw(core.systemSizeKwp);
   const dcAcRatio = Number((core.systemSizeKwp / Math.max(0.5, inverterCapacityKw)).toFixed(2));
   const isThreePhaseSystem = core.systemSizeKwp > 6.0;
-  const { baseRate: baseRatePerKwpJod } = getTieredOnGridPricingJod(core.systemSizeKwp);
+  const { baseRate: baseRatePerKwpJod } = getTieredOnGridPricingJod(
+    core.systemSizeKwp,
+    marketPriceIndex
+  );
   const gridConnectionFeeJod = getGridConnectionAndMeterFeeJod(
     core.systemSizeKwp,
     systemArchitecture
   );
 
   const hybridInverterExtraCostJod = hasBatteries
-    ? inverterCapacityKw <= 5
-      ? HYBRID_INVERTER_EXTRA_1P_JOD
-      : HYBRID_INVERTER_EXTRA_3P_JOD
+    ? Math.round(
+        (inverterCapacityKw <= 5 ? HYBRID_INVERTER_EXTRA_1P_JOD : HYBRID_INVERTER_EXTRA_3P_JOD) *
+          marketPriceIndex.inverterFactor
+      )
     : 0;
   const batteryKwh = activeBatteryKwh;
   const batteryCostJod = hasBatteries
-    ? Math.round(batteryKwh * LITHIUM_COST_PER_KWH_JOD)
+    ? Math.round(batteryKwh * marketPriceIndex.batteryBenchmarkJodPerKwh)
     : 0;
   const basicCriticalLoadKw =
     systemArchitecture === 'off_grid'
@@ -902,7 +939,9 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
         ? 82
         : input.sector === 'commercial'
           ? 55
-          : 35;
+          : isElectricHeaterOrDaytimeLoad
+            ? 25
+            : 18;
   const onGridCore = calculateJordanSolarSystem({
     mode: input.inputMode,
     value: baseInputValue,
@@ -1115,6 +1154,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     roi25YearsPercentage,
     year25EfficiencyPct: baseSimulation.year25EfficiencyPct,
     totalDegradationImpactJod: baseSimulation.totalDegradationImpactJod,
+    marketPriceIndex,
     cashFlow25Years: baseSimulation.cashFlow,
     sensitivityScenarios,
   };

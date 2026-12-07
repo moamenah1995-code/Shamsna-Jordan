@@ -15,18 +15,19 @@ export interface StandaloneGovernorate {
   utilityId: 'JEPCO' | 'IDECO' | 'EDCO';
   utilityNameAr: string;
   psh: number;
+  lat: number;
   isCoastalAqaba?: boolean;
 }
 
 export const STANDALONE_GOVERNORATES: StandaloneGovernorate[] = [
-  { id: 'amman', nameAr: 'عمّان', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.4 },
-  { id: 'irbid', nameAr: 'إربد', regionAr: 'الشمال', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.3 },
-  { id: 'zarqa', nameAr: 'الزرقاء', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.5 },
-  { id: 'balqa', nameAr: 'البلقاء', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.4 },
-  { id: 'madaba', nameAr: 'مادبا', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.5 },
-  { id: 'karak', nameAr: 'الكرك', regionAr: 'الجنوب', utilityId: 'EDCO', utilityNameAr: 'شركة توزيع الكهرباء (EDCO)', psh: 5.6 },
-  { id: 'tafilah', nameAr: 'الطفيلة', regionAr: 'الجنوب', utilityId: 'EDCO', utilityNameAr: 'شركة توزيع الكهرباء (EDCO)', psh: 5.7 },
-  { id: 'maan', nameAr: 'معان', regionAr: 'الجنوب', utilityId: 'EDCO', utilityNameAr: 'شركة توزيع الكهرباء (EDCO)', psh: 6.0 },
+  { id: 'amman', nameAr: 'عمّان', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.4, lat: 31.95 },
+  { id: 'irbid', nameAr: 'إربد', regionAr: 'الشمال', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.3, lat: 32.55 },
+  { id: 'zarqa', nameAr: 'الزرقاء', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.5, lat: 32.07 },
+  { id: 'balqa', nameAr: 'البلقاء', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.4, lat: 32.04 },
+  { id: 'madaba', nameAr: 'مادبا', regionAr: 'الوسط', utilityId: 'JEPCO', utilityNameAr: 'شركة الكهرباء الأردنية (JEPCO)', psh: 5.5, lat: 31.72 },
+  { id: 'karak', nameAr: 'الكرك', regionAr: 'الجنوب', utilityId: 'EDCO', utilityNameAr: 'شركة توزيع الكهرباء (EDCO)', psh: 5.6, lat: 31.18 },
+  { id: 'tafilah', nameAr: 'الطفيلة', regionAr: 'الجنوب', utilityId: 'EDCO', utilityNameAr: 'شركة توزيع الكهرباء (EDCO)', psh: 5.7, lat: 30.84 },
+  { id: 'maan', nameAr: 'معان', regionAr: 'الجنوب', utilityId: 'EDCO', utilityNameAr: 'شركة توزيع الكهرباء (EDCO)', psh: 6.0, lat: 30.2 },
   {
     id: 'aqaba',
     nameAr: 'العقبة',
@@ -34,11 +35,12 @@ export const STANDALONE_GOVERNORATES: StandaloneGovernorate[] = [
     utilityId: 'EDCO',
     utilityNameAr: 'شركة توزيع الكهرباء (EDCO)',
     psh: 6.1,
+    lat: 29.53,
     isCoastalAqaba: true,
   },
-  { id: 'jerash', nameAr: 'جرش', regionAr: 'الشمال', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.3 },
-  { id: 'ajloun', nameAr: 'عجلون', regionAr: 'الشمال', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.2 },
-  { id: 'mafraq', nameAr: 'المفرق', regionAr: 'الشمال والبادية', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.6 },
+  { id: 'jerash', nameAr: 'جرش', regionAr: 'الشمال', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.3, lat: 32.28 },
+  { id: 'ajloun', nameAr: 'عجلون', regionAr: 'الشمال', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.2, lat: 32.33 },
+  { id: 'mafraq', nameAr: 'المفرق', regionAr: 'الشمال والبادية', utilityId: 'IDECO', utilityNameAr: 'شركة كهرباء إربد (IDECO)', psh: 5.6, lat: 32.34 },
 ];
 
 export interface StandaloneSectorConfig {
@@ -56,7 +58,7 @@ export const STANDALONE_SECTORS: StandaloneSectorConfig[] = [
     labelAr: 'منزلي مدعوم',
     tariffSummaryAr: '50 فلس (1–300) · 100 فلس (301–600) · 200 فلس (>600) + 2.5 د.أ ثابت',
     fixedFeeJod: 2.5,
-    defaultSelfConsumptionPct: 35,
+    defaultSelfConsumptionPct: 18,
     exportTariffJod: 0.055,
   },
   {
@@ -64,7 +66,7 @@ export const STANDALONE_SECTORS: StandaloneSectorConfig[] = [
     labelAr: 'منزلي غير مدعوم',
     tariffSummaryAr: '120 فلس (1–1000) · 150 فلس (>1000) + 2.5 د.أ ثابت',
     fixedFeeJod: 2.5,
-    defaultSelfConsumptionPct: 35,
+    defaultSelfConsumptionPct: 18,
     exportTariffJod: 0.055,
   },
   {

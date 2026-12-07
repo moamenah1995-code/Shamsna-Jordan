@@ -56,7 +56,7 @@ const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   mountingType: 'rooftop',
   panelWattage: 610,
   billingScheme: 'net_billing',
-  selfConsumptionRatioPct: 38,
+  selfConsumptionRatioPct: 18,
   coverageTargetPct: 100,
   systemArchitecture: 'on_grid',
   azimuthDeg: 180,
@@ -71,6 +71,7 @@ const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   roofOrientationMode: 'south',
   hasPartialShading: false,
   daytimeHeaterOrPump: false,
+  waterHeaterType: 'solar_heater',
 };
 
 const RouteLoadingFallback = () => (

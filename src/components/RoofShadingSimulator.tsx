@@ -6,6 +6,7 @@ import {
   Compass,
   Droplets,
   Layers,
+  LayoutGrid,
   Pause,
   Play,
   Plus,
@@ -33,6 +34,8 @@ import {
   runShadingSimulation,
 } from '../utils/solarShadingSimulation';
 
+import { ShadingMapper } from './ShadingMapper';
+
 const RoofShading3DViewport = lazy(() =>
   import('./RoofShading3DViewport').then((m) => ({ default: m.RoofShading3DViewport }))
 );
@@ -45,7 +48,7 @@ interface RoofShadingSimulatorProps {
 }
 
 type ViewMode = 'dual' | '2d' | '3d';
-type ControlDeckTab = 'tanks_roof' | 'neighbors_4' | 'strings_hourly';
+type ControlDeckTab = 'grid_blocks' | 'tanks_roof' | 'neighbors_4' | 'strings_hourly';
 type DragTarget =
   | { kind: 'tank'; id: string }
   | { kind: 'bulkhead' }
@@ -78,7 +81,7 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
   const [solarHour, setSolarHour] = useState<number>(10.5);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('dual');
-  const [deckTab, setDeckTab] = useState<ControlDeckTab>('tanks_roof');
+  const [deckTab, setDeckTab] = useState<ControlDeckTab>('grid_blocks');
   const [dragTarget, setDragTarget] = useState<DragTarget | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -140,10 +143,18 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
 
   // Auto-sync annual solar-weighted shading loss (with strings & bypass diodes) into calculator
   useEffect(() => {
-    if (simState.autoSync && input.shadingLossPct !== snapshot.annualWeightedShadingLossPct) {
-      onChangeInput({ shadingLossPct: snapshot.annualWeightedShadingLossPct });
+    if (
+      deckTab !== 'grid_blocks' &&
+      simState.autoSync &&
+      input.shadingLossPct !== snapshot.annualWeightedShadingLossPct
+    ) {
+      onChangeInput({
+        shadingLossPct: snapshot.annualWeightedShadingLossPct,
+        hasPartialShading: snapshot.annualWeightedShadingLossPct > 0,
+      });
     }
   }, [
+    deckTab,
     simState.autoSync,
     snapshot.annualWeightedShadingLossPct,
     input.shadingLossPct,
@@ -914,6 +925,41 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
                     );
                   })}
 
+                  {/* User-Drawn Grid Blocks on 2D CAD Blueprint */}
+                  {(simState.gridBlocks ?? []).map((blk) => (
+                    <g key={blk.id}>
+                      {blk.kind === 'water_tank' ? (
+                        <circle
+                          cx={toSvgX(blk.gx + 0.5)}
+                          cy={toSvgY(blk.gy + 0.5)}
+                          r={0.45}
+                          fill="#38bdf8"
+                          fillOpacity="0.82"
+                          stroke="#0369a1"
+                          strokeWidth="0.08"
+                        />
+                      ) : (
+                        <rect
+                          x={toSvgX(blk.gx + 0.04)}
+                          y={toSvgY(blk.gy + 0.04)}
+                          width={0.92}
+                          height={0.92}
+                          fill={
+                            blk.kind === 'neighbor_building'
+                              ? '#b45309'
+                              : blk.kind === 'stairwell'
+                                ? '#475569'
+                                : '#6366f1'
+                          }
+                          fillOpacity="0.82"
+                          stroke="#0f172a"
+                          strokeWidth="0.06"
+                          rx="0.08"
+                        />
+                      )}
+                    </g>
+                  ))}
+
                   {/* Sun Ray & Solar Orb */}
                   {snapshot.solarPos.isDaylight && (
                     <g className="pointer-events-none">
@@ -1071,6 +1117,19 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
           <button
             type="button"
+            onClick={() => setDeckTab('grid_blocks')}
+            className={`flex-1 min-w-[155px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              deckTab === 'grid_blocks'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <span>رسم كتل على الشبكة ({(simState.gridBlocks ?? []).length})</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setDeckTab('tanks_roof')}
             className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               deckTab === 'tanks_roof'
@@ -1111,6 +1170,45 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
             <span>سلاسل الألواح والدايود والمنحنى الساعي</span>
           </button>
         </div>
+
+        {/* DECK TAB 0: Interactive 1m x 1m ShadingMapper Block Drawing Tool */}
+        {deckTab === 'grid_blocks' && (
+          <ShadingMapper
+            governorateNameAr={result.governorate.nameAr}
+            latitudeDeg={result.governorate.lat}
+            mountingType={input.mountingType}
+            requiredAreaM2={result.requiredAreaM2}
+            availableRoofAreaM2={input.availableRoofAreaM2}
+            panelCount={result.panelCount}
+            panelWattage={result.panelWattage}
+            panelAzimuthDeg={input.azimuthDeg ?? 180}
+            panelTiltDeg={input.tiltDeg ?? result.governorate.optimalTiltDeg}
+            roofWidthM={simState.roofWidthM}
+            roofDepthM={simState.roofDepthM}
+            gridBlocks={simState.gridBlocks ?? []}
+            activeShadingLossPct={input.shadingLossPct ?? 0}
+            onChangeGridBlocks={(blocks) => {
+              updateSimState((prev) => ({
+                ...prev,
+                gridBlocks: blocks,
+              }));
+            }}
+            onResizeRoof={(w, d) => {
+              updateSimState((prev) => ({
+                ...prev,
+                roofWidthM: w,
+                roofDepthM: d,
+                gridBlocks: (prev.gridBlocks ?? []).filter((b) => b.gx < w && b.gy < d),
+              }));
+            }}
+            onApplyShadingLoss={(lossPct) =>
+              onChangeInput({
+                shadingLossPct: lossPct,
+                hasPartialShading: lossPct > 0,
+              })
+            }
+          />
+        )}
 
         {/* DECK TAB 1: Multi-Tank + Stairwell + Parapet + Roof Size */}
         {deckTab === 'tanks_roof' && (

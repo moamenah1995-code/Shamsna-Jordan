@@ -8,6 +8,11 @@ import {
   StandaloneSectorConfig,
   StandaloneSectorId,
 } from './standaloneData';
+import {
+  SolarMarketPriceIndex,
+  getActiveSolarMarketIndex,
+} from '../../data/marketPriceIndex';
+import type { RoofGridBlock } from '../../utils/solarShadingSimulation';
 
 export interface StandaloneCalculatorInput {
   inputMode: 'bill' | 'kwh';
@@ -25,7 +30,10 @@ export interface StandaloneCalculatorInput {
   offGridAutonomyDays: 1.5 | 2.0; // 1.5 to 2 days autonomy
   roofOrientationMode?: 'south' | 'east_west' | 'flat';
   hasPartialShading?: boolean;
+  shadingLossPct?: number;
+  gridBlocks?: RoofGridBlock[];
   daytimeHeaterOrPump?: boolean;
+  waterHeaterType?: 'solar_heater' | 'electric_heater';
 }
 
 export interface StandaloneCashFlowRow {
@@ -86,6 +94,8 @@ export interface StandaloneCalculationResult {
   performanceRatio: number;
   orientationEfficiencyPct: number;
   shadingLossPct: number;
+  annualDegradationPct: number;
+  marketPriceIndex: SolarMarketPriceIndex;
   cashFlow25Years: StandaloneCashFlowRow[];
   engineeringSpecs: DynamicEngineeringSpecsResult;
 }
@@ -300,10 +310,16 @@ export function calculateStandaloneSolarFeasibility(
   const orientationFactor =
     orientationMode === 'east_west' ? 0.95 : orientationMode === 'flat' ? 0.96 : 1.0;
   const orientationEfficiencyPct = Math.round(orientationFactor * 100);
-  const shadingLossPct = input.hasPartialShading ? 6.2 : 0;
+  const hasExplicitShadingPct =
+    typeof input.shadingLossPct === 'number' && input.shadingLossPct > 0;
+  const shadingLossPct = hasExplicitShadingPct
+    ? Math.max(0, Math.min(40, Number(input.shadingLossPct)))
+    : input.hasPartialShading
+      ? 6.2
+      : 0;
   const effectivePR = Number(
     Math.max(
-      0.7,
+      0.52,
       Math.min(0.85, PERFORMANCE_RATIO * orientationFactor * (1 - shadingLossPct / 100))
     ).toFixed(3)
   );
@@ -339,22 +355,27 @@ export function calculateStandaloneSolarFeasibility(
   const backupAutonomyHours =
     batteryUsableKwh > 0 ? Number((batteryUsableKwh / basicCriticalLoadKw).toFixed(1)) : 0;
 
-  // Pricing per kWp (Industrial explicitly 340 - 390 JOD/kWp)
-  let baseRateMinPerKwp = 420;
-  let baseRateMaxPerKwp = 500;
+  // Pricing per kWp linked to annual solar market price index
+  const marketPriceIndex = getActiveSolarMarketIndex();
+  let rawRateMinPerKwp = 420;
+  let rawRateMaxPerKwp = 500;
   if (input.sector === 'industrial') {
-    baseRateMinPerKwp = 340;
-    baseRateMaxPerKwp = 390;
+    rawRateMinPerKwp = 340;
+    rawRateMaxPerKwp = 390;
   } else if (systemSizeKwp <= 5) {
-    baseRateMinPerKwp = 470;
-    baseRateMaxPerKwp = 560;
+    rawRateMinPerKwp = 470;
+    rawRateMaxPerKwp = 560;
   } else if (systemSizeKwp > 12) {
-    baseRateMinPerKwp = 370;
-    baseRateMaxPerKwp = 435;
+    rawRateMinPerKwp = 370;
+    rawRateMaxPerKwp = 435;
   }
+  const baseRateMinPerKwp = Math.round(rawRateMinPerKwp * marketPriceIndex.systemKwpIndexFactor);
+  const baseRateMaxPerKwp = Math.round(rawRateMaxPerKwp * marketPriceIndex.systemKwpIndexFactor);
 
-  const mountingAdder = input.mountingType === 'elevated_canopy' ? 65 : 0;
-  const inverterExtraCost =
+  const mountingAdder = Math.round(
+    (input.mountingType === 'elevated_canopy' ? 65 : 0) * marketPriceIndex.bosStructureFactor
+  );
+  const rawInverterExtra =
     input.architecture === 'off_grid'
       ? inverterKw <= 6
         ? 550
@@ -364,7 +385,8 @@ export function calculateStandaloneSolarFeasibility(
           ? 450
           : 750
         : 0;
-  const batteryCostJod = batteryKwh * BATTERY_PRICE_PER_KWH_JOD;
+  const inverterExtraCost = Math.round(rawInverterExtra * marketPriceIndex.inverterFactor);
+  const batteryCostJod = batteryKwh * marketPriceIndex.batteryBenchmarkJodPerKwh;
   const threePhaseUpgradeJod =
     input.architecture !== 'off_grid' && systemSizeKwp > 5.0 ? 320 : 0;
 
@@ -537,6 +559,8 @@ export function calculateStandaloneSolarFeasibility(
     performanceRatio: effectivePR,
     orientationEfficiencyPct,
     shadingLossPct,
+    annualDegradationPct: Number((ANNUAL_DEGRADATION * 100).toFixed(1)),
+    marketPriceIndex,
     cashFlow25Years,
     engineeringSpecs,
   };

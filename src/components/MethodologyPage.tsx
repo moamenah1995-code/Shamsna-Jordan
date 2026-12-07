@@ -102,6 +102,12 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 {formatJod(result.annualGenerationKwh)} kWh/year
               </strong>
             </div>
+            <div dir="rtl" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-3 border-t border-slate-800 text-[11px] text-slate-300 text-right">
+              <div><strong className="font-mono-num text-amber-300">kWp:</strong> القدرة المركبة للألواح ({formatNumber(result.systemSizeKwp, 1)} كيلوواط ذروة).</div>
+              <div><strong className="font-mono-num text-amber-300">PSH:</strong> ساعات الذروة الشمسية ({formatNumber(result.governorate.psh, 1)} ساعة/يوم).</div>
+              <div><strong className="font-mono-num text-amber-300">365:</strong> عدد أيام التشغيل في السنة الواحدة.</div>
+              <div><strong className="font-mono-num text-amber-300">PR:</strong> معامل الأداء الفعلي ({Math.round(result.performanceRatio * 100)}% شامل التوجيه والظلال).</div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
@@ -156,6 +162,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 {sectorLabel} · تصدير {Math.round(result.exportTariffJodPerKwh * 1000)} فلس
               </div>
             </div>
+          </div>
+
+          <div className="bg-slate-800/60 border border-slate-700 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+            <span>
+              <strong className="text-amber-300">{result.marketPriceIndex.labelAr}</strong> ({result.marketPriceIndex.indexCode}): تسعير الألواح {result.marketPriceIndex.pvBenchmarkJodPerWp} د.أ/Wp · العاكس {result.marketPriceIndex.inverterBenchmarkJodPerKw} د.أ/kW
+            </span>
+            <span className="text-slate-400">الأسعار المعروضة تقديرات هندسية أولية</span>
           </div>
         </div>
 

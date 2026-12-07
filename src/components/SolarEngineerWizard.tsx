@@ -70,6 +70,7 @@ import {
   generateGranularBom,
   suggestBatteryCapacity,
 } from '../utils/calculatorEngine';
+import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
 const RoofSolarMapAnalyzer = lazy(() =>
   import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
 );
@@ -366,7 +367,13 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
       onChangeInput({
         systemArchitecture: 'on_grid',
         selfConsumptionRatioPct:
-          input.sector === 'industrial' ? 72 : input.sector === 'commercial' ? 55 : 38,
+          input.sector === 'industrial'
+            ? 72
+            : input.sector === 'commercial'
+              ? 55
+              : input.waterHeaterType === 'electric_heater' || input.daytimeHeaterOrPump
+                ? 25
+                : 18,
       });
     }
   };
@@ -557,7 +564,14 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                             onChangeInput({
                               sector: sec.id as SectorType,
                               selfConsumptionRatioPct:
-                                sec.id === 'industrial' ? 72 : sec.id === 'commercial' ? 55 : 38,
+                                sec.id === 'industrial'
+                                  ? 72
+                                  : sec.id === 'commercial'
+                                    ? 55
+                                    : input.waterHeaterType === 'electric_heater' ||
+                                        input.daytimeHeaterOrPump
+                                      ? 25
+                                      : 18,
                             })
                           }
                           className={`text-right p-3 rounded-xl border transition-all cursor-pointer ${
@@ -812,6 +826,77 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {/* Solar Water Heater Toggle Switch (18% -> 25% selfConsumptionRatioPct) */}
+                  {(() => {
+                    const usesSolarHeater =
+                      input.waterHeaterType !== 'electric_heater' && !input.daytimeHeaterOrPump;
+                    const toggleSolarHeater = (nextUsesSolar: boolean) => {
+                      onChangeInput({
+                        waterHeaterType: nextUsesSolar ? 'solar_heater' : 'electric_heater',
+                        daytimeHeaterOrPump: !nextUsesSolar,
+                        selfConsumptionRatioPct: nextUsesSolar
+                          ? input.sector === 'industrial'
+                            ? 82
+                            : input.sector === 'commercial'
+                              ? 55
+                              : 18
+                          : input.sector === 'industrial'
+                            ? 82
+                            : input.sector === 'commercial'
+                              ? 55
+                              : 25,
+                      });
+                    };
+
+                    return (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <label
+                            htmlFor="wizard-solar-water-heater-toggle"
+                            className="font-bold text-slate-900 cursor-pointer"
+                          >
+                            هل تستخدم سخاناً شمسياً؟
+                          </label>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`text-[11px] font-bold font-mono-num ${
+                                !usesSolarHeater ? 'text-emerald-700' : 'text-slate-500'
+                              }`}
+                            >
+                              {usesSolarHeater ? 'نعم (18%)' : 'لا (25%)'}
+                            </span>
+                            <button
+                              id="wizard-solar-water-heater-toggle"
+                              type="button"
+                              dir="ltr"
+                              role="switch"
+                              aria-checked={usesSolarHeater}
+                              aria-label="هل تستخدم سخاناً شمسياً؟"
+                              onClick={() => toggleSolarHeater(!usesSolarHeater)}
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+                                usesSolarHeater ? 'bg-slate-900' : 'bg-emerald-600'
+                              }`}
+                            >
+                              <span
+                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                  usesSolarHeater ? 'translate-x-5' : 'translate-x-0.5'
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          عند اختيار <strong className="text-slate-800">«لا»</strong> ترتفع قيمة{' '}
+                          <span className="font-mono-num font-semibold text-slate-700" dir="ltr">
+                            selfConsumptionRatioPct
+                          </span>{' '}
+                          من <strong className="font-mono-num text-slate-700">18%</strong> إلى{' '}
+                          <strong className="font-mono-num text-emerald-700">25%</strong> تلقائياً، مما يعكس واقع استهلاك السخان الكهربائي.
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* 1.4 Roof Structure & Obstacles */}
@@ -1207,6 +1292,21 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* 2.15 Industrial & Commercial Power Factor Correction (PFC) Calculator */}
+            <PowerFactorSubCalculator
+              defaultLoadKw={Math.max(
+                15,
+                Math.round(Math.max(result.systemSizeKwp * 1.25, result.monthlyKwh / 250))
+              )}
+              monthlyBillJod={result.monthlyBillJod}
+              isIndustrialOrCommercial={
+                input.sector === 'industrial' ||
+                input.sector === 'commercial' ||
+                result.systemSizeKwp >= 10
+              }
+              systemSizeKwp={result.systemSizeKwp}
+            />
 
             {/* 2.2 System Architecture Selector: On-Grid vs Hybrid vs Off-Grid */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">

@@ -939,6 +939,66 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
       root.add(bGroup);
     }
 
+    // 4b. User-Drawn Grid Blocks (1m x 1m Painted Obstacles)
+    if (config.gridBlocks && config.gridBlocks.length > 0) {
+      const gridTankMat = new THREE.MeshStandardMaterial({
+        color: '#38bdf8',
+        roughness: 0.35,
+        metalness: 0.15,
+      });
+      const gridStairMat = new THREE.MeshStandardMaterial({
+        color: '#64748b',
+        roughness: 0.8,
+        metalness: 0.08,
+      });
+      const gridAcMat = new THREE.MeshStandardMaterial({
+        color: '#818cf8',
+        roughness: 0.45,
+        metalness: 0.4,
+      });
+      const gridWallMat = new THREE.MeshStandardMaterial({
+        color: '#a8a29e',
+        roughness: 0.85,
+        metalness: 0.05,
+      });
+
+      const gridNeighborMat = new THREE.MeshStandardMaterial({
+        color: '#94a3b8',
+        roughness: 0.85,
+        metalness: 0.08,
+      });
+
+      for (const blk of config.gridBlocks) {
+        const wx = toWorldX(blk.gx + 0.5);
+        const wz = toWorldZ(blk.gy + 0.5);
+        const h = Math.max(0.4, blk.heightM);
+        if (blk.kind === 'water_tank') {
+          const tankMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.44, h, 18),
+            gridTankMat
+          );
+          tankMesh.position.set(wx, h / 2, wz);
+          tankMesh.castShadow = true;
+          tankMesh.receiveShadow = true;
+          root.add(tankMesh);
+        } else {
+          const mat =
+            blk.kind === 'neighbor_building'
+              ? gridNeighborMat
+              : blk.kind === 'stairwell'
+                ? gridStairMat
+                : blk.kind === 'ac_unit'
+                  ? gridAcMat
+                  : gridWallMat;
+          const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.96, h, 0.96), mat);
+          boxMesh.position.set(wx, h / 2, wz);
+          boxMesh.castShadow = true;
+          boxMesh.receiveShadow = true;
+          root.add(boxMesh);
+        }
+      }
+    }
+
     // 5. Neighboring Buildings on all 4 Sides (N, S, E, W)
     const neighborBodyMat = new THREE.MeshStandardMaterial({
       color: '#cbd5e1',

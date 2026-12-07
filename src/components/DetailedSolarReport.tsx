@@ -353,13 +353,13 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               </div>
 
               <div className="border border-slate-200 rounded-xl p-4 bg-white">
-                <div className="text-xs text-slate-500 mb-1">التكلفة العادلة في الأردن</div>
+                <div className="text-xs text-slate-500 mb-1">التكلفة التقديرية (تقدير هندسي أولي)</div>
                 <div className="font-mono-num text-lg font-extrabold text-slate-900">
                   {formatJod(result.estimatedCostMinJod)} – {formatJod(result.estimatedCostMaxJod)}{' '}
                   <span className="text-xs font-semibold">د.أ</span>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-1">
-                  المتوسط المرجعي: {formatJod(result.estimatedCostAvgJod)} د.أ
+                  المتوسط: {formatJod(result.estimatedCostAvgJod)} د.أ · {result.marketPriceIndex.indexCode}
                 </div>
               </div>
 
