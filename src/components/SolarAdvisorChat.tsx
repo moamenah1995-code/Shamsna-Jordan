@@ -3,8 +3,12 @@ import {
   Compass,
   ExternalLink,
   Globe,
+  Mail,
   MapPin,
+  MessageCircle,
   MessageSquare,
+  Phone,
+  RotateCcw,
   Send,
   Sparkles,
   X,
@@ -18,39 +22,82 @@ interface GroundingSource {
   snippet?: string;
 }
 
+interface ChatContactActions {
+  whatsappUrl: string;
+  whatsappLabel: string;
+  phoneNumber: string;
+  email: string;
+}
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'model';
   text: string;
   usedTool?: 'maps' | 'search';
   groundingSources?: GroundingSource[];
+  contactActions?: ChatContactActions;
 }
 
 interface SolarAdvisorChatProps {
   result: FullSolarFeasibilityResult;
 }
 
-const QUICK_PROMPTS: Array<{ label: string; mode: 'auto' | 'maps' | 'search' }> = [
+type ScriptOptionId = 'how_it_works' | 'sources_standards' | 'is_free' | 'private_consultation';
+
+interface ScriptOption {
+  id: ScriptOptionId;
+  label: string;
+  reply: string;
+  contactActions?: ChatContactActions;
+}
+
+const WELCOME_MESSAGE_TEXT = `أهلاً بك في منصة شمسنا الأردن 🌞
+أنا المساعد الذكي للمنصة، بإشراف المهندسة مؤمنة العليمات.
+كيف يمكنني مساعدتك اليوم؟ يرجى اختيار أحد الخيارات التالية:`;
+
+const MAIN_MENU_OPTIONS: ScriptOption[] = [
   {
-    label: 'ما أفضل شركات تركيب طاقة شمسية مرخصة قريبة من موقعي؟',
-    mode: 'maps',
+    id: 'how_it_works',
+    label: '1️⃣ كيف تعمل المنصة وما هي أقسامها؟',
+    reply: `المنصة تتيح لك حساب حجم وتكلفة وعائد نظامك الشمسي في دقيقة.
+🔹 أقسام الموقع: حاسبة الجدوى، بيانات الإشعاع الشمسي للمحافظات الـ 12، وزر طلب الاستشارة المباشرة.`,
   },
   {
-    label: 'ما أحدث تعليمات صافي الفوترة والربط مع شركة الكهرباء؟',
-    mode: 'search',
+    id: 'sources_standards',
+    label: '2️⃣ ما هي مصادر البيانات والمعايير المعتمدة؟',
+    reply: `نعتمد على أدق المصادر العالمية والمحلية لضمان دقة هندسية:
+☀️ بيانات الإشعاع: PVGIS 5.3 و Global Solar Atlas.
+⚡ المعايير: متوافقة تماماً مع تعرفة هيئة تنظيم قطاع الطاقة (EMRC) وشركات التوزيع (JEPCO, IDECO, EDCO).`,
   },
   {
-    label: 'كيف أتجنب ظل السخان الشمسي وخزانات المياه على الألواح؟',
-    mode: 'auto',
+    id: 'is_free',
+    label: '3️⃣ هل التقديرات والاستخدام مجاني فعلاً؟',
+    reply:
+      'نعم، التقديرات والحسابات الهندسية الأولية عبر المنصة مجانية بالكامل 100% لجميع محافظات المملكة.',
   },
   {
-    label: 'هل يناسبني نظام 1 فاز أم 3 فاز حسب حجم منظومتي؟',
-    mode: 'auto',
+    id: 'private_consultation',
+    label: '4️⃣ أريد استشارة هندسية خاصة (تواصل مع المهندسة).',
+    reply:
+      'يسعدني ذلك! للحصول على دراسة مخصصة أو الإجابة على سؤال هندسي دقيق، يمكنك التواصل مباشرة مع المهندسة مؤمنة:',
+    contactActions: {
+      whatsappUrl: 'https://wa.me/962770795947',
+      whatsappLabel: 'اضغط هنا للتحدث عبر واتساب',
+      phoneNumber: '+962 77 079 5947',
+      email: 'moamenah1995@gmail.com',
+    },
   },
 ];
 
 export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [showAutoWelcome, setShowAutoWelcome] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('shams_chat_welcome_dismissed') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [groundingMode, setGroundingMode] = useState<'auto' | 'maps' | 'search'>('auto');
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -59,7 +106,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
     {
       id: 'welcome',
       role: 'model',
-      text: 'أهلاً بك في المستشار الهندسي لمنصة شمسنا الأردن. يمكنني مساعدتك في اختيار شركات تركيب قريبة من موقعك عبر خرائط جوجل، أو التحقق من أحدث أنظمة التعرفة وصافي الفوترة، أو تحليل زوايا الظل لسطح منزلك.',
+      text: WELCOME_MESSAGE_TEXT,
     },
   ]);
 
@@ -71,9 +118,68 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
     }
   }, [isOpen, messages, isSending]);
 
+  const dismissAutoWelcome = () => {
+    setShowAutoWelcome(false);
+    try {
+      sessionStorage.setItem('shams_chat_welcome_dismissed', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleSelectScriptOption = (option: ScriptOption) => {
+    if (!isOpen) {
+      setIsOpen(true);
+    }
+    dismissAutoWelcome();
+    setErrorMsg(null);
+
+    const now = Date.now();
+    const userMsg: ChatMessage = {
+      id: `u-opt-${option.id}-${now}`,
+      role: 'user',
+      text: option.label,
+    };
+    const botMsg: ChatMessage = {
+      id: `m-opt-${option.id}-${now + 1}`,
+      role: 'model',
+      text: option.reply,
+      contactActions: option.contactActions,
+    };
+
+    setMessages((prev) => [...prev, userMsg, botMsg]);
+  };
+
+  const handleResetToMainMenu = () => {
+    setErrorMsg(null);
+    setMessages([
+      {
+        id: 'welcome',
+        role: 'model',
+        text: WELCOME_MESSAGE_TEXT,
+      },
+    ]);
+  };
+
+  const matchTypedScriptOption = (text: string): ScriptOption | null => {
+    const normalized = text.trim();
+    if (normalized === '1' || normalized === '١') return MAIN_MENU_OPTIONS[0];
+    if (normalized === '2' || normalized === '٢') return MAIN_MENU_OPTIONS[1];
+    if (normalized === '3' || normalized === '٣') return MAIN_MENU_OPTIONS[2];
+    if (normalized === '4' || normalized === '٤') return MAIN_MENU_OPTIONS[3];
+    return null;
+  };
+
   const sendMessage = async (textOverride?: string, modeOverride?: 'auto' | 'maps' | 'search') => {
     const cleanText = (textOverride ?? draft).trim();
     if (!cleanText || isSending) return;
+
+    const matchedOption = matchTypedScriptOption(cleanText);
+    if (matchedOption) {
+      if (!textOverride) setDraft('');
+      handleSelectScriptOption(matchedOption);
+      return;
+    }
 
     const chosenMode = modeOverride ?? groundingMode;
     const userMsg: ChatMessage = {
@@ -128,20 +234,16 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
         code?: string;
       };
 
-      if (res.status === 429 || data.code === 'RESOURCE_EXHAUSTED') {
+      if (res.status === 429 || data.code === 'RESOURCE_EXHAUSTED' || !res.ok) {
         setMessages((prev) => [
           ...prev,
           {
-            id: `m-quota-${Date.now()}`,
+            id: `m-fallback-${Date.now()}`,
             role: 'model',
-            text: `يشهد المستشار الهندسي ضغطاً مرتفعاً في الاستفسارات حالياً.\n\nيمكنك إعادة إرسال سؤالك بعد قليل، أو الاعتماد حالياً على نتائج دراستك المباشرة في الحاسبة: محافظة ${result.governorate.nameAr} (${result.utility.shortName}) بحجم مقترح ${formatNumber(result.systemSizeKwp, 1)} kWp وعدد ${result.panelCount} لوحاً وفترة استرداد تقارب ${formatNumber(result.paybackYears, 1)} سنة.`,
+            text: `بناءً على بياناتك الحالية في ${result.governorate.nameAr} (${result.utility.shortName})، السعة المقترحة هي ${formatNumber(result.systemSizeKwp, 1)} kWp (${result.panelCount} لوحاً) وفترة استرداد تقارب ${formatNumber(result.paybackYears, 1)} سنة.\n\nللحصول على إجابة هندسية مخصصة على استفسارك، يمكنك اختيار أحد خيارات القائمة الرئيسية أو التواصل مباشرة مع المهندسة مؤمنة:`,
+            contactActions: MAIN_MENU_OPTIONS[3].contactActions,
           },
         ]);
-        return;
-      }
-
-      if (!res.ok) {
-        setErrorMsg(data.error || 'تعذر الحصول على إجابة حالياً، يرجى المحاولة بعد قليل.');
         return;
       }
 
@@ -156,7 +258,15 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
         },
       ]);
     } catch {
-      setErrorMsg('تعذر الاتصال بخادم المستشار الهندسي.');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `m-offline-${Date.now()}`,
+          role: 'model',
+          text: `يمكنك الاعتماد على خيارات القائمة الرئيسية أعلاه أو التواصل مباشرة مع المهندسة مؤمنة أحمد العليمات للإجابة على سؤالك:`,
+          contactActions: MAIN_MENU_OPTIONS[3].contactActions,
+        },
+      ]);
     } finally {
       setIsSending(false);
     }
@@ -164,25 +274,75 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
 
   return (
     <>
-      {/* Floating Launcher Button */}
+      {/* Auto-Welcome Card + Floating Launcher Button */}
       {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="no-print fixed bottom-5 left-5 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white shadow-lg border border-slate-700 transition-all cursor-pointer"
-          aria-label="افتح المستشار الهندسي الذكي"
+        <div
+          dir="rtl"
+          className="no-print fixed bottom-4 left-4 z-40 flex flex-col items-start gap-2.5 max-w-[calc(100vw-2rem)]"
         >
-          <Sparkles className="w-4 h-4 text-amber-400" />
-          <span className="text-xs sm:text-sm font-bold">اسأل المستشار الهندسي</span>
-        </button>
+          {showAutoWelcome && (
+            <div className="hidden sm:block w-[360px] bg-white border border-slate-200 rounded-2xl shadow-xl p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <span className="font-display font-extrabold text-xs text-slate-900">
+                    بوت المستشار الهندسي
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissAutoWelcome}
+                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
+                  aria-label="إخفاء رسالة الترحيب"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                {WELCOME_MESSAGE_TEXT}
+              </p>
+
+              <div className="space-y-1.5">
+                {MAIN_MENU_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectScriptOption(opt)}
+                    className="w-full text-right text-xs font-bold text-slate-800 hover:text-slate-950 bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 rounded-xl px-3 py-2 transition-colors cursor-pointer"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(true);
+              dismissAutoWelcome();
+            }}
+            className="inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white shadow-lg border border-slate-700 transition-all cursor-pointer"
+            aria-label="افتح بوت المستشار الهندسي"
+          >
+            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
+              بوت المستشار الهندسي
+            </span>
+          </button>
+        </div>
       )}
 
       {/* Slide-Over Chat Drawer */}
       {isOpen && (
         <aside
           dir="rtl"
-          aria-label="المستشار الهندسي الذكي للطاقة الشمسية"
-          className="no-print fixed bottom-4 left-4 right-4 sm:right-auto sm:w-[430px] h-[580px] max-h-[85vh] z-50 bg-white border border-slate-300 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+          aria-label="بوت المستشار الهندسي — شمسنا الأردن"
+          className="no-print fixed bottom-4 left-4 right-4 sm:right-auto sm:w-[430px] h-[590px] max-h-[85vh] z-50 bg-white border border-slate-300 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between gap-3 shrink-0">
@@ -191,26 +351,36 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
                 <MessageSquare className="w-4 h-4" />
               </div>
               <div>
-                <div className="font-display font-bold text-sm">المستشار الهندسي الميداني</div>
+                <div className="font-display font-bold text-sm">بوت المستشار الهندسي</div>
                 <div className="text-[11px] text-slate-300">
-                  {result.governorate.nameAr} · {result.utility.shortName} ·{' '}
-                  <span className="font-mono-num">{formatNumber(result.systemSizeKwp, 1)} kWp</span>
+                  بإشراف م. مؤمنة أحمد العليمات · {result.governorate.nameAr}
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-              aria-label="إغلاق المحادثة"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleResetToMainMenu}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                title="العودة إلى القائمة الرئيسية"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                <span>القائمة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="إغلاق المحادثة"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Grounding Mode Selector */}
           <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center gap-1.5 text-[11px] shrink-0">
-            <span className="text-slate-500 font-semibold ml-1">مصدر التحقق:</span>
+            <span className="text-slate-500 font-semibold ml-1">نطاق المساعدة:</span>
             <button
               type="button"
               onClick={() => setGroundingMode('auto')}
@@ -220,7 +390,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              تلقائي ذكي
+              استشارة ذكية
             </button>
             <button
               type="button"
@@ -256,13 +426,67 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
                 className={`flex flex-col ${msg.role === 'user' ? 'items-start' : 'items-end'}`}
               >
                 <div
-                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
+                  className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
                     msg.role === 'user'
                       ? 'bg-slate-900 text-white rounded-tr-sm'
                       : 'bg-white border border-slate-200 text-slate-800 rounded-tl-sm shadow-xs'
                   }`}
                 >
                   {msg.text}
+
+                  {/* Direct Contact Actions for Option 4 (WhatsApp, Phone, Email) */}
+                  {msg.contactActions && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-2 text-xs">
+                      <a
+                        href={msg.contactActions.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors"
+                      >
+                        <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>📱 واتساب: {msg.contactActions.whatsappLabel}</span>
+                      </a>
+
+                      <div className="flex flex-col gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                        <a
+                          href={`mailto:${msg.contactActions.email}`}
+                          className="inline-flex items-center gap-1.5 text-amber-800 hover:text-slate-900 font-semibold"
+                        >
+                          <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>📧 البريد:</span>
+                          <span dir="ltr" className="font-mono-num underline underline-offset-2">
+                            {msg.contactActions.email}
+                          </span>
+                        </a>
+                        <a
+                          href="tel:+962770795947"
+                          className="inline-flex items-center gap-1.5 text-slate-700 hover:text-slate-950 font-semibold"
+                        >
+                          <Phone className="w-3.5 h-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                          <span>الهاتف المباشر:</span>
+                          <span dir="ltr" className="font-mono-num underline underline-offset-2">
+                            {msg.contactActions.phoneNumber}
+                          </span>
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Interactive Main Menu Buttons right below Welcome Message */}
+                  {msg.id === 'welcome' && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+                      {MAIN_MENU_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleSelectScriptOption(opt)}
+                          className="w-full text-right text-xs font-bold text-slate-800 hover:text-slate-950 bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 rounded-xl px-3 py-2 transition-colors cursor-pointer"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Grounding Links (Mandatory Maps / Web Search citations) */}
                   {msg.groundingSources && msg.groundingSources.length > 0 && (
@@ -323,21 +547,19 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
             <div ref={scrollEndRef} />
           </div>
 
-          {/* Quick Prompts */}
-          {messages.length <= 2 && (
-            <div className="px-3 py-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto shrink-0">
-              {QUICK_PROMPTS.map((q, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => void sendMessage(q.label, q.mode)}
-                  className="text-[11px] bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-950 border border-slate-200 px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Persistent Quick Menu Strip */}
+          <div className="px-3 py-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto shrink-0">
+            {MAIN_MENU_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSelectScriptOption(opt)}
+                className="text-[11px] font-semibold bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-950 border border-slate-200 px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
 
           {/* Input Composer */}
           <form
@@ -351,7 +573,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="اسأل عن شركات تركيب قريبة، الظل، أو أنظمة الكهرباء..."
+              placeholder="اختر من القائمة أو اكتب رقم الخيار (1-4) أو سؤالك..."
               className="flex-1 bg-slate-50 border border-slate-300 focus:border-amber-600 focus:outline-none rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400"
             />
             <button
@@ -368,3 +590,5 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
     </>
   );
 };
+
+export default SolarAdvisorChat;

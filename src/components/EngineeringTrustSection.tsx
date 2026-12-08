@@ -59,22 +59,40 @@ export const EngineeringTrustSection: React.FC<EngineeringTrustSectionProps> = (
                 </div>
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold text-amber-700">
-                    المهندس المشرف على المنصة
+                    الإشراف الهندسي على المنصة
                   </div>
                   <div className="font-display font-extrabold text-base sm:text-lg text-slate-900">
-                    م. مؤمنه العليمات
+                    م. مؤمنة أحمد العليمات
                   </div>
                   <div className="text-xs sm:text-sm text-slate-700 font-medium">
                     بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
                   </div>
-                  <div className="text-xs text-emerald-800 font-semibold">
-                    هاتف للتواصل والتحقق:{' '}
+                  <div className="text-xs text-emerald-800 font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                    <span>هاتف / واتساب:</span>
                     <a
                       href="tel:+962770795947"
                       dir="ltr"
                       className="font-mono-num underline underline-offset-2 hover:text-slate-900"
                     >
-                      0770795947
+                      +962 77 079 5947
+                    </a>
+                    <a
+                      href="https://wa.me/962770795947"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 hover:text-emerald-900 underline underline-offset-2"
+                    >
+                      (واتساب)
+                    </a>
+                  </div>
+                  <div className="text-xs text-slate-700 font-semibold flex flex-wrap items-center gap-x-2">
+                    <span>البريد الإلكتروني:</span>
+                    <a
+                      href="mailto:moamenah1995@gmail.com"
+                      dir="ltr"
+                      className="font-mono-num text-amber-800 underline underline-offset-2 hover:text-slate-900 break-all"
+                    >
+                      moamenah1995@gmail.com
                     </a>
                   </div>
                 </div>

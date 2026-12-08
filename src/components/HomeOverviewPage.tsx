@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Calculator, LayoutGrid, Sun } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calculator,
+  LayoutGrid,
+  MapPin,
+  MessageCircle,
+  PhoneCall,
+  Sun,
+} from 'lucide-react';
 import onGridRooftopImg from '../assets/images/jordan_ongrid_rooftop_1796558217323.jpg';
 
 interface HomeOverviewPageProps {
   onStartCalculator: () => void;
   onEnterSections: () => void;
+  onOpenAboutContact?: () => void;
 }
 
 export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
   onStartCalculator,
   onEnterSections,
+  onOpenAboutContact,
 }) => {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   return (
-    <div dir="rtl" className="bg-white min-h-[calc(100vh-8.5rem)] flex items-center">
+    <div dir="rtl" className="bg-white">
       <section className="w-full py-10 sm:py-14 lg:py-16">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10 lg:space-y-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             {/* Brand Identity, Logo, Platform Definition & Two Primary Choices */}
             <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
@@ -44,7 +54,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   منصة أردنية مستقلة لتقدير حجم وتكلفة وعائد منظومتك الشمسية بدقة هندسية
                 </h2>
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                  حسابات ومواصفات هندسية مجانية لمحافظات المملكة الـ 12 وفق تعرفة EMRC ومعايير JEPCO و IDECO و EDCO وبيانات PVGIS 5.3، بإشراف م. مؤمنه العليمات.
+                  حسابات ومواصفات هندسية مجانية لمحافظات المملكة الـ 12 وفق تعرفة EMRC ومعايير JEPCO و IDECO و EDCO وبيانات PVGIS 5.3، بإشراف م. مؤمنة أحمد العليمات.
                 </p>
               </div>
 
@@ -74,7 +84,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
 
             {/* Clean Visual Focal Carrier */}
             <div className="lg:col-span-6">
-              <div className="relative h-72 sm:h-96 lg:h-full lg:min-h-[420px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+              <div className="relative h-72 sm:h-96 lg:h-full lg:min-h-[400px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
                 {!heroImgFailed ? (
                   <img
                     src={onGridRooftopImg}
@@ -103,6 +113,98 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <p className="text-sm font-medium text-white/95">
                     تقديرات متوافقة مع JEPCO و IDECO و EDCO — مجانية بالكامل 100%
                   </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* How the Platform Works: 3 Clear Steps */}
+          <div className="pt-8 border-t border-slate-200 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
+                كيف تعمل المنصة؟
+              </h3>
+              {onOpenAboutContact && (
+                <button
+                  type="button"
+                  onClick={onOpenAboutContact}
+                  className="text-xs sm:text-sm font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
+                >
+                  من نحن والتواصل المباشر
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Step 1 */}
+              <button
+                type="button"
+                onClick={onStartCalculator}
+                className="text-right bg-slate-50/70 hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-2xl p-5 flex items-start gap-4 transition-colors cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                  <MapPin className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <div className="font-mono-num text-xs font-bold text-amber-800">الخطوة 1</div>
+                  <div className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                    اختر محافظتك وأدخل بيانات استهلاكك
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    حدد المحافظة وشركة التوزيع وأدخل قيمة فاتورتك بالدينار أو استهلاكك بالكيلوواط.
+                  </p>
+                </div>
+              </button>
+
+              {/* Step 2 */}
+              <button
+                type="button"
+                onClick={onStartCalculator}
+                className="text-right bg-slate-50/70 hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-2xl p-5 flex items-start gap-4 transition-colors cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shrink-0">
+                  <Calculator className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <div className="font-mono-num text-xs font-bold text-amber-800">الخطوة 2</div>
+                  <div className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                    احصل على تقدير هندسي فوري للحجم والتكلفة
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    اعرف قدرة الألواح والعاكس والتكلفة التقديرية وفترة الاسترداد وتقرير PDF مجاني.
+                  </p>
+                </div>
+              </button>
+
+              {/* Step 3 */}
+              <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-5 flex items-start gap-4">
+                <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                  <PhoneCall className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1.5 flex-1">
+                  <div className="font-mono-num text-xs font-bold text-emerald-800">الخطوة 3</div>
+                  <div className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                    تواصل مع المهندسة مؤمنة لاستشارة مخصصة أو زيارة ميدانية
+                  </div>
+                  <div className="pt-1 flex flex-wrap items-center gap-3 text-xs">
+                    <a
+                      href="https://wa.me/962770795947"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:text-emerald-950 underline underline-offset-4"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>واتساب مباشر</span>
+                    </a>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <a
+                      href="tel:+962770795947"
+                      dir="ltr"
+                      className="font-mono-num font-bold text-slate-800 hover:text-amber-800 underline underline-offset-4"
+                    >
+                      +962 77 079 5947
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>

@@ -404,11 +404,15 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             {/* Supervising Engineer Signature Strip */}
             <div className="border border-slate-200 rounded-xl p-3.5 bg-white mb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
-                <span className="font-bold text-slate-900">إشراف ومراجعة: م. مؤمنه العليمات</span>
+                <span className="font-bold text-slate-900">إشراف ومراجعة: م. مؤمنة أحمد العليمات</span>
                 <span className="text-slate-600 mr-2">
-                  · بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف:{' '}
+                  · بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف/واتساب:{' '}
                   <span dir="ltr" className="font-mono-num font-bold text-slate-800">
-                    0770795947
+                    +962 77 079 5947
+                  </span>{' '}
+                  ·{' '}
+                  <span dir="ltr" className="font-mono-num text-slate-700">
+                    moamenah1995@gmail.com
                   </span>
                 </span>
               </div>

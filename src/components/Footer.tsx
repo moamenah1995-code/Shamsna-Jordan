@@ -45,23 +45,66 @@ export const Footer: React.FC<FooterProps> = ({
     return (
       <footer
         dir="rtl"
-        className="bg-slate-900 text-slate-300 border-t border-slate-800 py-4 px-4 sm:px-6"
+        className="bg-slate-900 text-slate-300 border-t border-slate-800 py-6 px-4 sm:px-6"
       >
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-          <div className="text-slate-300 text-center sm:text-right">
-            إشراف هندسي: <strong className="text-white">م. مؤمنه العليمات</strong> ·{' '}
-            <a
-              href="tel:+962770795947"
-              dir="ltr"
-              className="font-mono-num text-amber-400 hover:text-amber-300 underline underline-offset-2"
-            >
-              0770795947
-            </a>{' '}
-            · أداة مجانية بالكامل 100%
+        <div className="max-w-6xl mx-auto space-y-4">
+          {/* Compact About & Direct Contact Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-800 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-300">
+              <span>
+                الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span>الهاتف / واتساب:</span>
+                <a
+                  href="tel:+962770795947"
+                  dir="ltr"
+                  className="font-mono-num font-bold text-amber-400 hover:text-amber-300 underline underline-offset-2"
+                >
+                  +962 77 079 5947
+                </a>
+                <a
+                  href="https://wa.me/962770795947"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2"
+                >
+                  (واتساب)
+                </a>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span>البريد الإلكتروني:</span>
+                <a
+                  href="mailto:moamenah1995@gmail.com"
+                  dir="ltr"
+                  className="font-mono-num text-amber-300 hover:text-amber-200 underline underline-offset-2"
+                >
+                  moamenah1995@gmail.com
+                </a>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4 shrink-0">
+              <Link
+                to="/about"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-bold text-amber-400 hover:text-amber-300 underline underline-offset-4"
+              >
+                من نحن واتصل بنا
+              </Link>
+              <span className="text-slate-400 tabular-nums">
+                © {new Date().getFullYear()} شمسنا الأردن
+              </span>
+            </div>
           </div>
-          <div className="text-slate-400 tabular-nums shrink-0">
-            © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة
-          </div>
+
+          {/* Clear Engineering Disclaimer */}
+          <p className="text-[11px] text-slate-400 leading-relaxed text-center lg:text-right">
+            <strong className="text-slate-200">تنويه:</strong>{' '}
+            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+          </p>
         </div>
       </footer>
     );
@@ -94,29 +137,59 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
-              <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>الإشراف الهندسي ومصادر البيانات</span>
+          <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-400">
+              <span className="flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>من نحن والإشراف الهندسي والتواصل</span>
+              </span>
+              <Link
+                to="/about"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-[11px] text-amber-300 hover:text-white underline underline-offset-4"
+              >
+                صفحة اتصل بنا
+              </Link>
             </div>
-            <div className="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3 space-y-1 text-xs">
+            <div className="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3.5 space-y-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-400">
-                  المهندس المشرف: <strong className="text-white">م. مؤمنه العليمات</strong>
+                <span className="text-slate-300">
+                  الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
                 </span>
-                <a
-                  href="tel:+962770795947"
-                  dir="ltr"
-                  className="font-mono-num font-bold text-amber-400 hover:text-amber-300 underline underline-offset-2"
-                >
-                  0770795947
-                </a>
               </div>
               <div className="text-slate-300">
                 المؤهل العلمي:{' '}
                 <strong className="text-white">
                   بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
                 </strong>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-slate-800">
+                <span className="text-slate-400">رقم الهاتف / واتساب:</span>
+                <a
+                  href="tel:+962770795947"
+                  dir="ltr"
+                  className="font-mono-num font-bold text-amber-400 hover:text-amber-300 underline underline-offset-2"
+                >
+                  +962 77 079 5947
+                </a>
+                <a
+                  href="https://wa.me/962770795947"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2"
+                >
+                  تواصل واتساب
+                </a>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-slate-400">البريد الإلكتروني:</span>
+                <a
+                  href="mailto:moamenah1995@gmail.com"
+                  dir="ltr"
+                  className="font-mono-num text-amber-300 hover:text-amber-200 underline underline-offset-2 break-all"
+                >
+                  moamenah1995@gmail.com
+                </a>
               </div>
             </div>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -284,6 +357,13 @@ export const Footer: React.FC<FooterProps> = ({
               >
                 كيف نحسب النتائج؟ (المعادلات)
               </Link>
+              <Link
+                to="/about"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+              >
+                من نحن واتصل بنا
+              </Link>
             </div>
           </div>
         </div>
@@ -335,8 +415,10 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
           <div className="flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
             <p className="text-center md:text-right leading-relaxed">
-              <strong className="text-slate-200">إخلاء مسؤولية هندسية:</strong>{' '}
-              الأرقام والأسعار المعروضة تمثل تقديرات هندسية عالية الدقة ومؤشرات مالية استرشادية مبنية على بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas) ومتوسطات السوق الأردني لعام 2026، بإشراف م. مؤمنه العليمات (بكالوريوس هندسة صناعية، ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج أي تصميم نهائي إلى كشف ميداني وموافقة شركة التوزيع المختصة.
+              <strong className="text-slate-200">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
+              التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ. (الإشراف الهندسي: م. مؤمنة أحمد العليمات ·{' '}
+              <span dir="ltr" className="font-mono-num text-slate-300">+962 77 079 5947</span> ·{' '}
+              <span dir="ltr" className="font-mono-num text-slate-300">moamenah1995@gmail.com</span>).
             </p>
             <div className="shrink-0 font-semibold text-slate-300 tabular-nums">
               © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة

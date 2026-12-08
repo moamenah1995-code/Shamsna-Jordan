@@ -303,6 +303,46 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
             </form>
           )}
         </div>
+
+        {/* Direct Engineering Supervision Contact & Disclaimer */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-bold text-amber-700 mb-0.5">التواصل المباشر مع الإشراف الهندسي</div>
+              <div className="font-display text-sm font-extrabold text-slate-900">
+                م. مؤمنة أحمد العليمات
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <a
+                href="tel:+962770795947"
+                dir="ltr"
+                className="font-mono-num font-bold text-slate-900 hover:text-amber-700 underline underline-offset-2"
+              >
+                +962 77 079 5947
+              </a>
+              <a
+                href="https://wa.me/962770795947"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-emerald-700 hover:text-emerald-900 underline underline-offset-2"
+              >
+                واتساب مباشر
+              </a>
+              <a
+                href="mailto:moamenah1995@gmail.com"
+                dir="ltr"
+                className="font-mono-num font-semibold text-amber-800 hover:text-slate-900 underline underline-offset-2"
+              >
+                moamenah1995@gmail.com
+              </a>
+            </div>
+          </div>
+          <p className="text-slate-600 leading-relaxed pt-2 border-t border-slate-100">
+            <strong className="text-slate-900">تنويه:</strong>{' '}
+            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+          </p>
+        </div>
       </div>
     </section>
   );

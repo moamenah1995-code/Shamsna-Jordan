@@ -2499,6 +2499,25 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Engineering Disclaimer beside Wizard Results */}
+            <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 text-xs text-slate-700 leading-relaxed space-y-1.5">
+              <p>
+                <strong className="text-slate-900">تنويه:</strong>{' '}
+                التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+              </p>
+              <div className="text-[11px] text-slate-700 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong className="text-slate-900">الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات
+                </span>
+                <a href="tel:+962770795947" dir="ltr" className="font-mono-num font-bold text-amber-900 underline underline-offset-2">
+                  +962 77 079 5947
+                </a>
+                <a href="mailto:moamenah1995@gmail.com" dir="ltr" className="font-mono-num text-slate-800 underline underline-offset-2">
+                  moamenah1995@gmail.com
+                </a>
+              </div>
+            </div>
           </div>
         )}
 

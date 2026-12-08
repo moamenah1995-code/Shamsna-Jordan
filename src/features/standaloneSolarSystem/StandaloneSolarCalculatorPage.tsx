@@ -976,26 +976,30 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
 
                 <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs text-slate-700 leading-relaxed">
                   <div>
-                    <strong className="text-slate-900">
-                      إخلاء مسؤولية فني وهندسي (الأسعار تقديرات هندسية أولية وليست قيماً نهائية):
-                    </strong>{' '}
-                    تم احتساب النتائج وفق معامل الأداء{' '}
-                    <strong className="font-mono-num text-slate-900">
-                      (Performance Ratio) البالغ {Math.round(result.performanceRatio * 100)}%
-                    </strong>{' '}
-                    (ضمن النطاق 75%–85%)، كما أن <strong className="text-slate-900">الأسعار والتكاليف المعروضة هي تقديرات هندسية أولية</strong> مرتبطة بمؤشر السوق السنوي وتُعتمد القيم النهائية بعد الكشف الميداني للموقع.
+                    <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
+                    التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ. (PR ={' '}
+                    <strong className="font-mono-num text-slate-900">{Math.round(result.performanceRatio * 100)}%</strong>).
                   </div>
                   <div className="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span>
-                      <strong className="text-slate-900">المهندس المشرف:</strong> م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                      <strong className="text-slate-900">الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
                     </span>
-                    <a
-                      href="tel:+962770795947"
-                      dir="ltr"
-                      className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
-                    >
-                      0770795947
-                    </a>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <a
+                        href="tel:+962770795947"
+                        dir="ltr"
+                        className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
+                      >
+                        +962 77 079 5947
+                      </a>
+                      <a
+                        href="mailto:moamenah1995@gmail.com"
+                        dir="ltr"
+                        className="font-mono-num font-semibold text-slate-800 hover:text-amber-900 underline underline-offset-2"
+                      >
+                        moamenah1995@gmail.com
+                      </a>
+                    </div>
                   </div>
                 </div>
 
@@ -1360,11 +1364,15 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
 
               <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-[11px] text-slate-700 leading-relaxed space-y-1.5">
                 <div>
-                  <strong className="text-slate-900">إخلاء مسؤولية فني وهندسي:</strong>{' '}
-                  تم احتساب هذه الدراسة وفق {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode})، ومعامل الأداء PR = {Math.round(result.performanceRatio * 100)}%، ومعدل تدهور {result.annualDegradationPct}% سنوياً، وPSH = {result.governorate.psh} ساعة/يوم (PVGIS 5.3 / Global Solar Atlas). <strong>جميع الأسعار والتكاليف المعروضة هي تقديرات هندسية أولية</strong> وتخضع للمعاينة الميدانية.
+                  <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
+                  التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
                 </div>
-                <div className="text-slate-800">
-                  <strong>المهندس المشرف:</strong> م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف: <span dir="ltr" className="font-mono-num font-bold">0770795947</span>)
+                <div className="text-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    <strong>الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                  </span>
+                  <span dir="ltr" className="font-mono-num font-bold">+962 77 079 5947</span>
+                  <span dir="ltr" className="font-mono-num">moamenah1995@gmail.com</span>
                 </div>
               </div>
             </div>

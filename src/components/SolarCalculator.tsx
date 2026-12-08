@@ -1695,31 +1695,51 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   </div>
 
                   {/* High-Precision Engineering & Preliminary Pricing Disclaimer & Supervising Engineer Verification */}
-                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-2 text-xs text-slate-700 leading-relaxed">
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-2.5 text-xs text-slate-700 leading-relaxed">
                     <div className="flex items-start gap-2.5">
                       <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                      <div>
-                        <strong className="text-slate-900">
-                          إخلاء مسؤولية فني وهندسي (الأسعار تقديرات هندسية أولية وليست قيماً نهائية):
-                        </strong>{' '}
-                        تعتمد هذه النتائج على معامل الأداء{' '}
-                        <strong className="font-mono-num text-slate-900">
-                          (Performance Ratio) البالغ {Math.round(result.performanceRatio * 100)}%
-                        </strong>{' '}
-                        وبيانات الإشعاع لمحافظة {result.governorate.nameAr}؛ كما أن <strong className="text-slate-900">جميع الأسعار والتكاليف المعروضة هي تقديرات هندسية أولية</strong> مرتبطة بمؤشر السوق السنوي وتخضع للمراجعة بعد الكشف الميداني للسطح والعداد الكهربائي.
+                      <div className="space-y-1.5">
+                        <p>
+                          <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
+                          التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+                        </p>
+                        <p className="text-[11px] text-slate-600">
+                          معامل الأداء المعتمد في الحساب{' '}
+                          <strong className="font-mono-num text-slate-900">
+                            (PR = {Math.round(result.performanceRatio * 100)}%)
+                          </strong>{' '}
+                          في {result.governorate.nameAr} وجميع الأسعار والتكاليف استرشادية مرتبطة بمؤشر السوق السنوي.
+                        </p>
                       </div>
                     </div>
                     <div className="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
                       <span>
-                        <strong className="text-slate-900">المهندس المشرف:</strong> م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                        <strong className="text-slate-900">الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
                       </span>
-                      <a
-                        href="tel:+962770795947"
-                        dir="ltr"
-                        className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
-                      >
-                        0770795947
-                      </a>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <a
+                          href="tel:+962770795947"
+                          dir="ltr"
+                          className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
+                        >
+                          +962 77 079 5947
+                        </a>
+                        <a
+                          href="https://wa.me/962770795947"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-emerald-800 hover:text-emerald-950 underline underline-offset-2"
+                        >
+                          واتساب
+                        </a>
+                        <a
+                          href="mailto:moamenah1995@gmail.com"
+                          dir="ltr"
+                          className="font-mono-num font-semibold text-slate-800 hover:text-amber-900 underline underline-offset-2"
+                        >
+                          moamenah1995@gmail.com
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </div>

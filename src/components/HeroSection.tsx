@@ -223,6 +223,37 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
           </div>
         </div>
+
+        {/* 3-Step How It Works Strip */}
+        <div className="mt-8 pt-6 border-t border-slate-200">
+          <div className="text-xs font-extrabold text-slate-900 mb-3">كيف تعمل المنصة؟</div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center gap-3">
+              <span className="w-7 h-7 rounded-lg bg-amber-400 text-slate-950 font-mono-num font-extrabold flex items-center justify-center shrink-0">
+                1
+              </span>
+              <span className="font-bold text-slate-800">
+                اختر محافظتك وأدخل بيانات استهلاكك.
+              </span>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center gap-3">
+              <span className="w-7 h-7 rounded-lg bg-slate-900 text-amber-400 font-mono-num font-extrabold flex items-center justify-center shrink-0">
+                2
+              </span>
+              <span className="font-bold text-slate-800">
+                احصل على تقدير هندسي فوري للحجم والتكلفة.
+              </span>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center gap-3">
+              <span className="w-7 h-7 rounded-lg bg-emerald-700 text-white font-mono-num font-extrabold flex items-center justify-center shrink-0">
+                3
+              </span>
+              <span className="font-bold text-slate-800">
+                تواصل مع المهندسة مؤمنة لاستشارة مخصصة أو زيارة ميدانية.
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );

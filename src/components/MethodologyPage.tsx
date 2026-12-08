@@ -338,27 +338,47 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>التحقق والإشراف الهندسي وإخلاء المسؤولية</span>
+              <span>الإشراف الهندسي وإخلاء المسؤولية</span>
             </div>
             <h3 className="font-display text-lg font-extrabold text-slate-900">
-              م. مؤمنه العليمات — بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
+              م. مؤمنة أحمد العليمات — بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
-              تمثل جميع النتائج تقديرات هندسية عالية الدقة مرجعية مبنية على معادلات الأداء القياسية
-              وبيانات PVGIS 5.3 / Global Solar Atlas، ولا تغني عن الكشف الميداني النهائي ومراجعة
-              مخططات السطح والعداد قبل التركيب.
+              تنويه: التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات
+              الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية
+              والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
             </p>
+            <div className="text-xs text-slate-700 pt-1">
+              البريد الإلكتروني:{' '}
+              <a
+                href="mailto:moamenah1995@gmail.com"
+                dir="ltr"
+                className="font-mono-num font-bold text-amber-800 underline underline-offset-2 hover:text-slate-900"
+              >
+                moamenah1995@gmail.com
+              </a>
+            </div>
           </div>
 
-          <a
-            href="tel:+962770795947"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
-          >
-            <Phone className="w-4 h-4 text-amber-400" aria-hidden="true" />
-            <span dir="ltr" className="font-mono-num">
-              0770795947
-            </span>
-          </a>
+          <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0">
+            <a
+              href="tel:+962770795947"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-4 h-4 text-amber-400" aria-hidden="true" />
+              <span dir="ltr" className="font-mono-num">
+                +962 77 079 5947
+              </span>
+            </a>
+            <a
+              href="https://wa.me/962770795947"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <span>تواصل عبر واتساب</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>

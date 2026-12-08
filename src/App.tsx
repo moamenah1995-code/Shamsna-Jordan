@@ -9,6 +9,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import type { ReportPersonalization } from './components/DetailedSolarReport';
+import { AboutContactPage } from './components/AboutContactPage';
 import { DistributionGuideSection } from './components/DistributionGuideSection';
 import { EngineeringReportSection } from './components/EngineeringReportSection';
 import { EngineeringTrustSection } from './components/EngineeringTrustSection';
@@ -244,6 +245,7 @@ function AppContent() {
   const isSectionsRoute = location.pathname === '/sections';
   const isInstallGuideRoute = location.pathname === '/install-guide';
   const isQuoteRoute = location.pathname === '/quote';
+  const isAboutRoute = location.pathname === '/about' || location.pathname === '/contact';
   const isServicesDirectoryRoute = location.pathname === '/services';
   const cleanSegment = location.pathname.replace(/^\/+|\/+$/g, '');
   const activeServiceId = location.pathname.startsWith('/services/')
@@ -266,7 +268,9 @@ function AppContent() {
         ? 'أقسام الموقع | شمسنا الأردن'
         : isQuoteRoute
           ? 'طلب عروض أسعار | شمسنا الأردن'
-          : isServicesDirectoryRoute
+          : isAboutRoute
+            ? 'من نحن واتصل بنا | شمسنا الأردن'
+            : isServicesDirectoryRoute
             ? 'خدمات الموقع | شمسنا الأردن'
             : isProCalculatorRoute
               ? 'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية | شمسنا الأردن'
@@ -302,7 +306,9 @@ function AppContent() {
         ? '/sections'
         : isQuoteRoute
           ? '/quote'
-          : isServicesDirectoryRoute
+          : isAboutRoute
+            ? '/about'
+            : isServicesDirectoryRoute
             ? '/services'
             : activeSeoPage
               ? activeSeoPage.path
@@ -446,6 +452,29 @@ function AppContent() {
                 <HomeOverviewPage
                   onStartCalculator={() => handleNavigateServiceSection('calculator')}
                   onEnterSections={handleNavigateSections}
+                  onOpenAboutContact={() => handleNavigateSeoPath('/about')}
+                />
+              }
+            />
+
+            <Route
+              path="/about"
+              element={
+                <AboutContactPage
+                  onBackHome={() => handleNavigateSeoPath('/')}
+                  onStartCalculator={() => handleNavigateServiceSection('calculator')}
+                  onOpenQuotePage={handleNavigateQuote}
+                />
+              }
+            />
+
+            <Route
+              path="/contact"
+              element={
+                <AboutContactPage
+                  onBackHome={() => handleNavigateSeoPath('/')}
+                  onStartCalculator={() => handleNavigateServiceSection('calculator')}
+                  onOpenQuotePage={handleNavigateQuote}
                 />
               }
             />
