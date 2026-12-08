@@ -16,6 +16,8 @@ import {
   MapPin,
   PackageCheck,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Sun,
   Wrench,
 } from 'lucide-react';
@@ -30,16 +32,20 @@ import {
 } from '../data/jordanEquipmentCatalog';
 import {
   JORDAN_GOVERNORATES,
+  LOAD_PROFILE_OPTIONS,
+  LoadProfileId,
   ROOF_STRUCTURE_OPTIONS,
   RoofStructureType,
   SECTOR_OPTIONS,
   SectorType,
+  resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
 import {
   CalculatorInput,
   FullSolarFeasibilityResult,
   SystemArchitecture,
-  calculateColdVocStringSizing,
+  calculateDynamicElectricalDesign,
+  calculateDynamicWindAndStructural,
   calculateInterRowSpacing,
   formatJod,
   formatNumber,
@@ -161,16 +167,66 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
     );
   }, [selectedBatteryId, arch]);
 
-  const stringCalc = useMemo(
+  const siteTMinC = resolveSiteWinterMinTempC(
+    result.governorate,
+    input.municipalityAr,
+    input.siteLocation?.weather?.winterDesignMinTempC
+  );
+
+  const electricalDesign = useMemo(
     () =>
-      calculateColdVocStringSizing({
+      calculateDynamicElectricalDesign({
         panelCount: result.panelCount,
+        panelWattage: input.panelWattage,
+        systemSizeKwp: result.systemSizeKwp,
+        inverterCapacityKw: result.inverterCapacityKw,
+        isThreePhaseSystem: result.isThreePhaseSystem,
+        tMinSiteC: siteTMinC,
+        cellSummerMaxTempC: input.cellSummerMaxTempC ?? 65,
         vocStc: selectedPv.vocStc,
+        vmpStc: selectedPv.vmpStc,
         betaVocPctPerC: selectedPv.betaVocPctPerC,
-        tMinC: result.governorate.winterMinTempC,
-        inverterMaxDcV: selectedInverter.maxDcInputVoltageV,
+        betaVmpPctPerC: selectedPv.betaVmpPctPerC,
+        inverterMaxDcLimitOverrideV:
+          input.inverterMaxDcLimitOverrideV ??
+          (result.isThreePhaseSystem
+            ? selectedInverter.maxDcInputVoltageV
+            : selectedInverter.maxDcInputVoltage1P_V),
+        mpptMinV: result.isThreePhaseSystem
+          ? selectedInverter.mpptMinV_3P
+          : selectedInverter.mpptMinV_1P,
+        mpptMaxV: result.isThreePhaseSystem
+          ? selectedInverter.mpptMaxV_3P
+          : selectedInverter.mpptMaxV_1P,
+        dcCableLengthM: result.dcCableLengthM,
+        acCableLengthM: result.acCableLengthM,
       }),
-    [result.panelCount, result.governorate.winterMinTempC, selectedPv, selectedInverter]
+    [
+      result.panelCount,
+      input.panelWattage,
+      result.systemSizeKwp,
+      result.inverterCapacityKw,
+      result.isThreePhaseSystem,
+      siteTMinC,
+      input.cellSummerMaxTempC,
+      selectedPv,
+      selectedInverter,
+      input.inverterMaxDcLimitOverrideV,
+      result.dcCableLengthM,
+      result.acCableLengthM,
+    ]
+  );
+
+  const windStructural = useMemo(
+    () =>
+      calculateDynamicWindAndStructural({
+        governorate: result.governorate,
+        panelCount: result.panelCount,
+        tiltDeg: result.tiltDeg,
+        roofStructureType,
+        mountingType: input.mountingType,
+      }),
+    [result.governorate, result.panelCount, result.tiltDeg, roofStructureType, input.mountingType]
   );
 
   const spacingCalc = useMemo(
@@ -196,10 +252,18 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
         roofStructureType,
         governorate: result.governorate,
         tiltDeg: result.tiltDeg,
-        stringsCount: stringCalc.numberOfStrings,
+        stringsCount: electricalDesign.numberOfStrings,
         pvModule: selectedPv,
         inverter: selectedInverter,
         battery: selectedBattery,
+        dcCableLengthM: result.dcCableLengthM,
+        acCableLengthM: result.acCableLengthM,
+        dcCableMm2Override: electricalDesign.dcCableMm2,
+        acCableMm2Override: electricalDesign.acCableMm2,
+        dcVoltageDropPct: electricalDesign.dcVoltageDropPct,
+        acVoltageDropPct: electricalDesign.acVoltageDropPct,
+        dcBreakerAmp: electricalDesign.dcBreakerAmp,
+        ballastKgPerLeg: windStructural.ballastKgPerLeg,
       }),
     [
       result.systemSizeKwp,
@@ -212,7 +276,10 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
       roofStructureType,
       result.governorate,
       result.tiltDeg,
-      stringCalc.numberOfStrings,
+      electricalDesign,
+      windStructural.ballastKgPerLeg,
+      result.dcCableLengthM,
+      result.acCableLengthM,
       selectedPv,
       selectedInverter,
       selectedBattery,
@@ -418,7 +485,7 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
           <div>
             <span className="text-slate-400 block text-[11px]">سعة الإنفيرتر والسلاسل</span>
             <strong className="font-mono-num font-bold text-white">
-              {result.inverterCapacityKw} kW · {stringCalc.numberOfStrings} سلسلة
+              {result.inverterCapacityKw} kW · {electricalDesign.numberOfStrings} سلسلة
             </strong>
           </div>
           <div className="col-span-2 sm:col-span-1">
@@ -535,7 +602,7 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                       يمكن تعديلها لاحقاً حسب حمل الطوارئ الليلي وساعات الاستقلالية المطلوبة.
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 items-center">
                     {[5, 10, 15, 20, 30].map((kwh) => {
                       const active = (input.batteryKwh || result.batteryKwh) === kwh;
                       return (
@@ -553,6 +620,22 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                         </button>
                       );
                     })}
+                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl mr-auto">
+                      {[80, 90].map((dodOpt) => (
+                        <button
+                          key={dodOpt}
+                          type="button"
+                          onClick={() => onChangeInput({ batteryDodPct: dodOpt })}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono-num font-bold cursor-pointer ${
+                            (input.batteryDodPct ?? 90) === dodOpt
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          DoD {dodOpt}%
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -849,10 +932,50 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                     <span>3. توافر سخان شمسي ومعايير وشروط التركيب</span>
                   </div>
 
-                  {/* Solar Water Heater Toggle Switch */}
+                  {/* Dynamic Load Profile + Solar Water Heater Toggle Switch */}
                   {arch === 'on_grid' && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
-                      <div className="flex items-center justify-between gap-3 text-xs">
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                      <div>
+                        <label
+                          htmlFor="guide-load-profile-select"
+                          className="block text-xs font-bold text-slate-900 mb-1"
+                        >
+                          ملف الحمل الديناميكي (توقيت الاستهلاك)
+                        </label>
+                        <select
+                          id="guide-load-profile-select"
+                          value={result.loadProfileId}
+                          onChange={(e) => {
+                            const nextProf = e.target.value as LoadProfileId;
+                            const profObj = LOAD_PROFILE_OPTIONS.find((p) => p.id === nextProf);
+                            const nextRatio =
+                              nextProf === 'commercial_workshop'
+                                ? input.sector === 'industrial'
+                                  ? 82
+                                  : 70
+                                : nextProf === 'residential_daytime'
+                                  ? usesSolarHeater
+                                    ? 40
+                                    : 45
+                                  : usesSolarHeater
+                                    ? 18
+                                    : 25;
+                            onChangeInput({
+                              loadProfileId: nextProf,
+                              selfConsumptionRatioPct: profObj ? nextRatio : result.selfConsumptionRatioPct,
+                            });
+                          }}
+                          className="w-full px-3 py-2 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer"
+                        >
+                          {LOAD_PROFILE_OPTIONS.map((prof) => (
+                            <option key={prof.id} value={prof.id}>
+                              {prof.labelAr} ({prof.rangeLabelAr})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 text-xs pt-1 border-t border-slate-200/70">
                         <label
                           htmlFor="install-solar-heater-toggle"
                           className="font-bold text-slate-900 cursor-pointer"
@@ -999,6 +1122,40 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                       </div>
                     )}
                   </div>
+
+                  {/* Cable distances (IEC 60364) */}
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        طول كابل DC (متر)
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={200}
+                        value={result.dcCableLengthM}
+                        onChange={(e) =>
+                          onChangeInput({ dcCableLengthM: Math.max(5, Number(e.target.value) || 5) })
+                        }
+                        className="w-full px-3 py-2 text-xs font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        طول كابل AC (متر)
+                      </label>
+                      <input
+                        type="number"
+                        min={3}
+                        max={250}
+                        value={result.acCableLengthM}
+                        onChange={(e) =>
+                          onChangeInput({ acCableLengthM: Math.max(3, Number(e.target.value) || 3) })
+                        }
+                        className="w-full px-3 py-2 text-xs font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1044,9 +1201,9 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                       </strong>
                     </div>
                     <div className="bg-slate-800/80 rounded-xl p-3">
-                      <span className="text-slate-400 block">التوفير السنوي المقدر</span>
-                      <strong className="font-mono-num text-sm text-emerald-400">
-                        {formatJod(result.annualSavingsJod)} د.أ
+                      <span className="text-slate-400 block">فقدان الحرارة الصيفية (65°C)</span>
+                      <strong className="font-mono-num text-sm text-amber-300">
+                        -{result.thermalPrBreakdown.summerPeakThermalLossPct}% · PR {Math.round(result.performanceRatio * 100)}%
                       </strong>
                     </div>
                   </div>
@@ -1256,12 +1413,30 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
               )}
             </div>
 
-            {/* 3D. Engineering Installation Methodology & Spacing / Cold Voc Calculations */}
+            {/* 3D. Engineering Installation Methodology & Spacing / Cold Voc / MPPT / Wind Ballast */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-slate-900">
-                <Layers className="w-5 h-5 text-amber-600" aria-hidden="true" />
-                <span>آلية التركيب الهندسية والمواصفات الفنية المعتمدة</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-display text-lg font-extrabold text-slate-900">
+                  <Layers className="w-5 h-5 text-amber-600" aria-hidden="true" />
+                  <span>آلية التركيب الهندسية والمواصفات الفنية المعتمدة</span>
+                </div>
+                <span className="font-mono-num text-xs text-slate-600">
+                  فقدان حرارة الصيف (65°C): {result.thermalPrBreakdown.summerPeakThermalLossPct}% · التوفير السنوي:{' '}
+                  <strong className="text-emerald-700">{formatJod(result.annualSavingsJod)} د.أ</strong>
+                </span>
               </div>
+
+              {(!electricalDesign.isWithinInverterVocLimit || electricalDesign.vocAlertAr) && (
+                <div className="bg-rose-50 border-2 border-rose-500 text-rose-950 rounded-xl p-3.5 flex items-start gap-2.5 text-xs">
+                  <ShieldAlert className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <div className="font-extrabold text-rose-900">
+                      تحذير الجهد الشتوي الأقصى (Cold Voc Alert عند {electricalDesign.tMinSiteC}°C)
+                    </div>
+                    <p className="mt-0.5">{electricalDesign.vocAlertAr}</p>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
@@ -1275,34 +1450,40 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-                  <div className="font-bold text-amber-800">2. حساب السلاسل والجهد البارد (Voc)</div>
+                  <div className="font-bold text-amber-800">2. الجهد البارد (Voc) ونافذة MPPT</div>
                   <div className="font-mono-num text-base font-extrabold text-slate-900">
-                    {stringCalc.numberOfStrings} سلاسل × {stringCalc.recommendedPanelsPerString} ألواح
+                    {electricalDesign.numberOfStrings} سلاسل × {electricalDesign.recommendedPanelsPerString} ألواح
                   </div>
                   <p className="text-slate-600 leading-relaxed">
-                    أقصى جهد شتوي ({stringCalc.tMinC}°C):{' '}
-                    <strong className="font-mono-num text-slate-900">{stringCalc.totalStringVocColdV}V</strong> مقابل حد العاكس{' '}
-                    <span className="font-mono-num">{stringCalc.inverterMaxDcVoltage}V</span> (آمن بهامش {stringCalc.safetyMarginPct}%).
+                    شتاءً ({electricalDesign.tMinSiteC}°C):{' '}
+                    <strong className={`font-mono-num ${electricalDesign.isWithinInverterVocLimit ? 'text-slate-900' : 'text-rose-700'}`}>
+                      {electricalDesign.totalStringVocColdV}V / {electricalDesign.inverterMaxDcLimitV}V
+                    </strong>{' '}
+                    · صيفاً (65°C):{' '}
+                    <strong className={`font-mono-num ${electricalDesign.isWithinMpptWindow ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {electricalDesign.totalStringVmpHotV}V
+                    </strong>{' '}
+                    (نطاق {electricalDesign.mpptMinV}–{electricalDesign.mpptMaxV}V).
                   </p>
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-                  <div className="font-bold text-amber-800">3. الهيكل المعدني ومقاومة الرياح</div>
+                  <div className="font-bold text-amber-800">3. الهيكل وحمل الرياح ({windStructural.designWindKmh} كم/س)</div>
                   <div className="font-mono-num text-base font-extrabold text-slate-900">
-                    {bomReport.steelGrade}
+                    ثقل {windStructural.ballastKgPerLeg} كغم/رجل · {bomReport.steelGrade}
                   </div>
                   <p className="text-slate-600 leading-relaxed">
-                    حديد مجلفن على الساخن HDG (≥85µm) أو ألمنيوم 6005-T5 لمقاومة رياح {result.governorate.designWindKmh} كم/س، وعزل قواعد السطح بالبولي يوريثان المائي.
+                    تثبيت {windStructural.anchorBoltSpecAr} مع <strong>Hilti HIT-HY 200</strong>، ومقاطع HDG ≥ 85µm أو ألمنيوم 6005-T5 وعزل مائي بولي يوريثان.
                   </p>
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-                  <div className="font-bold text-amber-800">4. الكوابل والحماية والتأريض</div>
+                  <div className="font-bold text-amber-800">4. الكوابل (IEC 60364) والحماية</div>
                   <div className="font-mono-num text-base font-extrabold text-slate-900">
-                    DC {bomReport.dcCableMm2}mm² · AC {bomReport.acCableMm2}mm²
+                    DC {bomReport.dcCableMm2}mm² ({electricalDesign.dcVoltageDropPct}%) · AC {bomReport.acCableMm2}mm² ({electricalDesign.acVoltageDropPct}%)
                   </div>
                   <p className="text-slate-600 leading-relaxed">
-                    فصل مسارات DC عن AC، قواطع ومانعات صواعق SPD Type II، ومقاومة تأريض {bomReport.earthingTargetOhm}.
+                    كابل PV1-F / H1Z2Z2-K (TÜV)، قاطع {electricalDesign.dcBreakerSpecAr}، SPD Type 2، Stäubli MC4 + أداة الكبس المعيارية، وتأريض {bomReport.earthingTargetOhm}.
                   </p>
                 </div>
               </div>

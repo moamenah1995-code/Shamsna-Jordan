@@ -26,8 +26,12 @@ import {
 import {
   InputMode,
   JORDAN_GOVERNORATES,
+  LOAD_PROFILE_OPTIONS,
+  LoadProfileId,
   MountingType,
   PanelWattage,
+  ROOF_STRUCTURE_OPTIONS,
+  RoofStructureType,
   SECTOR_OPTIONS,
   SectorType,
 } from '../data/jordanSolarData';
@@ -140,8 +144,29 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     onChangeInput({ billingScheme: scheme });
   };
 
-  const handleBatterySelect = (kwh: number) => {
-    const usable = computeBatteryUsableKwh(kwh);
+  const resolveDaytimePctForProfile = (
+    profileId: LoadProfileId,
+    sectorId: SectorType,
+    usesSolarHeater: boolean
+  ): number => {
+    if (profileId === 'commercial_workshop') {
+      return sectorId === 'industrial' ? 82 : 70;
+    }
+    if (profileId === 'residential_daytime') {
+      return usesSolarHeater ? 40 : 45;
+    }
+    return sectorId === 'industrial'
+      ? 82
+      : sectorId === 'commercial'
+        ? 55
+        : usesSolarHeater
+          ? 18
+          : 25;
+  };
+
+  const handleBatterySelect = (kwh: number, dodOverride?: number) => {
+    const dod = dodOverride ?? input.batteryDodPct ?? 90;
+    const usable = computeBatteryUsableKwh(kwh, dod);
     const boostedSelf = computeHybridSelfSufficiencyPct(
       result.monthlyKwh,
       usable,
@@ -149,6 +174,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     );
     onChangeInput({
       batteryKwh: kwh,
+      batteryDodPct: dod,
       selfConsumptionRatioPct: boostedSelf,
     });
   };
@@ -158,7 +184,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     if (arch === 'hybrid' || arch === 'off_grid') {
       const targetBattery =
         input.batteryKwh ?? suggestBatteryCapacity(result.monthlyKwh, arch);
-      const usable = computeBatteryUsableKwh(targetBattery);
+      const dod = input.batteryDodPct ?? 90;
+      const usable = computeBatteryUsableKwh(targetBattery, dod);
       const boostedSelf =
         arch === 'off_grid'
           ? 100
@@ -166,38 +193,47 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
       onChangeInput({
         systemArchitecture: arch,
         batteryKwh: targetBattery,
+        batteryDodPct: dod,
         selfConsumptionRatioPct: boostedSelf,
       });
     } else {
-      const isElectricHeater =
-        input.waterHeaterType === 'electric_heater' || Boolean(input.daytimeHeaterOrPump);
+      const usesSolarHeater =
+        input.waterHeaterType !== 'electric_heater' && !input.daytimeHeaterOrPump;
+      const profileId: LoadProfileId =
+        input.loadProfileId ??
+        (input.sector === 'commercial' || input.sector === 'industrial'
+          ? 'commercial_workshop'
+          : 'residential_evening');
       onChangeInput({
         systemArchitecture: 'on_grid',
-        selfConsumptionRatioPct:
-          input.sector === 'industrial'
-            ? 82
-            : input.sector === 'commercial'
-              ? 55
-              : isElectricHeater
-                ? 25
-                : 18,
+        selfConsumptionRatioPct: resolveDaytimePctForProfile(
+          profileId,
+          input.sector,
+          usesSolarHeater
+        ),
       });
     }
   };
 
   const handleSectorChange = (sectorId: SectorType) => {
-    const patch: Partial<CalculatorInput> = { sector: sectorId };
+    const nextProfile: LoadProfileId =
+      sectorId === 'industrial' || sectorId === 'commercial'
+        ? 'commercial_workshop'
+        : input.loadProfileId === 'residential_daytime'
+          ? 'residential_daytime'
+          : 'residential_evening';
+    const patch: Partial<CalculatorInput> = {
+      sector: sectorId,
+      loadProfileId: nextProfile,
+    };
     if (result.systemArchitecture === 'on_grid') {
-      const isElectricHeater =
-        input.waterHeaterType === 'electric_heater' || Boolean(input.daytimeHeaterOrPump);
-      patch.selfConsumptionRatioPct =
-        sectorId === 'industrial'
-          ? 82
-          : sectorId === 'commercial'
-            ? 55
-            : isElectricHeater
-              ? 25
-              : 18;
+      const usesSolarHeater =
+        input.waterHeaterType === 'solar_heater' && !input.daytimeHeaterOrPump;
+      patch.selfConsumptionRatioPct = resolveDaytimePctForProfile(
+        nextProfile,
+        sectorId,
+        usesSolarHeater
+      );
     }
     onChangeInput(patch);
   };
@@ -534,6 +570,47 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                     {result.billingScheme === 'net_billing' && (
                       <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                        {/* Dynamic Load Profile Dropdown */}
+                        <div>
+                          <label
+                            htmlFor="dynamic-load-profile-select"
+                            className="block text-xs font-bold text-slate-900 mb-1.5"
+                          >
+                            ملف الحمل الديناميكي (توزيع الاستهلاك النهاري)
+                          </label>
+                          <select
+                            id="dynamic-load-profile-select"
+                            value={result.loadProfileId}
+                            onChange={(e) => {
+                              const nextProfile = e.target.value as LoadProfileId;
+                              const usesSolar =
+                                input.waterHeaterType !== 'electric_heater' &&
+                                !input.daytimeHeaterOrPump;
+                              onChangeInput({
+                                loadProfileId: nextProfile,
+                                selfConsumptionRatioPct: resolveDaytimePctForProfile(
+                                  nextProfile,
+                                  input.sector,
+                                  usesSolar
+                                ),
+                              });
+                            }}
+                            className="w-full px-3 py-2 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
+                          >
+                            {LOAD_PROFILE_OPTIONS.map((prof) => (
+                              <option key={prof.id} value={prof.id}>
+                                {prof.labelAr} ({prof.rangeLabelAr})
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            {
+                              LOAD_PROFILE_OPTIONS.find((p) => p.id === result.loadProfileId)
+                                ?.descriptionAr
+                            }
+                          </p>
+                        </div>
+
                         {/* Solar Water Heater Toggle Switch */}
                         {(() => {
                           const usesSolarHeater =
@@ -543,17 +620,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             onChangeInput({
                               waterHeaterType: nextUsesSolar ? 'solar_heater' : 'electric_heater',
                               daytimeHeaterOrPump: !nextUsesSolar,
-                              selfConsumptionRatioPct: nextUsesSolar
-                                ? input.sector === 'industrial'
-                                  ? 82
-                                  : input.sector === 'commercial'
-                                    ? 55
-                                    : 18
-                                : input.sector === 'industrial'
-                                  ? 82
-                                  : input.sector === 'commercial'
-                                    ? 55
-                                    : 25,
+                              selfConsumptionRatioPct: resolveDaytimePctForProfile(
+                                result.loadProfileId,
+                                input.sector,
+                                nextUsesSolar
+                              ),
                             });
                           };
 
@@ -903,12 +974,39 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     })}
                   </div>
 
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200/70">
+                    <span className="text-[11px] font-bold text-slate-800">
+                      عمق التفريغ الآمن (DoD) للبطارية:
+                    </span>
+                    <div className="grid grid-cols-2 gap-1 bg-white border border-amber-200 p-0.5 rounded-lg text-[11px]">
+                      {[80, 90].map((dodOpt) => {
+                        const activeDod = (input.batteryDodPct ?? 90) === dodOpt;
+                        return (
+                          <button
+                            key={dodOpt}
+                            type="button"
+                            onClick={() => handleBatterySelect(result.batteryKwh, dodOpt)}
+                            className={`px-2.5 py-1 rounded-md font-mono-num font-bold cursor-pointer transition-colors ${
+                              activeDod
+                                ? 'bg-slate-900 text-amber-300'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {dodOpt}% DoD
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 pt-1 border-t border-amber-200/70">
                     <span>
-                      صافي مستفاد (DoD 90% × 95%):{' '}
+                      صافي مستفاد (DoD {result.batteryLifecycle.dodPct}% × 95%):{' '}
                       <strong className="font-mono-num text-slate-900">
                         {result.batteryUsableKwh} kWh
-                      </strong>
+                      </strong>{' '}
+                      · <span className="font-mono-num">{result.batteryLifecycle.cycleLife} دورة</span> (استبدال السنة{' '}
+                      <strong className="font-mono-num">{result.batteryReplacementYear}</strong>)
                     </span>
                     <span className="font-mono-num font-bold text-amber-900">
                       بطارية {formatJod(result.batteryCostJod)} + {result.systemArchitecture === 'off_grid' ? 'عاكس Off-Grid' : 'إنفيرتر هجين'} {formatJod(result.hybridInverterExtraCostJod)} د.أ
@@ -966,6 +1064,96 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       {w}W
                     </button>
                   ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 8. Dynamic Cable Lengths, Roof Type & Inverter Max DC Check */}
+            <div className="pt-3 border-t border-slate-100 space-y-3">
+              <div className="text-xs font-bold text-slate-900">
+                7. مسارات الكوابل (IEC 60364)، نوع السطح، وحد جهد العاكس
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label htmlFor="dc-cable-len-input" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    مسافة كابل DC (مصفوفة ← عاكس)
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="dc-cable-len-input"
+                      type="number"
+                      min={5}
+                      max={200}
+                      value={result.dcCableLengthM}
+                      onChange={(e) =>
+                        onChangeInput({ dcCableLengthM: Math.max(5, Number(e.target.value) || 5) })
+                      }
+                      className="w-full px-3 py-2 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                    <span className="absolute left-2.5 text-[11px] text-slate-500 pointer-events-none">م</span>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="ac-cable-len-input" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    مسافة كابل AC (عاكس ← قاطع رئيسي)
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="ac-cable-len-input"
+                      type="number"
+                      min={3}
+                      max={250}
+                      value={result.acCableLengthM}
+                      onChange={(e) =>
+                        onChangeInput({ acCableLengthM: Math.max(3, Number(e.target.value) || 3) })
+                      }
+                      className="w-full px-3 py-2 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                    <span className="absolute left-2.5 text-[11px] text-slate-500 pointer-events-none">م</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label htmlFor="roof-struct-select" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    نوع السطح (لحمل الرياح والوزن)
+                  </label>
+                  <select
+                    id="roof-struct-select"
+                    value={input.roofStructureType ?? 'concrete'}
+                    onChange={(e) =>
+                      onChangeInput({ roofStructureType: e.target.value as RoofStructureType })
+                    }
+                    className="w-full px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
+                  >
+                    {ROOF_STRUCTURE_OPTIONS.map((rt) => (
+                      <option key={rt.id} value={rt.id}>
+                        {rt.labelAr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="inv-dc-limit-select" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    سقف جهد العاكس الأقصى (Voc Test)
+                  </label>
+                  <select
+                    id="inv-dc-limit-select"
+                    value={input.inverterMaxDcLimitOverrideV ?? 0}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      onChangeInput({ inverterMaxDcLimitOverrideV: val > 0 ? val : undefined });
+                    }}
+                    className="w-full px-2.5 py-2 text-xs font-mono-num font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
+                  >
+                    <option value={0}>
+                      تلقائي ({result.isThreePhaseSystem ? '1000V — 3 فاز' : '600V — 1 فاز'})
+                    </option>
+                    <option value={600}>600V (عاكس 1 فاز)</option>
+                    <option value={1000}>1000V (عاكس 3 فاز)</option>
+                    <option value={1100}>1100V (Huawei / Sungrow)</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -1198,16 +1386,119 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100/80 text-slate-600">
                       <span>
-                        معامل الأداء <strong className="text-slate-900">Performance Ratio (PR)</strong>:{' '}
+                        معامل الأداء <strong className="text-slate-900">PR الفعال</strong>:{' '}
                         <strong className="font-mono-num text-emerald-700">
+                          {result.thermalPrBreakdown.baseSystemPrPct}% أساسي − {result.shadingLossPct}% ظلال ={' '}
                           {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
-                        </strong>{' '}
-                        <span className="text-slate-500">(النطاق القياسي: 75% / 80% / 85%)</span>
+                        </strong>
                       </span>
-                      <span>
-                        مصدر بيانات الإشعاع:{' '}
-                        <strong className="font-mono-num text-slate-800">PVGIS 5.3 / Global Solar Atlas</strong>
+                      <span className="font-mono-num text-amber-800 font-semibold">
+                        فقدان الكفاءة بسبب الحرارة الصيفية ({result.thermalPrBreakdown.cellSummerMaxTempC}°C):{' '}
+                        {result.thermalPrBreakdown.summerPeakThermalLossPct}%
                       </span>
+                    </div>
+                  </div>
+
+                  {/* Critical Electrical Safety (Cold Voc, MPPT 65C Window, IEC 60364 Cables) & Wind Ballast Verification */}
+                  <div className="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                        <span>التحقق الكهربائي (Voc البارد / MPPT / هبوط الجهد IEC) وحمل الرياح الإنشائي</span>
+                      </span>
+                      <span className="font-mono-num text-[11px] text-slate-600">
+                        T_min = {result.electricalDesign.tMinSiteC}°C · {result.electricalDesign.numberOfStrings} سلسلة ×{' '}
+                        {result.electricalDesign.recommendedPanelsPerString} ألواح
+                      </span>
+                    </div>
+
+                    {(!result.electricalDesign.isWithinInverterVocLimit || result.electricalDesign.vocAlertAr) && (
+                      <div className="bg-rose-50 border-2 border-rose-500 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+                        <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <div className="font-extrabold text-rose-900">
+                            تحذير حرج: تجاوز حد جهد السلسلة الشتوي للعاكس (Cold Voc Alert)
+                          </div>
+                          <p className="mt-0.5 leading-relaxed">
+                            {result.electricalDesign.vocAlertAr}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <div
+                        className={`rounded-lg border p-3 ${
+                          result.electricalDesign.isWithinInverterVocLimit
+                            ? 'bg-white border-slate-200'
+                            : 'bg-rose-50 border-rose-300'
+                        }`}
+                      >
+                        <div className="text-[11px] text-slate-500">
+                          حاسبة الجهد البارد الديناميكية ({result.electricalDesign.tMinSiteC}°C)
+                        </div>
+                        <div
+                          className={`font-mono-num font-extrabold text-sm mt-0.5 ${
+                            result.electricalDesign.isWithinInverterVocLimit
+                              ? 'text-emerald-700'
+                              : 'text-rose-700'
+                          }`}
+                        >
+                          {result.electricalDesign.totalStringVocColdV}V / {result.electricalDesign.inverterMaxDcLimitV}V
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          Voc للوح شتاءً: {result.electricalDesign.vocColdPerPanel}V · هامش أمان{' '}
+                          {result.electricalDesign.vocSafetyMarginPct}%
+                        </div>
+                      </div>
+
+                      <div
+                        className={`rounded-lg border p-3 ${
+                          result.electricalDesign.isWithinMpptWindow
+                            ? 'bg-white border-slate-200'
+                            : 'bg-amber-50 border-amber-300'
+                        }`}
+                      >
+                        <div className="text-[11px] text-slate-500">
+                          مطابقة نافذة جهد MPPT صيفاً ({result.electricalDesign.cellSummerMaxTempC}°C)
+                        </div>
+                        <div
+                          className={`font-mono-num font-extrabold text-sm mt-0.5 ${
+                            result.electricalDesign.isWithinMpptWindow
+                              ? 'text-emerald-700'
+                              : 'text-amber-800'
+                          }`}
+                        >
+                          {result.electricalDesign.totalStringVmpHotV}V (النطاق {result.electricalDesign.mpptMinV}–{result.electricalDesign.mpptMaxV}V)
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          {result.electricalDesign.mpptAlertAr}
+                        </div>
+                      </div>
+
+                      <div className="bg-white border border-slate-200 rounded-lg p-3">
+                        <div className="text-[11px] text-slate-500">
+                          هبوط الجهد ومقاطع الكوابل (IEC 60364)
+                        </div>
+                        <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-0.5">
+                          DC {result.electricalDesign.dcCableMm2}mm² ({result.electricalDesign.dcVoltageDropPct}% &lt; 1%) · AC {result.electricalDesign.acCableMm2}mm² ({result.electricalDesign.acVoltageDropPct}% &lt; 2%)
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          كابل PV1-F / H1Z2Z2-K (TÜV) · قاطع {result.electricalDesign.dcBreakerSpecAr}
+                        </div>
+                      </div>
+
+                      <div className="bg-white border border-slate-200 rounded-lg p-3">
+                        <div className="text-[11px] text-slate-500">
+                          التصميم الإنشائي وحمل الرياح ({result.windStructural.designWindKmh} كم/س)
+                        </div>
+                        <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-0.5">
+                          ثقل خرساني {result.windStructural.ballastKgPerLeg} كغم/رجل · {result.windStructural.steelGrade}
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          تثبيت: {result.windStructural.anchorBoltSpecAr} + {result.windStructural.chemicalAdhesiveAr}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -1620,7 +1911,9 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             <div className="font-mono-num font-extrabold text-slate-900 text-sm mt-0.5">
                               {result.batteryUsableKwh} kWh
                             </div>
-                            <div className="text-[10px] text-slate-500">DoD 90% · كفاءة 95%</div>
+                            <div className="text-[10px] text-slate-500">
+                              DoD {result.batteryLifecycle.dodPct}% · كفاءة 95% · {result.batteryLifecycle.cycleLife} دورة · استبدال السنة {result.batteryReplacementYear}
+                            </div>
                           </div>
                           <div className="bg-white border border-amber-200/80 rounded-lg p-2.5">
                             <div className="text-slate-500">الاستقلالية عن الشبكة</div>

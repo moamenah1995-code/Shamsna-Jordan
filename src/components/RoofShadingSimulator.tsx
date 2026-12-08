@@ -19,6 +19,7 @@ import {
 import {
   CalculatorInput,
   FullSolarFeasibilityResult,
+  formatJod,
   formatNumber,
 } from '../utils/calculatorEngine';
 import {
@@ -235,7 +236,16 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
   const applyPreset = (presetId: ShadingPresetId) => {
     const next = createPresetShadingState(presetId);
     next.autoSync = simState.autoSync;
-    onChangeInput({ shadingSimConfig: next });
+    const snap = runShadingSimulation({ ...config, ...next }, season, solarHour);
+    onChangeInput({
+      shadingSimConfig: next,
+      ...(simState.autoSync
+        ? {
+            shadingLossPct: snap.annualWeightedShadingLossPct,
+            hasPartialShading: snap.annualWeightedShadingLossPct > 0,
+          }
+        : {}),
+    });
     setSelectedTankId(next.tanks[0]?.id ?? null);
   };
 
@@ -396,8 +406,8 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
             )}
             <span>
               {isSynced
-                ? `تم تحديث فواقد الظل (${snapshot.annualWeightedShadingLossPct}%) تلقائياً في الحاسبة والتقرير المفصل (PR الفعلي = ${result.performanceRatio}).`
-                : `تقدير المحاكي ${snapshot.annualWeightedShadingLossPct}% بينما القيمة المثبتة يدوياً بالحاسبة ${input.shadingLossPct ?? 0}%.`}
+                ? `تحديث فوري فعّال: PR أساسي ${result.thermalPrBreakdown.baseSystemPrPct}% − فاقد الظلال ${snapshot.annualWeightedShadingLossPct}% = PR فعال ${Math.round(result.performanceRatio * 100)}% (إنتاج ${formatJod(result.annualGenerationKwh)} kWh/سنة).`
+                : `تقدير المحاكي ${snapshot.annualWeightedShadingLossPct}% بينما القيمة المثبتة يدوياً بالحاسبة ${input.shadingLossPct ?? 0}% (PR فعال = ${Math.round(result.performanceRatio * 100)}%).`}
             </span>
           </div>
 

@@ -58,6 +58,8 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
       breakEvenYear,
       5,
       10,
+      ...(hasBatteries ? [result.batteryReplacementYear] : []),
+      12,
       15,
       20,
       25,
@@ -241,10 +243,18 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             </tr>
             <tr style={{ backgroundColor: '#f8fafc' }}>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 700 }}>
-                معامل الأداء والظلال والإشعاع
+                معامل الأداء والظلال والحرارة الصيفية
               </td>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
-                Performance Ratio (PR) = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · ظلال {result.shadingLossPct}% · مصدر الإشعاع: PVGIS 5.3 / Global Solar Atlas
+                PR أساسي {result.thermalPrBreakdown.baseSystemPrPct}% − ظلال {result.shadingLossPct}% = PR فعال {result.thermalPrBreakdown.effectivePrPct}% ({result.performanceRatio}) · فقد حرارة الصيف ({result.thermalPrBreakdown.cellSummerMaxTempC}°C): {result.thermalPrBreakdown.summerPeakThermalLossPct}% · مصدر الإشعاع: PVGIS 5.3 / Global Solar Atlas
+              </td>
+            </tr>
+            <tr>
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 700 }}>
+                فحص الجهد البارد ونافذة MPPT والكوابل
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
+                {result.electricalDesign.numberOfStrings} سلسلة × {result.electricalDesign.recommendedPanelsPerString} لوح · Voc البارد ({result.electricalDesign.tMinSiteC}°C): {result.electricalDesign.totalStringVocColdV}V / {result.electricalDesign.inverterMaxDcLimitV}V · Vmp صيفاً: {result.electricalDesign.totalStringVmpHotV}V ({result.electricalDesign.mpptMinV}–{result.electricalDesign.mpptMaxV}V) · DC {result.electricalDesign.dcCableMm2}mm² / AC {result.electricalDesign.acCableMm2}mm²
               </td>
             </tr>
             {hasBatteries && (
@@ -254,7 +264,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                     سعة التخزين الفعلية (LiFePO4)
                   </td>
                   <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', fontWeight: 600, color: '#92400e' }}>
-                    {result.batteryUsableKwh} kWh صافي (بعمق تفريغ 90% وكفاءة 95%)
+                    {result.batteryUsableKwh} kWh صافي (DoD {result.batteryLifecycle.dodPct}% · كفاءة {result.batteryLifecycle.roundTripEfficiencyPct}% · {result.batteryLifecycle.cycleLife} دورة · استبدال السنة {result.batteryReplacementYear})
                   </td>
                 </tr>
                 <tr>
@@ -460,6 +470,19 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           <tbody>
             {summaryRows.map((row) => {
               const isBreakEvenRow = row.year === breakEvenYear;
+              const isBatteryRow =
+                hasBatteries && result.batteryReplacementCostJod > 0 && row.year === result.batteryReplacementYear;
+              const isInverterRow = row.year === 12;
+              const noteParts = [
+                isBreakEvenRow ? 'نقطة التعادل' : null,
+                isInverterRow && isBatteryRow
+                  ? 'استبدال عاكس + بطارية'
+                  : isInverterRow
+                    ? 'استبدال عاكس'
+                    : isBatteryRow
+                      ? 'استبدال بطارية'
+                      : null,
+              ].filter(Boolean);
               return (
                 <tr
                   key={row.year}
@@ -476,7 +499,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                     }}
                   >
                     السنة {row.year}
-                    {isBreakEvenRow ? ' (نقطة التعادل)' : ''}
+                    {noteParts.length > 0 ? ` (${noteParts.join(' · ')})` : ''}
                   </td>
                   <td style={{ border: '1px solid #cbd5e1', padding: '7px 8px', color: '#475569' }}>
                     {formatNumber(row.panelEfficiencyPct, 1)}%
@@ -547,23 +570,21 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           }}
         >
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
-            <div style={{ color: '#64748b', fontSize: '10.5px' }}>مقطع كابل الـ DC (EN 50618 XLPO)</div>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>مقاطع الكوابل الشمسية (PV1-F / H1Z2Z2-K TÜV)</div>
             <div style={{ fontWeight: 700, marginTop: '2px' }}>
-              {result.systemSizeKwp <= 6 ? '4 مم² نحاس مقصدر' : '6 مم² نحاس مقصدر'} (فقد جهد &lt; 1.5%)
+              DC {result.electricalDesign.dcCableMm2}mm² (≥ 6mm² · فقد {result.electricalDesign.dcVoltageDropPct}% &lt; 1%) · AC {result.electricalDesign.acCableMm2}mm² (فقد {result.electricalDesign.acVoltageDropPct}% &lt; 2%)
             </div>
           </div>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
-            <div style={{ color: '#64748b', fontSize: '10.5px' }}>درجة البراغي والمرابط المعدنية</div>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>حمل الرياح والثقل الخرساني والتثبيت</div>
             <div style={{ fontWeight: 700, marginTop: '2px' }}>
-              {result.governorate.isCoastalMarine || result.governorate.id === 'aqaba'
-                ? 'SS 316 Marine Grade (إلزامي لبيئة العقبة الرطبة)'
-                : 'SS 304 Stainless Steel + هيكل HDG ≥ 85µm'}
+              {result.windStructural.steelGrade} · رياح {result.windStructural.designWindKmh} كم/س · ثقل {result.windStructural.ballastKgPerLeg} كغم/رجل · Hilti HIT-HY 200
             </div>
           </div>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
-            <div style={{ color: '#64748b', fontSize: '10.5px' }}>عزم الشد والتأريض المطلوب</div>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>الحماية الكهربائية والتأريض</div>
             <div style={{ fontWeight: 700, marginTop: '2px' }}>
-              25–30 N·m (M10) · 14–16 N·m (M8) · أرضي &lt; 5 Ω
+              2-Pole 1000V DC ({result.electricalDesign.dcBreakerAmp}A) · SPD Type 2 · أرضي &lt; 5 Ω
             </div>
           </div>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
@@ -578,15 +599,15 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
 
         <div style={{ fontSize: '11px', color: '#334155', lineHeight: 1.75 }}>
           <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
-            قائمة التحقق للعميل قبل استلام المشروع:
+            قائمة التحقق الملزمة للمقاول قبل استلام المشروع:
           </strong>
-          <div>□ لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) لموافقة شركات التوزيع (JEPCO/IDECO/EDCO).</div>
-          <div>□ فصل مسارات كابلات DC عن AC في مواسير مستقلة (UV-PVC أو EMT) مع عمل حلقات تنقيط (Drip Loops).</div>
-          <div>□ رفع موصلات Stäubli MC4 الأصلية وتثبيتها أسفل إطار الألواح بعيداً عن مياه الأمطار.</div>
-          <div>□ التحقق من العزل المائي (بولي يوريثان Sikalastic / إيبوكسي Hilti) ومنع استخدام السيليكون العادي.</div>
-          <div>□ ترك تهوية 15–20 سم خلف الألواح، وفحص مقاومة التأريض (&lt; 5Ω) وفحص العزل (&gt; 1 MΩ)، ومراعاة بنوك المكثفات (Power Factor) للأحمال الحثية العالية.</div>
+          <div>□ لوحات حماية DC مزودة بقواطع 2-Pole 1000V DC ({result.electricalDesign.dcBreakerAmp}A) ومانعات صواعق SPD Type 2 (DC &amp; AC) وقواطع تسربي (RCCB) لموافقة {result.utility.shortName}.</div>
+          <div>□ كوابل شمسية معتمدة TÜV (PV1-F / H1Z2Z2-K ≥ 6mm²) في مواسير مستقلة (UV-PVC أو EMT) مع فصل DC عن AC وعمل حلقات تنقيط (Drip Loops).</div>
+          <div>□ استخدام موصلات Stäubli MC4 الأصلية وكبسها حصراً بأداة الكبس المعيارية (MC4 Crimping Tool) ورفعها أسفل إطار الألواح بعيداً عن مياه الأمطار.</div>
+          <div>□ التحقق من التثبيت بمادة الإيبوكسي الكيميائي Hilti HIT-HY 200 وعزل بولي يوريثان (Sikalastic) ومنع استخدام السيليكون العادي.</div>
+          <div>□ ترك تهوية 15–20 سم خلف الألواح، فحص مقاومة التأريض (&lt; 5Ω) والعزل (&gt; 1 MΩ)، ومراعاة بنوك المكثفات (Power Factor) للأحمال الحثية العالية.</div>
           {hasBatteries && (
-            <div>□ نظام تخزين/هجين: التحقق من تفعيل ربط المحايد بالأرضي (N-PE Bonding)، مفتاح Bypass (I-0-II)، وكابل BMS مع ضبط Cutoff 20%.</div>
+            <div>□ نظام تخزين/هجين: تفعيل ربط المحايد بالأرضي (N-PE Bonding)، مفتاح Bypass (I-0-II)، وكابل BMS مع ضبط DoD {result.batteryLifecycle.dodPct}% (Cutoff {100 - result.batteryLifecycle.dodPct}%).</div>
           )}
         </div>
       </div>
@@ -653,7 +674,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
-        <strong style={{ color: '#0f172a' }}>إخلاء المسؤولية الهندسية والفنية:</strong> تمثل هذه الدراسة وجميع الأسعار والتكاليف المعروضة <strong style={{ color: '#0f172a' }}>تقديرات هندسية أولية</strong> وليست قيماً نهائية، اعتماداً على {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode}) ومصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% ضمن النطاق القياسي 75%–85%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 ({result.marketPriceIndex.year12InverterReservePerKwJod} د.أ/kW ضمن هامش أمان 110–120 د.أ/kW{hasBatteries ? ' + البطاريات 140 د.أ/kWh' : ''})، وسعر تصدير الفائض التقديري وفق متوسط تعرفة صافي الفوترة المعتمد من EMRC (قابل للتحديث حسب أحدث التعليمات أو نوع عقد الربط)؛ بإشراف المهندس: م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
+        <strong style={{ color: '#0f172a' }}>إخلاء المسؤولية الهندسية والفنية:</strong> تمثل هذه الدراسة وجميع الأسعار والتكاليف المعروضة <strong style={{ color: '#0f172a' }}>تقديرات هندسية أولية</strong> وليست قيماً نهائية، اعتماداً على {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode}) ومصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% بعد خصم ظلال {result.shadingLossPct}%، مع فقد حرارة صيف {result.thermalPrBreakdown.cellSummerMaxTempC}°C بنحو {result.thermalPrBreakdown.summerPeakThermalLossPct}%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 ({result.marketPriceIndex.year12InverterReservePerKwJod} د.أ/kW ضمن هامش أمان 110–120 د.أ/kW{hasBatteries ? ` + استبدال البطاريات في السنة ${result.batteryReplacementYear} بمعدل 140 د.أ/kWh (DoD ${result.batteryLifecycle.dodPct}%)` : ''})، وسعر تصدير الفائض التقديري وفق متوسط تعرفة صافي الفوترة المعتمد من EMRC (قابل للتحديث حسب أحدث التعليمات أو نوع عقد الربط)؛ بإشراف المهندس: م. مؤمنه العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف: 0770795947)، ويحتاج التصميم النهائي إلى كشف ميداني للسطح ولوحة الكهرباء.
         <div style={{ marginTop: '6px', color: '#065f46', fontWeight: 700 }}>
           هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
         </div>

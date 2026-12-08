@@ -133,7 +133,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
               </div>
               <div className="text-[11px] text-slate-400">
-                قياسي 81% · توجيه {result.orientationEfficiencyPct}% · ظلال {result.shadingLossPct}%
+                أساسي {result.thermalPrBreakdown.baseSystemPrPct}% − ظلال {result.shadingLossPct}% · فقد حرارة الصيف ({result.thermalPrBreakdown.cellSummerMaxTempC}°C): {result.thermalPrBreakdown.summerPeakThermalLossPct}%
               </div>
             </div>
 

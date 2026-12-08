@@ -3,6 +3,8 @@ import {
   InputMode,
   JORDAN_GOVERNORATES,
   JORDAN_UTILITIES,
+  LOAD_PROFILE_OPTIONS,
+  LoadProfileId,
   MountingType,
   PanelWattage,
   ROOF_OBSTACLE_OPTIONS,
@@ -10,6 +12,7 @@ import {
   RoofStructureType,
   SectorType,
   UtilityCompanyData,
+  resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
 import type {
   BatteryBrandSpec,
@@ -110,6 +113,7 @@ export interface CalculatorInput {
   hasPartialShading?: boolean;
   daytimeHeaterOrPump?: boolean;
   waterHeaterType?: 'solar_heater' | 'electric_heater';
+  loadProfileId?: LoadProfileId;
   contractualPhase?: '1_phase' | '3_phase';
   obstacles?: RoofObstacleId[];
   panelWattage: PanelWattage;
@@ -118,6 +122,12 @@ export interface CalculatorInput {
   coverageTargetPct?: number;
   systemArchitecture?: SystemArchitecture;
   batteryKwh?: number;
+  batteryDodPct?: number; // 80 or 90%
+  dcCableLengthM?: number; // PV array to Inverter one-way distance (m)
+  acCableLengthM?: number; // Inverter to Main DB one-way distance (m)
+  inverterMaxDcLimitOverrideV?: number; // e.g., 600V or 1000V
+  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.29%/°C
+  cellSummerMaxTempC?: number; // e.g., 65°C
   azimuthDeg?: number;
   tiltDeg?: number;
   shadingLossPct?: number;
@@ -169,12 +179,92 @@ export interface OnGridVsHybridComparison {
   paybackDeltaYears: number;
 }
 
+export interface DynamicElectricalDesignResult {
+  tMinSiteC: number;
+  cellSummerMaxTempC: number;
+  vocStcPerPanel: number;
+  vocColdPerPanel: number;
+  vmpStcPerPanel: number;
+  vmpHotPerPanel: number;
+  betaVocPctPerC: number;
+  betaVmpPctPerC: number;
+  inverterMaxDcLimitV: number;
+  mpptMinV: number;
+  mpptMaxV: number;
+  numberOfStrings: number;
+  recommendedPanelsPerString: number;
+  totalStringVocColdV: number;
+  singleSeriesVocColdV: number;
+  vocSafetyMarginPct: number;
+  isWithinInverterVocLimit: boolean;
+  vocAlertAr: string | null;
+  totalStringVmpStcV: number;
+  totalStringVmpHotV: number;
+  isWithinMpptWindow: boolean;
+  mpptStatus: 'within_window' | 'below_min' | 'above_max';
+  mpptAlertAr: string;
+  dcCableLengthM: number;
+  dcStringCurrentA: number;
+  dcCableMm2: 4 | 6 | 10 | 16;
+  dcVoltageDropV: number;
+  dcVoltageDropPct: number;
+  dcLossCompliant: boolean;
+  acCableLengthM: number;
+  acMaxCurrentA: number;
+  acCableMm2: 4 | 6 | 10 | 16 | 25 | 35;
+  acVoltageDropV: number;
+  acVoltageDropPct: number;
+  acLossCompliant: boolean;
+  dcBreakerAmp: 32 | 40;
+  dcBreakerSpecAr: string;
+}
+
+export interface DynamicWindStructuralResult {
+  designWindKmh: number;
+  windPressureKpa: number;
+  roofStructureType: RoofStructureType;
+  recommendedMethod: 'concrete_ballast' | 'chemical_anchor' | 'sandwich_clamp' | 'ground_pile';
+  ballastKgPerLeg: number;
+  legCountEstimate: number;
+  totalBallastKg: number;
+  anchorBoltSpecAr: string;
+  anchorBoltsCount: number;
+  chemicalAdhesiveAr: string;
+  steelGrade: 'SS 316 Marine Grade' | 'SS 304 Stainless Steel';
+  engineeringNoteAr: string;
+}
+
+export interface ThermalAndPrBreakdown {
+  baseSystemPrPct: number; // 81%
+  baseNonThermalPrPct: number; // 86.5% before annual thermal loss
+  panelTempCoeffPmaxPctPerC: number; // -0.29%/°C
+  cellSummerMaxTempC: number; // 65°C
+  summerPeakThermalLossPct: number; // e.g., 11.6% at 65°C
+  annualThermalLossPct: number; // ~5.5% annual weighted thermal derating in Jordan
+  orientationLossPct: number;
+  shadingLossPct: number;
+  effectivePrPct: number; // e.g., 81 - 8 = 73%
+}
+
+export interface BatteryLifecycleSpec {
+  dodPct: number;
+  nominalKwh: number;
+  usableKwh: number;
+  roundTripEfficiencyPct: number;
+  cycleLife: number;
+  dailyCyclesEstimate: number;
+  estimatedLifeYears: number;
+  replacementYear: number;
+  replacementCostJod: number;
+}
+
 export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   governorate: GovernorateData;
   utility: UtilityCompanyData;
   panelWattage: PanelWattage;
   performanceRatio: number;
   billingScheme: BillingScheme;
+  loadProfileId: LoadProfileId;
   selfConsumptionRatioPct: number;
   coverageTargetPct: number;
   systemArchitecture: SystemArchitecture;
@@ -186,6 +276,8 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   annualOmCostJod: number;
   year12InverterReplacementJod: number;
   year12BatteryReplacementJod: number;
+  batteryReplacementYear: number;
+  batteryReplacementCostJod: number;
   hybridInverterExtraCostJod: number;
   batteryKwh: number;
   batteryUsableKwh: number;
@@ -204,6 +296,12 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   shadingLossPct: number;
   azimuthDeg: number;
   tiltDeg: number;
+  dcCableLengthM: number;
+  acCableLengthM: number;
+  electricalDesign: DynamicElectricalDesignResult;
+  windStructural: DynamicWindStructuralResult;
+  thermalPrBreakdown: ThermalAndPrBreakdown;
+  batteryLifecycle: BatteryLifecycleSpec;
   availableRoofAreaM2: number | null;
   roofFitsSystem: boolean | null;
   siteLocation: SiteLocationInfo | null;
@@ -392,9 +490,13 @@ export function getGridConnectionAndMeterFeeJod(
   return systemSizeKwp <= 5 ? 120 : 220;
 }
 
-export function computeBatteryUsableKwh(batteryNominalKwh: number): number {
+export function computeBatteryUsableKwh(
+  batteryNominalKwh: number,
+  dodPct: number = 90
+): number {
   if (batteryNominalKwh <= 0) return 0;
-  return Number((batteryNominalKwh * BATTERY_DOD * BATTERY_EFFICIENCY).toFixed(2));
+  const dod = Math.max(0.5, Math.min(0.95, dodPct / 100));
+  return Number((batteryNominalKwh * dod * BATTERY_EFFICIENCY).toFixed(2));
 }
 
 export function computeHybridSelfSufficiencyPct(
@@ -650,7 +752,8 @@ function run25YearCashFlow(
   escalationRate: number,
   hasBatteries: boolean,
   batteryKwh: number,
-  baseAnnualBillJod: number = baseAnnualSavingsJod
+  baseAnnualBillJod: number = baseAnnualSavingsJod,
+  batteryReplacementYear: number = 12
 ) {
   const cashFlow: YearlyCashFlowPoint[] = [
     {
@@ -697,7 +800,7 @@ function run25YearCashFlow(
     const tariffFactor = Math.pow(1 + escalationRate, year - 1);
     const maintenanceCost = annualOmCost;
     const inverterReplacement = year === 12 ? year12InverterCost : 0;
-    const batteryRefresh = year === 12 ? year12BatteryCost : 0;
+    const batteryRefresh = year === batteryReplacementYear ? year12BatteryCost : 0;
     const totalReplacementCost = inverterReplacement + batteryRefresh;
 
     const grossSavings = baseAnnualSavingsJod * degradationFactor * tariffFactor;
@@ -777,6 +880,250 @@ export function estimateOrientationEfficiency(
   return Math.max(0.62, Math.min(1.0, 1 - azimuthPenalty - tiltPenalty));
 }
 
+export function calculateDynamicElectricalDesign(params: {
+  panelCount: number;
+  panelWattage: number;
+  systemSizeKwp: number;
+  inverterCapacityKw: number;
+  isThreePhaseSystem: boolean;
+  tMinSiteC: number;
+  cellSummerMaxTempC?: number;
+  vocStc?: number;
+  vmpStc?: number;
+  betaVocPctPerC?: number;
+  betaVmpPctPerC?: number;
+  inverterMaxDcLimitOverrideV?: number;
+  mpptMinV?: number;
+  mpptMaxV?: number;
+  dcCableLengthM?: number;
+  acCableLengthM?: number;
+}): DynamicElectricalDesignResult {
+  const {
+    panelCount,
+    panelWattage,
+    inverterCapacityKw,
+    isThreePhaseSystem,
+    tMinSiteC,
+    cellSummerMaxTempC = 65,
+    vocStc = 51.8,
+    vmpStc = 43.4,
+    betaVocPctPerC = -0.25,
+    betaVmpPctPerC = -0.34,
+    dcCableLengthM = 25,
+    acCableLengthM = 20,
+  } = params;
+
+  const inverterMaxDcLimitV =
+    params.inverterMaxDcLimitOverrideV ?? (isThreePhaseSystem ? 1000 : 600);
+  const mpptMinV = params.mpptMinV ?? (isThreePhaseSystem ? 160 : 90);
+  const mpptMaxV = params.mpptMaxV ?? (isThreePhaseSystem ? 850 : 550);
+
+  const vocColdPerPanel = Number(
+    (vocStc * (1 + (betaVocPctPerC / 100) * (tMinSiteC - 25))).toFixed(2)
+  );
+  const vmpHotPerPanel = Number(
+    (vmpStc * (1 + (betaVmpPctPerC / 100) * (cellSummerMaxTempC - 25))).toFixed(2)
+  );
+
+  const maxSafeByVoc = Math.max(1, Math.floor((inverterMaxDcLimitV * 0.98) / vocColdPerPanel));
+  let numberOfStrings = Math.max(1, Math.ceil(panelCount / maxSafeByVoc));
+  // Ensure hot Vmp stays safely above mpptMinV if possible by keeping strings balanced
+  let recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
+  if (
+    recommendedPanelsPerString * vmpHotPerPanel < mpptMinV &&
+    numberOfStrings > 1 &&
+    Math.ceil(panelCount / (numberOfStrings - 1)) * vocColdPerPanel <= inverterMaxDcLimitV
+  ) {
+    numberOfStrings -= 1;
+    recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
+  }
+
+  const totalStringVocColdV = Number((recommendedPanelsPerString * vocColdPerPanel).toFixed(1));
+  const singleSeriesVocColdV = Number((panelCount * vocColdPerPanel).toFixed(1));
+  const vocSafetyMarginPct = Number(
+    (((inverterMaxDcLimitV - totalStringVocColdV) / inverterMaxDcLimitV) * 100).toFixed(1)
+  );
+  const isWithinInverterVocLimit = totalStringVocColdV <= inverterMaxDcLimitV;
+  const vocAlertAr = !isWithinInverterVocLimit
+    ? `تحذير حرج: جهد السلسلة الشتوي عند ${tMinSiteC}°C (${totalStringVocColdV}V) يتجاوز حد العاكس (${inverterMaxDcLimitV}V)! يجب تقسيم الألواح إلى سلاسل أكثر أو رفع حد العاكس.`
+    : singleSeriesVocColdV > inverterMaxDcLimitV && numberOfStrings > 1
+      ? `تنبيه أمان السلاسل: ربط جميع الألواح (${panelCount}) على سلسلة واحدة يرفع الجهد إلى ${singleSeriesVocColdV}V (> ${inverterMaxDcLimitV}V)، لذا يُلزم التوزيع على ${numberOfStrings} سلاسل مستقلة (${totalStringVocColdV}V/سلسلة).`
+      : null;
+
+  const totalStringVmpStcV = Number((recommendedPanelsPerString * vmpStc).toFixed(1));
+  const totalStringVmpHotV = Number((recommendedPanelsPerString * vmpHotPerPanel).toFixed(1));
+
+  let mpptStatus: DynamicElectricalDesignResult['mpptStatus'] = 'within_window';
+  if (totalStringVmpHotV < mpptMinV) mpptStatus = 'below_min';
+  else if (totalStringVmpHotV > mpptMaxV) mpptStatus = 'above_max';
+  const isWithinMpptWindow = mpptStatus === 'within_window';
+  const mpptAlertAr =
+    mpptStatus === 'within_window'
+      ? `جهد التشغيل الصيفي عند ${cellSummerMaxTempC}°C (${totalStringVmpHotV}V) يقع بأمان داخل نافذة MPPT الفعالة (${mpptMinV}–${mpptMaxV}V) دون قص أو توقف (Clipping/Shutdown).`
+      : mpptStatus === 'below_min'
+        ? `تحذير MPPT: جهد التشغيل ظهراً عند ${cellSummerMaxTempC}°C (${totalStringVmpHotV}V) قد يهبط عن الحد الأدنى لنافذة MPPT (${mpptMinV}V)؛ يُنصح بزيادة عدد الألواح في السلسلة.`
+        : `تحذير MPPT: جهد التشغيل (${totalStringVmpHotV}V) أعلى من سقف MPPT (${mpptMaxV}V) وقد يؤدي إلى Clipping ظهراً؛ قلل عدد الألواح بالسلسلة.`;
+
+  // IEC 60364 Copper Resistivity rho = 0.0178 Ohm·mm²/m (operating temp ~50-60°C factor ~0.021)
+  const rhoCopperHot = 0.021;
+  const safeDcLen = Math.max(2, Math.min(250, Math.round(dcCableLengthM)));
+  const safeAcLen = Math.max(2, Math.min(250, Math.round(acCableLengthM)));
+
+  const dcStringCurrentA = Number(((panelWattage / Math.max(30, vmpStc)) * 1.05).toFixed(1));
+  const dcStdSizes: Array<4 | 6 | 10 | 16> = [4, 6, 10, 16];
+  const calcDcDropPct = (mm2: number) => {
+    const vDrop = (2 * safeDcLen * dcStringCurrentA * rhoCopperHot) / mm2;
+    return Number(((vDrop / Math.max(120, totalStringVmpHotV)) * 100).toFixed(2));
+  };
+  let dcCableMm2: 4 | 6 | 10 | 16 = 6;
+  for (const s of dcStdSizes) {
+    if (calcDcDropPct(s) < 1.0 && (s >= 6 || safeDcLen <= 15)) {
+      dcCableMm2 = s;
+      break;
+    }
+    dcCableMm2 = s;
+  }
+  const dcVoltageDropPct = calcDcDropPct(dcCableMm2);
+  const dcVoltageDropV = Number(((dcVoltageDropPct / 100) * totalStringVmpHotV).toFixed(2));
+
+  // AC Voltage Drop (< 2% per IEC 60364)
+  const acNominalV = isThreePhaseSystem ? 400 : 230;
+  const acMaxCurrentA = Number(
+    (isThreePhaseSystem
+      ? (inverterCapacityKw * 1000) / (Math.sqrt(3) * 400 * 0.98)
+      : (inverterCapacityKw * 1000) / (230 * 0.98)
+    ).toFixed(1)
+  );
+  const acStdSizes: Array<4 | 6 | 10 | 16 | 25 | 35> = [4, 6, 10, 16, 25, 35];
+  const calcAcDropPct = (mm2: number) => {
+    const kFactor = isThreePhaseSystem ? Math.sqrt(3) : 2;
+    const vDrop = (kFactor * safeAcLen * acMaxCurrentA * rhoCopperHot) / mm2;
+    return Number(((vDrop / acNominalV) * 100).toFixed(2));
+  };
+  const minAmpacityAcSize: 4 | 6 | 10 | 16 | 25 | 35 =
+    acMaxCurrentA <= 25 ? 6 : acMaxCurrentA <= 40 ? 10 : acMaxCurrentA <= 63 ? 16 : 25;
+  let acCableMm2: 4 | 6 | 10 | 16 | 25 | 35 = minAmpacityAcSize;
+  for (const s of acStdSizes) {
+    if (s >= minAmpacityAcSize && calcAcDropPct(s) < 2.0) {
+      acCableMm2 = s;
+      break;
+    }
+    acCableMm2 = s;
+  }
+  const acVoltageDropPct = calcAcDropPct(acCableMm2);
+  const acVoltageDropV = Number(((acVoltageDropPct / 100) * acNominalV).toFixed(2));
+
+  const dcBreakerAmp: 32 | 40 = dcStringCurrentA * 1.56 > 24 || panelWattage >= 650 ? 40 : 32;
+  const dcBreakerSpecAr = `قاطع DC ثنائي القطب (2-Pole) بجهد 1000V DC وتيار ${dcBreakerAmp}A`;
+
+  return {
+    tMinSiteC,
+    cellSummerMaxTempC,
+    vocStcPerPanel: vocStc,
+    vocColdPerPanel,
+    vmpStcPerPanel: vmpStc,
+    vmpHotPerPanel,
+    betaVocPctPerC,
+    betaVmpPctPerC,
+    inverterMaxDcLimitV,
+    mpptMinV,
+    mpptMaxV,
+    numberOfStrings,
+    recommendedPanelsPerString,
+    totalStringVocColdV,
+    singleSeriesVocColdV,
+    vocSafetyMarginPct,
+    isWithinInverterVocLimit,
+    vocAlertAr,
+    totalStringVmpStcV,
+    totalStringVmpHotV,
+    isWithinMpptWindow,
+    mpptStatus,
+    mpptAlertAr,
+    dcCableLengthM: safeDcLen,
+    dcStringCurrentA,
+    dcCableMm2,
+    dcVoltageDropV,
+    dcVoltageDropPct,
+    dcLossCompliant: dcVoltageDropPct < 1.0,
+    acCableLengthM: safeAcLen,
+    acMaxCurrentA,
+    acCableMm2,
+    acVoltageDropV,
+    acVoltageDropPct,
+    acLossCompliant: acVoltageDropPct < 2.0,
+    dcBreakerAmp,
+    dcBreakerSpecAr,
+  };
+}
+
+export function calculateDynamicWindAndStructural(params: {
+  governorate: GovernorateData;
+  panelCount: number;
+  tiltDeg: number;
+  roofStructureType?: RoofStructureType;
+  mountingType: MountingType;
+}): DynamicWindStructuralResult {
+  const { governorate, panelCount, tiltDeg, roofStructureType = 'concrete', mountingType } = params;
+  const designWindKmh = governorate.designWindKmh;
+  const windMs = designWindKmh / 3.6;
+  const windPressureKpa = Number(((0.613 * windMs * windMs) / 1000).toFixed(2));
+  const isCoastal = governorate.isCoastalMarine || governorate.id === 'aqaba';
+  const steelGrade: DynamicWindStructuralResult['steelGrade'] = isCoastal
+    ? 'SS 316 Marine Grade'
+    : 'SS 304 Stainless Steel';
+
+  const legCountEstimate = Math.max(6, Math.ceil(panelCount * 1.25));
+  const tiltFactor = 0.8 + Math.sin((Math.max(10, tiltDeg) * Math.PI) / 180) * 0.65;
+  const upliftMultiplier = mountingType === 'elevated' ? 1.25 : 1.0;
+  // Wind pressure squared scaling relative to 130 km/h baseline (~55 kg/leg in Amman)
+  const rawKgPerLeg =
+    55 * Math.pow(designWindKmh / 130, 2) * tiltFactor * upliftMultiplier;
+  const ballastKgPerLeg = Math.max(40, Math.ceil(rawKgPerLeg / 5) * 5);
+  const totalBallastKg = ballastKgPerLeg * legCountEstimate;
+
+  const recommendedMethod: DynamicWindStructuralResult['recommendedMethod'] =
+    roofStructureType === 'sandwich_panel'
+      ? 'sandwich_clamp'
+      : roofStructureType === 'ground'
+        ? 'ground_pile'
+        : roofStructureType === 'tile' || mountingType === 'elevated' || designWindKmh >= 150
+          ? 'chemical_anchor'
+          : 'concrete_ballast';
+
+  const anchorBoltsCount = legCountEstimate * 2;
+  const anchorBoltSpecAr =
+    designWindKmh >= 150 || mountingType === 'elevated'
+      ? `براغي تثبيت M12×120 (${steelGrade}) بواقع ${anchorBoltsCount} نقطة تثبيت`
+      : `براغي تثبيت M10×100 (${steelGrade}) بواقع ${anchorBoltsCount} نقطة تثبيت`;
+  const chemicalAdhesiveAr =
+    'إيبوكسي تثبيت كيميائي Hilti HIT-HY 200 (أو Fischer FIS V) + طبقتين عزل بولي يوريثان مانع لتسرب المياه';
+
+  const engineeringNoteAr =
+    recommendedMethod === 'concrete_ballast'
+      ? `للسطح الخرساني المسطح بسرعة رياح ${designWindKmh} كم/س، يُعتمد تثبيت بأوزان خرسانية ${ballastKgPerLeg} كغم لكل رجل تثبيت (إجمالي ${totalBallastKg} كغم) أو التثبيت الكيميائي مع عزل مائي.`
+      : recommendedMethod === 'chemical_anchor'
+        ? `نظراً لسرعة الرياح المرتفعة (${designWindKmh} كم/س) أو طبيعة التثبيت، يُلزم استخدام ${anchorBoltSpecAr} مع ${chemicalAdhesiveAr}.`
+        : roofStructureType === 'sandwich_panel'
+          ? `أسطح الساندوتش بانل تتطلب مرابط Standing Seam / Bi-Metal مع وردات EPDM لتفادي التخريم ومقاومة رياح ${designWindKmh} كم/س.`
+          : `التركيب الأرضي يتطلب قواعد خرسانية عميقة (Pad/Pile) مع مقاطع HDG ≥ 85µm لمقاومة رياح ${designWindKmh} كم/س.`;
+
+  return {
+    designWindKmh,
+    windPressureKpa,
+    roofStructureType,
+    recommendedMethod,
+    ballastKgPerLeg,
+    legCountEstimate,
+    totalBallastKg,
+    anchorBoltSpecAr,
+    anchorBoltsCount,
+    chemicalAdhesiveAr,
+    steelGrade,
+    engineeringNoteAr,
+  };
+}
+
 export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeasibilityResult {
   const governorate =
     JORDAN_GOVERNORATES.find((g) => g.id === input.governorateId) ?? JORDAN_GOVERNORATES[0];
@@ -811,9 +1158,32 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       : roofOrientationMode === 'flat'
         ? 0.96
         : estimateOrientationEfficiency(azimuthDeg, tiltDeg, governorate.optimalTiltDeg);
-  const effectivePr = Number(
-    (PERFORMANCE_RATIO * orientationFactor * (1 - shadingLossPct / 100)).toFixed(3)
+
+  // Live Shading Deduction: Base PR 81% * orientation - active shading loss% (e.g. 81% - 8% = 73%)
+  const effectivePr = Math.max(
+    0.45,
+    Number((PERFORMANCE_RATIO * orientationFactor - shadingLossPct / 100).toFixed(3))
   );
+
+  // Thermal derating breakdown (Summer Peak Cell Temp 65°C & Panel Temp Coeff -0.29%/°C)
+  const panelTempCoeffPmaxPctPerC = input.panelTempCoeffPmaxPctPerC ?? -0.29;
+  const cellSummerMaxTempC = input.cellSummerMaxTempC ?? 65;
+  const summerPeakThermalLossPct = Number(
+    (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, cellSummerMaxTempC - 25)).toFixed(1)
+  );
+  const annualThermalLossPct = Number((summerPeakThermalLossPct * 0.48).toFixed(1));
+  const orientationLossPct = Number(((1 - orientationFactor) * 100).toFixed(1));
+  const thermalPrBreakdown: ThermalAndPrBreakdown = {
+    baseSystemPrPct: Math.round(PERFORMANCE_RATIO * 100),
+    baseNonThermalPrPct: Number((PERFORMANCE_RATIO * 100 + annualThermalLossPct).toFixed(1)),
+    panelTempCoeffPmaxPctPerC,
+    cellSummerMaxTempC,
+    summerPeakThermalLossPct,
+    annualThermalLossPct,
+    orientationLossPct,
+    shadingLossPct: Number(shadingLossPct.toFixed(1)),
+    effectivePrPct: Math.round(effectivePr * 100),
+  };
 
   const baseInputValue = input.inputMode === 'bill' ? input.monthlyBillJod : input.monthlyKwh;
   const provisionalKwh =
@@ -825,34 +1195,46 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const activeBatteryKwh = hasBatteries
     ? input.batteryKwh ?? recommendedBattery
     : 0;
-  const batteryUsableKwh = computeBatteryUsableKwh(activeBatteryKwh);
+  const batteryDodPct = input.batteryDodPct ?? 90;
+  const batteryUsableKwh = computeBatteryUsableKwh(activeBatteryKwh, batteryDodPct);
+
+  // Dynamic Load Profile & Water Heater Integration
   const isElectricHeaterOrDaytimeLoad =
     input.waterHeaterType === 'electric_heater' || Boolean(input.daytimeHeaterOrPump);
+  const defaultLoadProfileId: LoadProfileId =
+    input.loadProfileId ??
+    (input.sector === 'industrial' || input.sector === 'commercial'
+      ? 'commercial_workshop'
+      : 'residential_evening');
+  const selectedProfile =
+    LOAD_PROFILE_OPTIONS.find((p) => p.id === defaultLoadProfileId) ?? LOAD_PROFILE_OPTIONS[0];
+
+  const profileSelfConsumptionPct =
+    defaultLoadProfileId === 'residential_evening'
+      ? isElectricHeaterOrDaytimeLoad
+        ? selectedProfile.withElectricHeaterPct
+        : selectedProfile.defaultSelfConsumptionPct
+      : defaultLoadProfileId === 'residential_daytime'
+        ? isElectricHeaterOrDaytimeLoad
+          ? selectedProfile.withElectricHeaterPct
+          : selectedProfile.defaultSelfConsumptionPct
+        : input.sector === 'industrial'
+          ? 82
+          : selectedProfile.defaultSelfConsumptionPct;
+
   const selfSufficiencyPct =
     systemArchitecture === 'off_grid'
       ? 100
       : systemArchitecture === 'hybrid'
         ? Math.max(85, computeHybridSelfSufficiencyPct(provisionalKwh, batteryUsableKwh, input.sector))
-        : input.sector === 'industrial'
-          ? 82
-          : input.sector === 'commercial'
-            ? 55
-            : isElectricHeaterOrDaytimeLoad
-              ? 25
-              : 18;
+        : profileSelfConsumptionPct;
 
   const defaultSelfRatio =
     systemArchitecture === 'off_grid'
       ? 100
       : systemArchitecture === 'hybrid'
         ? selfSufficiencyPct
-        : input.sector === 'industrial'
-          ? 82
-          : input.sector === 'commercial'
-            ? 55
-            : isElectricHeaterOrDaytimeLoad
-              ? 25
-              : 18;
+        : profileSelfConsumptionPct;
   const selfConsumptionRatioPct =
     systemArchitecture === 'off_grid'
       ? 100
@@ -1036,6 +1418,59 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
 
   const annualBillJod = core.monthlyBillJod * 12;
 
+  // Dynamic Battery Lifecycle (DoD 80% vs 90%, 6000 Cycles, Year 10 or Year 12 replacement)
+  const dailyBatteryCycles =
+    systemArchitecture === 'off_grid' ? 1.25 : batteryDodPct <= 80 ? 0.95 : 1.1;
+  const batteryReplacementYear =
+    hasBatteries && batteryKwh > 0
+      ? systemArchitecture === 'off_grid' || batteryDodPct >= 90
+        ? 10
+        : 12
+      : 12;
+  const batteryReplacementCostEst =
+    hasBatteries && batteryKwh > 0
+      ? Math.round(batteryKwh * BATTERY_REPLACEMENT_PER_KWH_JOD * marketPriceIndex.batteryFactor)
+      : 0;
+  const batteryLifecycle: BatteryLifecycleSpec = {
+    dodPct: batteryDodPct,
+    nominalKwh: batteryKwh,
+    usableKwh: batteryUsableKwh,
+    roundTripEfficiencyPct: Math.round(BATTERY_EFFICIENCY * 100),
+    cycleLife: 6000,
+    dailyCyclesEstimate: dailyBatteryCycles,
+    estimatedLifeYears: batteryReplacementYear,
+    replacementYear: batteryReplacementYear,
+    replacementCostJod: batteryReplacementCostEst,
+  };
+
+  // Dynamic Electrical & Wind Structural Design
+  const tMinSiteC = resolveSiteWinterMinTempC(
+    governorate,
+    input.municipalityAr ?? input.siteLocation?.municipalityAr,
+    input.siteLocation?.weather?.winterDesignMinTempC
+  );
+  const dcCableLengthM = Math.max(2, Math.round(input.dcCableLengthM ?? 25));
+  const acCableLengthM = Math.max(2, Math.round(input.acCableLengthM ?? 20));
+  const electricalDesign = calculateDynamicElectricalDesign({
+    panelCount: core.panelCount,
+    panelWattage: input.panelWattage,
+    systemSizeKwp: core.systemSizeKwp,
+    inverterCapacityKw,
+    isThreePhaseSystem,
+    tMinSiteC,
+    cellSummerMaxTempC,
+    inverterMaxDcLimitOverrideV: input.inverterMaxDcLimitOverrideV,
+    dcCableLengthM,
+    acCableLengthM,
+  });
+  const windStructural = calculateDynamicWindAndStructural({
+    governorate,
+    panelCount: core.panelCount,
+    tiltDeg,
+    roofStructureType: input.roofStructureType ?? 'concrete',
+    mountingType: input.mountingType,
+  });
+
   const baseSimulation = run25YearCashFlow(
     core.estimatedCostAvgJod,
     billingCalc.annualSavingsJod,
@@ -1045,7 +1480,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     BASE_TARIFF_ESCALATION,
     hasBatteries,
     batteryKwh,
-    annualBillJod
+    annualBillJod,
+    batteryReplacementYear
   );
 
   const scenarioConfigs = [
@@ -1064,7 +1500,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       cfg.rate,
       hasBatteries,
       batteryKwh,
-      annualBillJod
+      annualBillJod,
+      batteryReplacementYear
     );
     const yr1Net = sim.cashFlow[1]?.annualSavingsJod || billingCalc.annualSavingsJod;
     const scenarioPayback =
@@ -1102,6 +1539,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     panelWattage: input.panelWattage,
     performanceRatio: effectivePr,
     billingScheme,
+    loadProfileId: defaultLoadProfileId,
     selfConsumptionRatioPct,
     coverageTargetPct,
     systemArchitecture,
@@ -1113,6 +1551,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     annualOmCostJod: baseSimulation.annualOmCost,
     year12InverterReplacementJod: baseSimulation.year12InverterCost,
     year12BatteryReplacementJod: baseSimulation.year12BatteryCost,
+    batteryReplacementYear,
+    batteryReplacementCostJod: baseSimulation.year12BatteryCost,
     hybridInverterExtraCostJod,
     batteryKwh,
     batteryUsableKwh,
@@ -1131,6 +1571,12 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     shadingLossPct,
     azimuthDeg,
     tiltDeg,
+    dcCableLengthM,
+    acCableLengthM,
+    electricalDesign,
+    windStructural,
+    thermalPrBreakdown,
+    batteryLifecycle,
     availableRoofAreaM2,
     roofFitsSystem:
       availableRoofAreaM2 !== null ? availableRoofAreaM2 >= core.requiredAreaM2 : null,
@@ -1472,7 +1918,7 @@ export interface GranularBomItem {
 
 export interface GranularBomReport {
   steelGrade: 'SS 316 Marine Grade' | 'SS 304 Stainless Steel';
-  dcCableMm2: 4 | 6;
+  dcCableMm2: 4 | 6 | 10 | 16;
   acCableMm2: number;
   earthingTargetOhm: '< 2 Ω (مصانع)' | '< 5 Ω (قياسي)';
   rowCount: number;
@@ -1496,6 +1942,14 @@ export function generateGranularBom(params: {
   pvModule: PvModuleBrandSpec;
   inverter: InverterBrandSpec;
   battery: BatteryBrandSpec | null;
+  dcCableLengthM?: number;
+  acCableLengthM?: number;
+  dcCableMm2Override?: 4 | 6 | 10 | 16;
+  acCableMm2Override?: number;
+  dcVoltageDropPct?: number;
+  acVoltageDropPct?: number;
+  dcBreakerAmp?: 32 | 40;
+  ballastKgPerLeg?: number;
 }): GranularBomReport {
   const {
     systemSizeKwp,
@@ -1518,9 +1972,15 @@ export function generateGranularBom(params: {
   const steelGrade: GranularBomReport['steelGrade'] = isCoastal
     ? 'SS 316 Marine Grade'
     : 'SS 304 Stainless Steel';
-  const dcCableMm2: 4 | 6 = systemSizeKwp <= 6 ? 4 : 6;
+  const dcCableMm2: 4 | 6 | 10 | 16 = params.dcCableMm2Override ?? 6;
   const acCableMm2 =
-    systemSizeKwp <= 5 ? 6 : systemSizeKwp <= 15 ? 10 : systemSizeKwp <= 35 ? 16 : 25;
+    params.acCableMm2Override ??
+    (systemSizeKwp <= 5 ? 6 : systemSizeKwp <= 15 ? 10 : systemSizeKwp <= 35 ? 16 : 25);
+  const dcVoltageDropPct = params.dcVoltageDropPct ?? 0.7;
+  const acVoltageDropPct = params.acVoltageDropPct ?? 1.4;
+  const dcBreakerAmp: 32 | 40 = params.dcBreakerAmp ?? (panelWattage >= 650 ? 40 : 32);
+  const ballastKgPerLeg = params.ballastKgPerLeg ?? Math.max(45, Math.ceil((55 * Math.pow(governorate.designWindKmh / 130, 2)) / 5) * 5);
+
   const earthingTargetOhm: GranularBomReport['earthingTargetOhm'] =
     sector === 'industrial' ? '< 2 Ω (مصانع)' : '< 5 Ω (قياسي)';
 
@@ -1531,10 +1991,12 @@ export function generateGranularBom(params: {
   const midClampsQty = Math.max(0, (panelCount - rowCount) * 2);
   const endClampsQty = rowCount * 4;
   const structuralBoltSetsQty = Math.max(24, panelCount * 6);
-  const concreteOrAnchorPoints = Math.max(6, Math.ceil(panelCount * 1.2));
-  const dcCableMeters = Math.max(40, Math.round(stringsCount * 35 + panelCount * 1.5));
+  const concreteOrAnchorPoints = Math.max(6, Math.ceil(panelCount * 1.25));
+  // 2 conductors (+ & -) per run from array to inverter
+  const dcRunOneWayM = Math.max(5, Math.round(params.dcCableLengthM ?? 25));
+  const dcCableMeters = Math.max(40, Math.round(stringsCount * dcRunOneWayM * 2 + panelCount * 1.2));
   const mc4PairsQty = Math.max(2, stringsCount * 2 + 2);
-  const acCableMeters = sector === 'industrial' ? 40 : 25;
+  const acCableMeters = Math.max(5, Math.round(params.acCableLengthM ?? (sector === 'industrial' ? 40 : 25)));
   const conduitMeters = Math.round(dcCableMeters * 0.45 + acCableMeters);
   const groundingLugsQty = rowCount * 2 + 2;
 
@@ -1562,11 +2024,13 @@ export function generateGranularBom(params: {
   const endClampCostJod = Math.round(endClampsQty * (isCoastal ? 1.95 : 1.45));
   const boltsCostJod = Math.round(structuralBoltSetsQty * (isCoastal ? 0.85 : 0.55));
   const baseFixingCostJod = Math.round(
-    concreteOrAnchorPoints * (roofStructureType === 'concrete' ? 9 : 7)
+    concreteOrAnchorPoints * (roofStructureType === 'concrete' ? 10 : 8)
   );
-  const dcCableCostJod = Math.round(dcCableMeters * (dcCableMm2 === 6 ? 1.35 : 1.05));
+  const dcCableCostJod = Math.round(
+    dcCableMeters * (dcCableMm2 >= 10 ? 1.85 : dcCableMm2 === 6 ? 1.35 : 1.05)
+  );
   const mc4CostJod = Math.round(mc4PairsQty * 4.5);
-  const dcBoxCostJod = Math.round(135 + stringsCount * 35);
+  const dcBoxCostJod = Math.round(145 + stringsCount * 38);
   const acBoxCostJod = Math.round(systemSizeKwp > 5 ? 195 : 125);
   const acCableCostJod = Math.round(acCableMeters * (acCableMm2 >= 16 ? 6.5 : acCableMm2 >= 10 ? 3.8 : 2.5));
   const conduitCostJod = Math.round(conduitMeters * 1.8);
@@ -1583,10 +2047,10 @@ export function generateGranularBom(params: {
 
   const fixingSpec =
     roofStructureType === 'concrete'
-      ? 'قواعد خرسانية مسبقة الصب 40×40×15 سم أو Anchor Bolts M10×100 + إيبوكسي Hilti/Fischer + طبقتين بولي يوريثان Sikalastic/MasterSeal (ممنوع السيليكون العادي)'
+      ? `أوزان تثبيت خرسانية (${ballastKgPerLeg} كغم/رجل لسرعة رياح ${governorate.designWindKmh} كم/س) أو براغي تثبيت ${steelGrade} M10/M12 + مادة تثبيت كيميائي Hilti HIT-HY 200 + طبقتين بولي يوريثان مانع لتسرب المياه (يُمنع السيليكون)`
       : roofStructureType === 'sandwich_panel'
         ? 'براغي Self-Drilling Bi-Metal/SS304 على مدادات الصاج الرئيسية + وردات EPDM مانعة للتسرب'
-        : 'قواعد خرسانية عميقة / تثبيت على الجسور الحاملة مع عزل مائي متكامل';
+        : `قواعد خرسانية عميقة + Anchor Bolts ${steelGrade} مع مادة تثبيت كيميائي Hilti HIT-HY 200 وعزل مائي متكامل`;
 
   const items: GranularBomItem[] = [
     {
@@ -1646,11 +2110,11 @@ export function generateGranularBom(params: {
       lineNo: nextNo++,
       category: 'structure',
       categoryAr: 'الهيكل والتثبيت',
-      itemNameAr: 'نقاط التثبيت والعزل المائي للسطح',
+      itemNameAr: 'نقاط التثبيت والخرسانة والمادة الكيميائية',
       specAr: fixingSpec,
       quantity: concreteOrAnchorPoints,
       unitAr: 'قاعدة/نقطة',
-      notesAr: 'تُضبط الاستقامة بالليزر نحو الجنوب الحقيقي (180°)',
+      notesAr: `إجمالي ثقل موازن تقديري للسطح المستوي: ${ballastKgPerLeg * concreteOrAnchorPoints} كغم`,
       estimatedTotalJod: baseFixingCostJod,
     },
     {
@@ -1692,31 +2156,31 @@ export function generateGranularBom(params: {
       lineNo: nextNo++,
       category: 'electrical_earthing',
       categoryAr: 'الكوابل والحماية والتأريض',
-      itemNameAr: `كابلات تيار مستمر (DC Cables ${dcCableMm2}mm²)`,
-      specAr: `EN 50618 (H1Z2Z2-K) نحاس مقصدر معزول XLPO مزدوج (أحمر + / أسود -) مقطع ${dcCableMm2} ملم²`,
+      itemNameAr: `كابلات شمسية PV1-F / H1Z2Z2-K (${dcCableMm2}mm²)`,
+      specAr: `كابل PV1-F / H1Z2Z2-K معتمد TÜV نحاس مقصدر معزول XLPO مزدوج (أحمر + / أسود -) مقطع ${dcCableMm2} ملم² (≥ 6mm²)`,
       quantity: dcCableMeters,
       unitAr: 'متر',
-      notesAr: 'فقد جهد < 1.5% مع مرابط نايلون أسود مقاومة للـ UV (يُمنع المربط الأبيض)',
+      notesAr: `مسار ذهاب ${dcRunOneWayM}م · هبوط الجهد المحسوب ${dcVoltageDropPct}% (< 1% IEC 60364) · مرابط UV سوداء`,
       estimatedTotalJod: dcCableCostJod,
     },
     {
       lineNo: nextNo++,
       category: 'electrical_earthing',
       categoryAr: 'الكوابل والحماية والتأريض',
-      itemNameAr: 'موصلات MC4 الأصلية',
-      specAr: 'Stäubli MC4 IP68 الأصلية (زوج ذكر + أنثى) مع حلقات منع تسرب',
+      itemNameAr: 'موصلات MC4 الأصلية (Stäubli) وأداة الكبس المعيارية',
+      specAr: 'موصلات Stäubli MC4 الأصلية IP68 (ذكر + أنثى) + إلزامية الكبس باستخدام أداة الكبس المعيارية (MC4 Crimping Tool)',
       quantity: mc4PairsQty,
       unitAr: 'زوج',
-      notesAr: 'تكبس بمكبس MC4 قياسي وتُرفع عن أرضية السطح أسفل الإطار',
+      notesAr: 'يُحظر الكبس بالزردية العادية لمنع ارتفاع المقاومة والحرائق؛ تُرفع أسفل الإطار بعيداً عن الماء',
       estimatedTotalJod: mc4CostJod,
     },
     {
       lineNo: nextNo++,
       category: 'electrical_earthing',
       categoryAr: 'الكوابل والحماية والتأريض',
-      itemNameAr: 'لوحة حماية التيار المستمر (DC Combiner Box)',
-      specAr: `صندوق Hensel/Spelsberg IP66 + فيوزات DC 15–20A/1000V + قاطع DC Isolator + مانع صواعق DC SPD Type II${
-        sector === 'industrial' ? ' + مفتاح Rapid Shutdown' : ''
+      itemNameAr: `لوحة حماية التيار المستمر (DC Box · 2-Pole 1000V ${dcBreakerAmp}A)`,
+      specAr: `صندوق IP66 + قاطع تيار مستمر 2-Pole بجهد 1000V DC وتيار ${dcBreakerAmp}A + فيوزات 15–20A + مانع صواعق DC SPD Type 2${
+        sector === 'industrial' ? ' + Rapid Shutdown' : ''
       }`,
       quantity: 1,
       unitAr: 'لوحة',
@@ -1727,8 +2191,8 @@ export function generateGranularBom(params: {
       lineNo: nextNo++,
       category: 'electrical_earthing',
       categoryAr: 'الكوابل والحماية والتأريض',
-      itemNameAr: 'لوحة حماية التيار المتردد (AC Box)',
-      specAr: `صندوق IP65 + قاطع Schneider/ABB/Hager (${inverterCapacityKw > 5 ? '3 فاز (3-Phase)' : '1 فاز'}) + AC SPD Type II + مرحل حماية جهد وتردد (Voltage/Frequency & Anti-islanding Relay)`,
+      itemNameAr: 'لوحة حماية التيار المتردد (AC Box + SPD Type 2)',
+      specAr: `صندوق IP65 + قاطع Schneider/ABB/Hager (${inverterCapacityKw > 5 ? '3 فاز (3-Phase)' : '1 فاز'}) + مانع صواعق AC SPD Type 2 + قاطع تسرب RCCB + مرحل حماية جهد وتردد`,
       quantity: 1,
       unitAr: 'لوحة',
       notesAr: 'تضم قاطع عزل خارجي (AC Isolator) بجانب عداد التوزيع للوصول السريع',
@@ -1742,7 +2206,7 @@ export function generateGranularBom(params: {
       specAr: `كابل نحاسي معزول XLPE/PVC (${inverterCapacityKw > 5 ? '4×' : '3×'}${acCableMm2} ملم²) من العاكس إلى اللوحة الرئيسية`,
       quantity: acCableMeters,
       unitAr: 'متر',
-      notesAr: 'مقطع موسّع لتفادي ارتفاع الجهد وفصل العاكس (> 253V) في ذروة الظهيرة بالأردن',
+      notesAr: `مسافة ${acCableMeters}م · هبوط الجهد ${acVoltageDropPct}% (< 2% IEC 60364) لتفادي فصل العاكس (> 253V) ظهراً`,
       estimatedTotalJod: acCableCostJod,
     },
     {

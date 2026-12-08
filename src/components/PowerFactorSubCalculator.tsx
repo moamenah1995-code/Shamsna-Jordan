@@ -86,6 +86,55 @@ export const PowerFactorSubCalculator: React.FC<PowerFactorSubCalculatorProps> =
         ? Math.max(1, Math.round((estimatedBankCostJod / annualPenaltySavingsJod) * 12))
         : null;
 
+    // Multi-tier Jordanian Distribution Utility PF Penalty Reduction & Savings Table
+    const pfLevels = Array.from(
+      new Set([
+        Number(safeCurrentPf.toFixed(2)),
+        ...(safeCurrentPf < 0.85 ? [0.85] : []),
+        0.9,
+        0.95,
+        0.98,
+      ])
+    ).sort((a, b) => a - b);
+
+    const penaltyTableRows = pfLevels.map((pfVal) => {
+      const phiTarget = Math.acos(pfVal);
+      const bankKvar =
+        pfVal <= safeCurrentPf + 0.001
+          ? 0
+          : Math.max(5, Math.ceil((safeLoadKw * Math.max(0, Math.tan(phi1) - Math.tan(phiTarget))) / 5) * 5);
+      const penaltyPct = pfVal < 0.9 ? Math.min(35, Math.round((0.9 - pfVal) * 100)) : 0;
+      const monthlyPenaltyJod = Math.round(safeBillJod * (penaltyPct / 100));
+      const annualPenaltyJod = monthlyPenaltyJod * 12;
+      const annualSavingsVsCurrentJod = Math.max(
+        0,
+        monthlyPenaltyBeforeJod * 12 - annualPenaltyJod
+      );
+      const isCurrent = Math.abs(pfVal - safeCurrentPf) < 0.005;
+      const isTarget = Math.abs(pfVal - safeTargetPf) < 0.015;
+      const labelAr = isCurrent
+        ? `الوضع الحالي (${pfVal.toFixed(2)})`
+        : pfVal === 0.9
+          ? '0.90 (الحد الأدنى لإلغاء الغرامة)'
+          : pfVal === 0.95
+            ? '0.95 (المعيار الموصى به أردنياً)'
+            : pfVal === 0.98
+              ? '0.98 (الأداء الصناعي الأقصى)'
+              : `${pfVal.toFixed(2)} (تحسين جزئي)`;
+
+      return {
+        pfVal,
+        labelAr,
+        bankKvar,
+        penaltyPct,
+        monthlyPenaltyJod,
+        annualPenaltyJod,
+        annualSavingsVsCurrentJod,
+        isCurrent,
+        isTarget,
+      };
+    });
+
     return {
       safeLoadKw,
       safeBillJod,
@@ -106,6 +155,7 @@ export const PowerFactorSubCalculator: React.FC<PowerFactorSubCalculatorProps> =
       fiveYearPenaltySavingsJod,
       estimatedBankCostJod,
       paybackMonths,
+      penaltyTableRows,
     };
   }, [totalLoadKw, billInputJod, currentPf, targetPf, monthlyBillJod]);
 
@@ -334,6 +384,63 @@ export const PowerFactorSubCalculator: React.FC<PowerFactorSubCalculatorProps> =
                 +{formatNum(calc.fiveYearPenaltySavingsJod)} د.أ
               </strong>
             </div>
+          </div>
+
+          {/* Explicit Jordanian Utility Penalty Savings Table */}
+          <div className="border border-slate-200 rounded-xl overflow-x-auto">
+            <div className="bg-slate-900 text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold">جدول توفير غرامات معامل القدرة في الأردن (JEPCO / IDECO / EDCO)</span>
+              <span className="font-mono-num text-[11px] text-amber-300">الحد التنظيمي: PF ≥ 0.90</span>
+            </div>
+            <table className="w-full text-[11px] sm:text-xs text-right border-collapse">
+              <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th className="py-2 px-3 font-bold">مستوى معامل القدرة (PF)</th>
+                  <th className="py-2 px-3 font-bold">سعة المكثفات (kVAR)</th>
+                  <th className="py-2 px-3 font-bold">نسبة الغرامة</th>
+                  <th className="py-2 px-3 font-bold">الغرامة الشهرية</th>
+                  <th className="py-2 px-3 font-bold">الغرامة السنوية</th>
+                  <th className="py-2 px-3 font-bold">التوفير السنوي المحقق</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {calc.penaltyTableRows.map((row) => (
+                  <tr
+                    key={row.pfVal}
+                    className={
+                      row.isCurrent
+                        ? 'bg-rose-50/60'
+                        : row.isTarget
+                          ? 'bg-emerald-50/70 font-semibold'
+                          : 'bg-white'
+                    }
+                  >
+                    <td className="py-2 px-3 text-slate-900 font-semibold">{row.labelAr}</td>
+                    <td className="py-2 px-3 font-mono-num text-slate-800">
+                      {row.bankKvar > 0 ? `${formatNum(row.bankKvar)} kVAR` : '—'}
+                    </td>
+                    <td
+                      className={`py-2 px-3 font-mono-num font-bold ${
+                        row.penaltyPct > 0 ? 'text-rose-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      {row.penaltyPct}%
+                    </td>
+                    <td className="py-2 px-3 font-mono-num text-slate-800">
+                      {formatNum(row.monthlyPenaltyJod)} د.أ
+                    </td>
+                    <td className="py-2 px-3 font-mono-num text-slate-800">
+                      {formatNum(row.annualPenaltyJod)} د.أ
+                    </td>
+                    <td className="py-2 px-3 font-mono-num font-extrabold text-emerald-700">
+                      {row.annualSavingsVsCurrentJod > 0
+                        ? `+${formatNum(row.annualSavingsVsCurrentJod)} د.أ/سنة`
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600">

@@ -37,6 +37,7 @@ import {
   RoofStructureType,
   SECTOR_OPTIONS,
   SectorType,
+  resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
 import {
   JORDAN_BATTERIES_CATALOG,
@@ -60,7 +61,8 @@ import {
   FullSolarFeasibilityResult,
   SiteWeatherSnapshot,
   SystemArchitecture,
-  calculateColdVocStringSizing,
+  calculateDynamicElectricalDesign,
+  calculateDynamicWindAndStructural,
   calculateHybridBatteryEngineering,
   calculateInterRowSpacing,
   computeBatteryUsableKwh,
@@ -242,27 +244,68 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
       : JORDAN_BATTERIES_CATALOG.find((b) => b.id === selectedBatteryId) ?? autoBundle.battery;
 
   // Live Engineering Computations
-  const effectiveInverterVmax =
-    result.systemSizeKwp <= 5 && selectedInverter.id === 'huawei_fusionsolar'
-      ? 600
-      : selectedInverter.maxDcInputVoltageV;
+  const siteTMinC = resolveSiteWinterMinTempC(
+    result.governorate,
+    input.municipalityAr,
+    activeWeather.winterDesignMinTempC
+  );
 
-  const vocSizing = useMemo(
+  const effectiveInverterVmax =
+    input.inverterMaxDcLimitOverrideV ??
+    (result.isThreePhaseSystem
+      ? selectedInverter.maxDcInputVoltageV
+      : selectedInverter.maxDcInputVoltage1P_V);
+
+  const electricalDesign = useMemo(
     () =>
-      calculateColdVocStringSizing({
+      calculateDynamicElectricalDesign({
         panelCount: result.panelCount,
+        panelWattage: input.panelWattage,
+        systemSizeKwp: result.systemSizeKwp,
+        inverterCapacityKw: result.inverterCapacityKw,
+        isThreePhaseSystem: result.isThreePhaseSystem,
+        tMinSiteC: siteTMinC,
+        cellSummerMaxTempC: input.cellSummerMaxTempC ?? 65,
         vocStc: selectedPv.vocStc,
+        vmpStc: selectedPv.vmpStc,
         betaVocPctPerC: selectedPv.betaVocPctPerC,
-        tMinC: activeWeather.winterDesignMinTempC,
-        inverterMaxDcV: effectiveInverterVmax,
+        betaVmpPctPerC: selectedPv.betaVmpPctPerC,
+        inverterMaxDcLimitOverrideV: effectiveInverterVmax,
+        mpptMinV: result.isThreePhaseSystem
+          ? selectedInverter.mpptMinV_3P
+          : selectedInverter.mpptMinV_1P,
+        mpptMaxV: result.isThreePhaseSystem
+          ? selectedInverter.mpptMaxV_3P
+          : selectedInverter.mpptMaxV_1P,
+        dcCableLengthM: result.dcCableLengthM,
+        acCableLengthM: result.acCableLengthM,
       }),
     [
       result.panelCount,
-      selectedPv.vocStc,
-      selectedPv.betaVocPctPerC,
-      activeWeather.winterDesignMinTempC,
+      input.panelWattage,
+      result.systemSizeKwp,
+      result.inverterCapacityKw,
+      result.isThreePhaseSystem,
+      siteTMinC,
+      input.cellSummerMaxTempC,
+      selectedPv,
       effectiveInverterVmax,
+      selectedInverter,
+      result.dcCableLengthM,
+      result.acCableLengthM,
     ]
+  );
+
+  const windStructural = useMemo(
+    () =>
+      calculateDynamicWindAndStructural({
+        governorate: result.governorate,
+        panelCount: result.panelCount,
+        tiltDeg: result.tiltDeg,
+        roofStructureType,
+        mountingType: input.mountingType,
+      }),
+    [result.governorate, result.panelCount, result.tiltDeg, roofStructureType, input.mountingType]
   );
 
   const spacingCalc = useMemo(
@@ -307,10 +350,18 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
         roofStructureType,
         governorate: result.governorate,
         tiltDeg: result.tiltDeg,
-        stringsCount: vocSizing.numberOfStrings,
+        stringsCount: electricalDesign.numberOfStrings,
         pvModule: selectedPv,
         inverter: selectedInverter,
         battery: selectedBattery,
+        dcCableLengthM: result.dcCableLengthM,
+        acCableLengthM: result.acCableLengthM,
+        dcCableMm2Override: electricalDesign.dcCableMm2,
+        acCableMm2Override: electricalDesign.acCableMm2,
+        dcVoltageDropPct: electricalDesign.dcVoltageDropPct,
+        acVoltageDropPct: electricalDesign.acVoltageDropPct,
+        dcBreakerAmp: electricalDesign.dcBreakerAmp,
+        ballastKgPerLeg: windStructural.ballastKgPerLeg,
       }),
     [
       result.systemSizeKwp,
@@ -323,7 +374,10 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
       roofStructureType,
       result.governorate,
       result.tiltDeg,
-      vocSizing.numberOfStrings,
+      electricalDesign,
+      windStructural.ballastKgPerLeg,
+      result.dcCableLengthM,
+      result.acCableLengthM,
       selectedPv,
       selectedInverter,
       selectedBattery,
@@ -897,6 +951,39 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                       </div>
                     );
                   })()}
+
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        مسافة كابل DC (متر)
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={200}
+                        value={result.dcCableLengthM}
+                        onChange={(e) =>
+                          onChangeInput({ dcCableLengthM: Math.max(5, Number(e.target.value) || 5) })
+                        }
+                        className="w-full px-3 py-1.5 text-xs font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        مسافة كابل AC (متر)
+                      </label>
+                      <input
+                        type="number"
+                        min={3}
+                        max={250}
+                        value={result.acCableLengthM}
+                        onChange={(e) =>
+                          onChangeInput({ acCableLengthM: Math.max(3, Number(e.target.value) || 3) })
+                        }
+                        className="w-full px-3 py-1.5 text-xs font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* 1.4 Roof Structure & Obstacles */}
@@ -1140,6 +1227,12 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                       </button>
                     </div>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">فقدان الحرارة الصيفية (65°C):</span>
+                    <strong className="font-mono-num text-amber-700">
+                      -{result.thermalPrBreakdown.summerPeakThermalLossPct}%
+                    </strong>
+                  </div>
                   <div className="flex justify-between pt-2 border-t border-slate-100 text-sm">
                     <span className="font-bold text-slate-900">حجم النظام المحسوب:</span>
                     <strong className="font-mono-num text-emerald-700">
@@ -1149,41 +1242,52 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                 </div>
               </div>
 
-              {/* Equation 2: Cold Voc String Check */}
+              {/* Equation 2: Cold Voc + Hot MPPT + IEC Cable Check */}
               <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                <div className="text-xs font-bold text-sky-700">المعادلة 2 · فحص الجهد الشتوي للسلاسل</div>
+                <div className="text-xs font-bold text-sky-700">المعادلة 2 · فحص Voc البارد و MPPT الصيفي</div>
                 <h3 className="font-display font-extrabold text-base text-slate-900">
-                  جهد الدائرة المفتوحة البارد (Voc,cold)
+                  جهد الدائرة المفتوحة ونافذة MPPT
                 </h3>
                 <div
                   dir="ltr"
                   className="bg-slate-900 text-sky-300 font-mono-num text-xs rounded-xl p-3 text-center"
                 >
-                  Voc,cold = Voc,STC × [1 + β × (T_min − 25)]
+                  Voc,max = Voc,STC × [1 + β × (T_min − 25)]
                 </div>
+                {(!electricalDesign.isWithinInverterVocLimit || electricalDesign.vocAlertAr) && (
+                  <div className="bg-rose-50 border border-rose-400 text-rose-900 rounded-lg p-2.5 text-[11px] font-semibold">
+                    {electricalDesign.vocAlertAr}
+                  </div>
+                )}
                 <div className="text-xs text-slate-700 space-y-1.5 pt-1">
                   <div className="flex justify-between">
                     <span className="text-slate-500">أدنى حرارة تصميم ({result.governorate.nameAr}):</span>
-                    <strong className="font-mono-num">{vocSizing.tMinC}°C</strong>
+                    <strong className="font-mono-num">{electricalDesign.tMinSiteC}°C</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Voc للوح الواحد عند {vocSizing.tMinC}°C:</span>
-                    <strong className="font-mono-num">{vocSizing.vocColdPerPanel} V</strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">توزيع السلاسل المقترح (Strings):</span>
-                    <strong className="font-mono-num">
-                      {vocSizing.numberOfStrings} × {vocSizing.recommendedPanelsPerString} ألواح
-                    </strong>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-slate-100 text-sm">
-                    <span className="font-bold text-slate-900">أقصى جهد للسلسلة شتاءً:</span>
+                    <span className="text-slate-500">توزيع السلاسل والجهد الشتوي:</span>
                     <strong
                       className={`font-mono-num ${
-                        vocSizing.isWithinInverterLimit ? 'text-emerald-700' : 'text-rose-700'
+                        electricalDesign.isWithinInverterVocLimit ? 'text-emerald-700' : 'text-rose-700'
                       }`}
                     >
-                      {vocSizing.totalStringVocColdV}V / {vocSizing.inverterMaxDcVoltage}V
+                      {electricalDesign.numberOfStrings}×{electricalDesign.recommendedPanelsPerString} · {electricalDesign.totalStringVocColdV}V / {electricalDesign.inverterMaxDcLimitV}V
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">جهد MPPT صيفاً (65°C):</span>
+                    <strong
+                      className={`font-mono-num ${
+                        electricalDesign.isWithinMpptWindow ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {electricalDesign.totalStringVmpHotV}V ({electricalDesign.mpptMinV}–{electricalDesign.mpptMaxV}V)
+                    </strong>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-slate-100 text-xs">
+                    <span className="font-bold text-slate-900">هبوط الجهد IEC 60364:</span>
+                    <strong className="font-mono-num text-slate-900">
+                      DC {electricalDesign.dcCableMm2}mm² ({electricalDesign.dcVoltageDropPct}%) · AC {electricalDesign.acCableMm2}mm² ({electricalDesign.acVoltageDropPct}%)
                     </strong>
                   </div>
                 </div>
@@ -1986,24 +2090,22 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
             {/* Key Technical Standards Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div className="bg-white border border-slate-200 rounded-2xl p-4">
-                <div className="text-slate-500">درجة البراغي والمرابط التلقائية</div>
+                <div className="text-slate-500">درجة البراغي وحمل الرياح ({windStructural.designWindKmh} كم/س)</div>
                 <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-1">
-                  {bomReport.steelGrade}
+                  {bomReport.steelGrade} · ثقل {windStructural.ballastKgPerLeg} كغم/رجل
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  {result.governorate.isCoastalMarine
-                    ? 'ترقية إجبارية لمناخ العقبة'
-                    : 'قياسي للمحافظات الداخلية'}
+                  تثبيت كيميائي Hilti HIT-HY 200
                 </div>
               </div>
 
               <div className="bg-white border border-slate-200 rounded-2xl p-4">
-                <div className="text-slate-500">مقاطع الكوابل (EN 50618 / XLPE)</div>
+                <div className="text-slate-500">مقاطع الكوابل وهبوط الجهد (IEC 60364)</div>
                 <div className="font-mono-num font-extrabold text-sm text-amber-800 mt-1">
-                  DC {bomReport.dcCableMm2}mm² · AC {bomReport.acCableMm2}mm²
+                  DC {bomReport.dcCableMm2}mm² ({electricalDesign.dcVoltageDropPct}%) · AC {bomReport.acCableMm2}mm² ({electricalDesign.acVoltageDropPct}%)
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  موصلات Stäubli MC4 IP68 أصلية
+                  Stäubli MC4 + أداة الكبس المعيارية · {electricalDesign.dcBreakerSpecAr}
                 </div>
               </div>
 

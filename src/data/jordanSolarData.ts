@@ -20,6 +20,47 @@ export type InputMode = 'bill' | 'kwh';
 
 export type PanelWattage = 550 | 560 | 580 | 610 | 700;
 
+export type LoadProfileId =
+  | 'residential_evening'
+  | 'residential_daytime'
+  | 'commercial_workshop';
+
+export interface LoadProfileOption {
+  id: LoadProfileId;
+  labelAr: string;
+  rangeLabelAr: string;
+  defaultSelfConsumptionPct: number;
+  withElectricHeaterPct: number;
+  descriptionAr: string;
+}
+
+export const LOAD_PROFILE_OPTIONS: LoadProfileOption[] = [
+  {
+    id: 'residential_evening',
+    labelAr: 'منزلي تقليدي (أغلب الاستهلاك مسائياً)',
+    rangeLabelAr: '15% – 20%',
+    defaultSelfConsumptionPct: 18,
+    withElectricHeaterPct: 25,
+    descriptionAr: 'منازل دوام اعتيادي؛ ترتفع النسبة لـ 25% عند الاعتماد على سخان كهربائي.',
+  },
+  {
+    id: 'residential_daytime',
+    labelAr: 'منزلي نهاري (أعمال عن بعد / تكييف نهاري)',
+    rangeLabelAr: '35% – 45%',
+    defaultSelfConsumptionPct: 40,
+    withElectricHeaterPct: 45,
+    descriptionAr: 'استهلاك نهاري مرتفع بسبب وجود الأسرة بالمنزل أو تشغيل المكيفات نهاراً.',
+  },
+  {
+    id: 'commercial_workshop',
+    labelAr: 'تجاري / عيادة / ورشة (نشاط نهاري مكثف)',
+    rangeLabelAr: '60% – 80%',
+    defaultSelfConsumptionPct: 70,
+    withElectricHeaterPct: 75,
+    descriptionAr: 'منشآت تعمل خلال ذروة السطوع الشمسي (9 صباحاً – 5 مساءً) فتستهلك معظم الإنتاج فورياً.',
+  },
+];
+
 export interface GovernorateData {
   id: string;
   nameAr: string;
@@ -176,9 +217,9 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2045,
     typicalCostNoteAr: 'هواء معتدل وسطوع قوي يرفعان من كفاءة الألواح الفعلية',
-    winterMinTempC: -2,
+    winterMinTempC: -3,
     summerMaxTempC: 37,
-    designWindKmh: 140,
+    designWindKmh: 145,
     isCoastalMarine: false,
     municipalitiesAr: ['بلدية الكرك الكبرى', 'مؤتة والمزار', 'الأغوار الجنوبية', 'القصر', 'فقوع'],
   },
@@ -193,9 +234,9 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2080,
     typicalCostNoteAr: 'إنتاجية سنوية مرتفعة وفترة استرداد أقصر من المتوسط الوطني',
-    winterMinTempC: -2,
+    winterMinTempC: -4,
     summerMaxTempC: 36,
-    designWindKmh: 140,
+    designWindKmh: 155,
     isCoastalMarine: false,
     municipalitiesAr: ['بلدية الطفيلة الكبرى', 'بصيرا', 'الحسا', 'القادسية'],
   },
@@ -210,9 +251,9 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'EDCO',
     avgAnnualIrradianceKwhM2: 2190,
     typicalCostNoteAr: 'من أعلى مناطق الإشعاع الشمسي في الشرق الأوسط',
-    winterMinTempC: -2,
+    winterMinTempC: -3,
     summerMaxTempC: 42,
-    designWindKmh: 135,
+    designWindKmh: 140,
     isCoastalMarine: false,
     municipalitiesAr: ['بلدية معان الكبرى', 'البترا / وادي موسى', 'الشوبك', 'الحسينية'],
   },
@@ -229,7 +270,7 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     typicalCostNoteAr: 'أعلى ذروة إشعاع في الأردن مع مراعاة التهوية الحرارية للألواح',
     winterMinTempC: 5,
     summerMaxTempC: 46,
-    designWindKmh: 125,
+    designWindKmh: 155,
     isCoastalMarine: true,
     municipalitiesAr: ['سلطة منطقة العقبة الاقتصادية (ASEZA)', 'القويرة', 'الديسة / وادي رم'],
   },
@@ -244,7 +285,7 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 1935,
     typicalCostNoteAr: 'ملاءمة ممتازة للأسطح المائلة والمستوية في المناطق الجبلية',
-    winterMinTempC: -1,
+    winterMinTempC: -2,
     summerMaxTempC: 37,
     designWindKmh: 130,
     isCoastalMarine: false,
@@ -261,9 +302,9 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 1900,
     typicalCostNoteAr: 'مراعاة أشجار المناطق الجبلية لتجنب التظليل الجزئي شتاءً',
-    winterMinTempC: -3,
+    winterMinTempC: -4,
     summerMaxTempC: 35,
-    designWindKmh: 135,
+    designWindKmh: 145,
     isCoastalMarine: false,
     municipalitiesAr: ['بلدية عجلون الكبرى', 'كفرنجة', 'الجنيد', 'عيون / الشفا'],
   },
@@ -278,13 +319,31 @@ export const JORDAN_GOVERNORATES: GovernorateData[] = [
     utilityId: 'IDECO',
     avgAnnualIrradianceKwhM2: 2045,
     typicalCostNoteAr: 'مساحات مفتوحة وإشعاع قوي يعززان الجدوى الاقتصادية',
-    winterMinTempC: -2,
+    winterMinTempC: -5,
     summerMaxTempC: 41,
-    designWindKmh: 135,
+    designWindKmh: 140,
     isCoastalMarine: false,
     municipalitiesAr: ['بلدية المفرق الكبرى', 'الرويشد', 'بلعما', 'الخالدية', 'البادية الشمالية'],
   },
 ];
+
+export function resolveSiteWinterMinTempC(
+  governorate: GovernorateData,
+  municipalityAr?: string | null,
+  weatherMinTempC?: number | null
+): number {
+  const muni = (municipalityAr || '').trim();
+  const isShoubakOrColdHighland =
+    muni.includes('الشوبك') ||
+    muni.includes('القادسية') ||
+    muni.includes('عيون') ||
+    governorate.id === 'mafraq';
+  const baseMin = isShoubakOrColdHighland ? Math.min(-5, governorate.winterMinTempC) : governorate.winterMinTempC;
+  if (typeof weatherMinTempC === 'number' && Number.isFinite(weatherMinTempC)) {
+    return Math.min(baseMin, weatherMinTempC);
+  }
+  return baseMin;
+}
 
 export const JORDAN_UTILITIES: Record<UtilityCompanyId, UtilityCompanyData> = {
   JEPCO: {

@@ -336,16 +336,18 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
               <div className="border border-slate-200 rounded-xl p-4 bg-white">
                 <div className="text-xs text-slate-500 mb-1">
-                  {result.systemArchitecture === 'hybrid' ? 'البطارية والاستقلالية' : 'المساحة المطلوبة على السطح'}
+                  {result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid'
+                    ? 'البطارية والاستقلالية'
+                    : 'المساحة المطلوبة على السطح'}
                 </div>
                 <div className="font-mono-num text-2xl font-extrabold text-slate-900">
-                  {result.systemArchitecture === 'hybrid'
+                  {result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid'
                     ? `${result.batteryUsableKwh} kWh`
                     : `${result.requiredAreaM2} م²`}
                 </div>
                 <div className="text-[11px] text-slate-500 mt-1">
-                  {result.systemArchitecture === 'hybrid'
-                    ? `اسمي ${result.batteryKwh} kWh · استقلالية ${result.selfSufficiencyPct}% · ${result.backupAutonomyHours} س`
+                  {result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid'
+                    ? `اسمي ${result.batteryKwh} kWh (DoD ${result.batteryLifecycle.dodPct}%) · استقلالية ${result.selfSufficiencyPct}% · ${result.backupAutonomyHours} س`
                     : mountingType === 'rooftop'
                       ? 'تركيب مباشر على السطح'
                       : 'هيكل مرتفع / مظلة'}
@@ -649,7 +651,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                     <tr className="bg-amber-50/40">
                       <td className="py-3 px-3.5 font-bold text-slate-900">بطاريات الليثيوم</td>
                       <td className="py-3 px-3.5 text-slate-700">
-                        حزمة بطاريات LiFePO4 (عمق تفريغ DoD 90%، كفاءة 95%، صافي مستفاد {result.batteryUsableKwh} kWh، تشغيل احتياطي ~{result.backupAutonomyHours} ساعة، تقدير السوق {formatJod(result.batteryCostJod)} د.أ بمعدل 185 د.أ/kWh)
+                        حزمة بطاريات LiFePO4 ({result.batteryLifecycle.cycleLife} دورة شحن، عمق تفريغ DoD {result.batteryLifecycle.dodPct}%، كفاءة {result.batteryLifecycle.roundTripEfficiencyPct}%، صافي مستفاد {result.batteryUsableKwh} kWh، تشغيل احتياطي ~{result.backupAutonomyHours} ساعة، استبدال متوقع في السنة {result.batteryReplacementYear}، تقدير السوق {formatJod(result.batteryCostJod)} د.أ بمعدل 185 د.أ/kWh)
                       </td>
                       <td className="py-3 px-3.5 font-mono-num font-bold text-amber-800 whitespace-nowrap">
                         {result.batteryKwh} kWh
@@ -657,20 +659,20 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                     </tr>
                   )}
                   <tr>
-                    <td className="py-3 px-3.5 font-bold text-slate-900">الهيكل المعدني</td>
+                    <td className="py-3 px-3.5 font-bold text-slate-900">الهيكل المعدني والتثبيت</td>
                     <td className="py-3 px-3.5 text-slate-700">
                       {mountingType === 'elevated'
-                        ? 'هيكل حديدي مجلفن على الساخن (Hot-Dip Galvanized) بارتفاع مظلة (2.4–3.0م) مقاوم لسرعة رياح حتى 130 كم/س مع عزل قواعد التثبيت'
-                        : 'قواعد ألمنيوم مؤكسد أو ستيل مجلفن على الساخن بزاوية ميل ثابتة مع تباعد صفوف يمنع التظليل وعزل مائي (Sika/Bitumen) لنقاط التثبيت'}
+                        ? `هيكل حديدي مجلفن على الساخن (HDG ≥ 85µm) بارتفاع مظلة (2.4–3.0م) مصمم لسرعة رياح ${result.windStructural.designWindKmh} كم/س + ${result.windStructural.anchorBoltSpecAr} + ${result.windStructural.chemicalAdhesiveAr}`
+                        : `قواعد ألمنيوم مؤكسد / HDG مقاوم لسرعة رياح ${result.windStructural.designWindKmh} كم/س (ثقل خرساني ${result.windStructural.ballastKgPerLeg} كغم/رجل بإجمالي ${formatJod(result.windStructural.totalBallastKg)} كغم أو ${result.windStructural.anchorBoltSpecAr}) مع إيبوكسي Hilti HIT-HY 200 وعزل مائي بولي يوريثان`}
                     </td>
                     <td className="py-3 px-3.5 font-mono-num font-bold text-slate-900 whitespace-nowrap">
                       {result.requiredAreaM2} م²
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-3.5 font-bold text-slate-900">لوحات الحماية والتوازن (BOS) والرسوم</td>
+                    <td className="py-3 px-3.5 font-bold text-slate-900">لوحات الحماية والكوابل (BOS) والرسوم</td>
                     <td className="py-3 px-3.5 text-slate-700">
-                      يشمل العرض لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) كشرط إلزامي لموافقة شركات التوزيع (JEPCO/IDECO/EDCO) + كوابل XLPO 6mm² + تأريض &lt; 5 أوم
+                      يشمل العرض كوابل شمسية معتمدة TÜV من نوع PV1-F / H1Z2Z2-K بمقطع DC {result.electricalDesign.dcCableMm2}mm² (≥ 6mm² · فقد {result.electricalDesign.dcVoltageDropPct}% &lt; 1%) وكابل AC نحاسي {result.electricalDesign.acCableMm2}mm² (فقد {result.electricalDesign.acVoltageDropPct}% &lt; 2%) + {result.electricalDesign.dcBreakerSpecAr} + مانعات صواعق SPD Type 2 (DC &amp; AC) وقواطع تسربي RCCB لموافقة ({result.utility.shortName}) + موصلات Stäubli MC4 الأصلية مع أداة الكبس المعيارية (MC4 Crimping Tool) + تأريض &lt; 5 أوم
                       {result.gridConnectionFeeJod > 0 ? ` + رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ)` : ''}
                       {result.threePhaseUpgradeCostJod > 0 ? ` + ترقية 3 فاز (${result.threePhaseUpgradeCostJod} د.أ رسوم تقديرية لشركة التوزيع وقد تختلف حسب حالة العداد الحالي والموقع)` : ''}
                     </td>
@@ -703,9 +705,15 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                     </strong>
                   </li>
                   <li className="flex justify-between border-b border-slate-200 pb-1.5">
-                    <span>معامل الأداء Performance Ratio (PR) والظلال:</span>
+                    <span>معامل الأداء (PR) والظلال والحرارة الصيفية:</span>
                     <strong className="font-mono-num text-slate-900">
-                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · ظلال {result.shadingLossPct}%
+                      أساسي {result.thermalPrBreakdown.baseSystemPrPct}% − ظلال {result.shadingLossPct}% = {result.thermalPrBreakdown.effectivePrPct}% · فقد حرارة {result.thermalPrBreakdown.cellSummerMaxTempC}°C: {result.thermalPrBreakdown.summerPeakThermalLossPct}%
+                    </strong>
+                  </li>
+                  <li className="flex justify-between border-b border-slate-200 pb-1.5">
+                    <span>أمان السلسلة البارد ({result.electricalDesign.tMinSiteC}°C) ونافذة MPPT صيفاً:</span>
+                    <strong className={`font-mono-num ${result.electricalDesign.isWithinInverterVocLimit && result.electricalDesign.isWithinMpptWindow ? 'text-emerald-700' : 'text-red-700'}`}>
+                      Voc {result.electricalDesign.totalStringVocColdV}V / {result.electricalDesign.inverterMaxDcLimitV}V · Vmp {result.electricalDesign.totalStringVmpHotV}V ({result.electricalDesign.mpptMinV}–{result.electricalDesign.mpptMaxV}V)
                     </strong>
                   </li>
                   <li className="flex justify-between border-b border-slate-200 pb-1.5">
@@ -929,13 +937,23 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                   {result.cashFlow25Years.slice(1).map((row) => {
                     const isBreakEven = row.year === dynamicBreakEvenYear;
                     const isInverterYear = row.year === 12;
+                    const isBatteryYear =
+                      result.batteryReplacementCostJod > 0 && row.year === result.batteryReplacementYear;
+                    const replacementLabel =
+                      isInverterYear && isBatteryYear
+                        ? 'استبدال عاكس + بطارية'
+                        : isInverterYear
+                          ? 'استبدال عاكس'
+                          : isBatteryYear
+                            ? 'استبدال بطارية'
+                            : null;
                     return (
                       <tr
                         key={row.year}
                         className={
                           isBreakEven
                             ? 'bg-amber-50 font-semibold'
-                            : isInverterYear
+                            : isInverterYear || isBatteryYear
                               ? 'bg-slate-50'
                               : ''
                         }
@@ -947,9 +965,9 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                               (نقطة التعادل · موجب)
                             </span>
                           )}
-                          {isInverterYear && (
+                          {replacementLabel && (
                             <span className="text-[10px] text-slate-500 mr-1">
-                              ({result.year12BatteryReplacementJod > 0 ? 'استبدال عاكس + بطارية' : 'استبدال عاكس'})
+                              ({replacementLabel})
                             </span>
                           )}
                         </td>
@@ -987,8 +1005,8 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
             <p className="text-[11px] text-slate-500 leading-relaxed">
               تتضمن الحسابات: تدهور كفاءة الألواح بنسبة 0.5% سنوياً، تكلفة تنظيف وصيانة وغسيل سنوية (12 د.أ/kWp = {formatJod(result.annualOmCostJod)} د.أ/سنة)، ومخصص استبدال العاكس في السنة 12 (115 د.أ/kW ضمن هامش أمان 110–120 د.أ/kW = {formatJod(result.year12InverterReplacementJod)} د.أ)
-              {result.year12BatteryReplacementJod > 0
-                ? ` + استبدال بطاريات الليثيوم في السنة 12 (140 د.أ/kWh = ${formatJod(result.year12BatteryReplacementJod)} د.أ)`
+              {result.batteryReplacementCostJod > 0
+                ? ` + استبدال بطاريات الليثيوم (DoD ${result.batteryLifecycle.dodPct}%) في السنة ${result.batteryReplacementYear} (140 د.أ/kWh = ${formatJod(result.batteryReplacementCostJod)} د.أ)`
                 : ''}
               ، مع معدل خصم 6% لحساب صافي القيمة الحالية (NPV).
             </p>

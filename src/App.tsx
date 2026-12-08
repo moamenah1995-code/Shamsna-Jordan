@@ -79,6 +79,10 @@ const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   hasPartialShading: false,
   daytimeHeaterOrPump: false,
   waterHeaterType: 'solar_heater',
+  loadProfileId: 'residential_evening',
+  dcCableLengthM: 25,
+  acCableLengthM: 20,
+  batteryDodPct: 90,
 };
 
 const RouteLoadingFallback = () => (

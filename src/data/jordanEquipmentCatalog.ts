@@ -17,7 +17,9 @@ export interface PvModuleBrandSpec {
   efficiencyRange: string;
   vocStc: number;
   vmpStc: number;
-  betaVocPctPerC: number; // e.g. -0.25% / °C -> -0.0025
+  betaVocPctPerC: number; // e.g. -0.25% / °C
+  betaVmpPctPerC: number; // e.g. -0.34% / °C
+  betaPmaxPctPerC: number; // e.g. -0.29% / °C for N-Type TOPCon
   panelLengthM: number;
   panelWidthM: number;
   pricePerWattJod: number;
@@ -42,6 +44,11 @@ export interface InverterBrandSpec {
   phaseSupportAr: string;
   powerRangeKw: string;
   maxDcInputVoltageV: number;
+  maxDcInputVoltage1P_V: number;
+  mpptMinV_1P: number;
+  mpptMaxV_1P: number;
+  mpptMinV_3P: number;
+  mpptMaxV_3P: number;
   mpptVoltageRangeV: string;
   maxEfficiencyPct: number;
   hybridTransferMs?: number;
@@ -149,6 +156,8 @@ export const JORDAN_PV_MODULES_CATALOG: PvModuleBrandSpec[] = [
     vocStc: 51.8,
     vmpStc: 43.4,
     betaVocPctPerC: -0.25,
+    betaVmpPctPerC: -0.34,
+    betaPmaxPctPerC: -0.29,
     panelLengthM: 2.278,
     panelWidthM: 1.134,
     pricePerWattJod: 0.12,
@@ -177,6 +186,8 @@ export const JORDAN_PV_MODULES_CATALOG: PvModuleBrandSpec[] = [
     vocStc: 52.1,
     vmpStc: 44.1,
     betaVocPctPerC: -0.24,
+    betaVmpPctPerC: -0.32,
+    betaPmaxPctPerC: -0.28,
     panelLengthM: 2.278,
     panelWidthM: 1.134,
     pricePerWattJod: 0.128,
@@ -205,6 +216,8 @@ export const JORDAN_PV_MODULES_CATALOG: PvModuleBrandSpec[] = [
     vocStc: 48.6,
     vmpStc: 40.5,
     betaVocPctPerC: -0.24,
+    betaVmpPctPerC: -0.33,
+    betaPmaxPctPerC: -0.29,
     panelLengthM: 2.384,
     panelWidthM: 1.303,
     pricePerWattJod: 0.114,
@@ -233,6 +246,8 @@ export const JORDAN_PV_MODULES_CATALOG: PvModuleBrandSpec[] = [
     vocStc: 51.6,
     vmpStc: 43.2,
     betaVocPctPerC: -0.25,
+    betaVmpPctPerC: -0.34,
+    betaPmaxPctPerC: -0.29,
     panelLengthM: 2.278,
     panelWidthM: 1.134,
     pricePerWattJod: 0.122,
@@ -261,6 +276,8 @@ export const JORDAN_PV_MODULES_CATALOG: PvModuleBrandSpec[] = [
     vocStc: 51.4,
     vmpStc: 43.0,
     betaVocPctPerC: -0.25,
+    betaVmpPctPerC: -0.34,
+    betaPmaxPctPerC: -0.3,
     panelLengthM: 2.278,
     panelWidthM: 1.134,
     pricePerWattJod: 0.118,
@@ -287,6 +304,11 @@ export const JORDAN_INVERTERS_CATALOG: InverterBrandSpec[] = [
     phaseSupportAr: '1 فاز (3–6 kW) و 3 فاز (5–115 kW)',
     powerRangeKw: '3 – 115 kW',
     maxDcInputVoltageV: 1100,
+    maxDcInputVoltage1P_V: 600,
+    mpptMinV_1P: 90,
+    mpptMaxV_1P: 560,
+    mpptMinV_3P: 140,
+    mpptMaxV_3P: 980,
     mpptVoltageRangeV: '140 – 980 V (3P) / 90 – 560 V (1P)',
     maxEfficiencyPct: 98.6,
     hybridTransferMs: 10,
@@ -311,6 +333,11 @@ export const JORDAN_INVERTERS_CATALOG: InverterBrandSpec[] = [
     phaseSupportAr: '1 فاز (3–6 kW) و 3 فاز (8–110 kW)',
     powerRangeKw: '3 – 110 kW',
     maxDcInputVoltageV: 1000,
+    maxDcInputVoltage1P_V: 600,
+    mpptMinV_1P: 110,
+    mpptMaxV_1P: 550,
+    mpptMinV_3P: 125,
+    mpptMaxV_3P: 850,
     mpptVoltageRangeV: '125 – 850 V',
     maxEfficiencyPct: 98.3,
     hybridTransferMs: 10,
@@ -335,6 +362,11 @@ export const JORDAN_INVERTERS_CATALOG: InverterBrandSpec[] = [
     phaseSupportAr: '1 فاز (3–6 kW) و 3 فاز (5–110 kW)',
     powerRangeKw: '5 – 110 kW',
     maxDcInputVoltageV: 1100,
+    maxDcInputVoltage1P_V: 600,
+    mpptMinV_1P: 90,
+    mpptMaxV_1P: 560,
+    mpptMinV_3P: 180,
+    mpptMaxV_3P: 1000,
     mpptVoltageRangeV: '180 – 1000 V',
     maxEfficiencyPct: 98.6,
     hybridTransferMs: 10,
@@ -359,7 +391,12 @@ export const JORDAN_INVERTERS_CATALOG: InverterBrandSpec[] = [
     phaseSupportAr: '1 فاز (3.6–8 kW) و 3 فاز (5–50 kW)',
     powerRangeKw: '3.6 – 50 kW',
     maxDcInputVoltageV: 800,
-    mpptVoltageRangeV: '150 – 650 V (LV) / 180 – 850 V (HV)',
+    maxDcInputVoltage1P_V: 500,
+    mpptMinV_1P: 150,
+    mpptMaxV_1P: 425,
+    mpptMinV_3P: 200,
+    mpptMaxV_3P: 650,
+    mpptVoltageRangeV: '150 – 425 V (1P) / 200 – 650 V (3P LV)',
     maxEfficiencyPct: 97.6,
     hybridTransferMs: 4,
     batteryVoltageModeAr: '48V جهد منخفض (أكثر مرونة وتوافراً) + نسخ HV',
@@ -383,7 +420,12 @@ export const JORDAN_INVERTERS_CATALOG: InverterBrandSpec[] = [
     phaseSupportAr: '1 فاز (3.6–6 kW) و 3 فاز (6–50 kW)',
     powerRangeKw: '3.6 – 50 kW',
     maxDcInputVoltageV: 1100,
-    mpptVoltageRangeV: '120 – 950 V',
+    maxDcInputVoltage1P_V: 600,
+    mpptMinV_1P: 90,
+    mpptMaxV_1P: 550,
+    mpptMinV_3P: 140,
+    mpptMaxV_3P: 950,
+    mpptVoltageRangeV: '140 – 950 V (3P) / 90 – 550 V (1P)',
     maxEfficiencyPct: 98.2,
     hybridTransferMs: 10,
     batteryVoltageModeAr: '48V / HV حسب الموديل',
