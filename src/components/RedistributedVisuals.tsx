@@ -264,7 +264,7 @@ export const TypicalRoiTrajectoryChart: React.FC = () => {
                 مسار استرداد نظام 5 kWp نموذجي (25 سنة)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                صافي الوفورات التراكمية بالدينار الأردني مع احتساب معدل التدهور 0.5% سنوياً (PR = 81%)
+                صافي الوفورات التراكمية بالدينار الأردني مع احتساب معدل التدهور 0.5% سنوياً (PR = 79%)
               </p>
             </div>
             <span className="font-mono-num text-xs font-bold text-emerald-700 whitespace-nowrap">

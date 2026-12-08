@@ -46,6 +46,14 @@ import {
 import { StandaloneEngineeringCard } from './StandaloneEngineeringCard';
 import { PowerFactorSubCalculator } from '../../components/PowerFactorSubCalculator';
 import { ShadingMapper } from '../../components/ShadingMapper';
+import { EngineeringEquationsBreakdown } from '../../components/EngineeringEquationsBreakdown';
+import { EngineeringDesignAssumptions } from '../../components/EngineeringDesignAssumptions';
+import { PvgisGovernorateIrradianceTable } from '../../components/PvgisGovernorateIrradianceTable';
+import { TariffMethodologySection } from '../../components/TariffMethodologySection';
+import { EquipmentSpecsAndProtection } from '../../components/EquipmentSpecsAndProtection';
+import { SensitivityAnalysisMatrix } from '../../components/SensitivityAnalysisMatrix';
+import { UtilityConstraintsComparison } from '../../components/UtilityConstraintsComparison';
+import { SiteEnvironmentalChecklist } from '../../components/SiteEnvironmentalChecklist';
 
 interface StandaloneSolarCalculatorPageProps {
   onBackHome?: () => void;
@@ -639,7 +647,18 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => updateInput({ roofOrientationMode: opt.id })}
+                        onClick={() =>
+                          updateInput({
+                            roofOrientationMode: opt.id,
+                            azimuthDeg: opt.id === 'east_west' ? 90 : 180,
+                            tiltDeg:
+                              opt.id === 'flat'
+                                ? 10
+                                : opt.id === 'east_west'
+                                  ? 15
+                                  : result.governorate.optimalTiltDeg,
+                          })
+                        }
                         className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
                           (input.roofOrientationMode ?? 'south') === opt.id
                             ? 'bg-slate-900 text-white border-slate-900'
@@ -666,7 +685,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                             : 'text-slate-600'
                         }`}
                       >
-                        لا (81%)
+                        لا ({result.engineeringAssumptions.cleanNominalPrPct}%)
                       </button>
                       <button
                         type="button"
@@ -677,7 +696,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                             : 'text-slate-600'
                         }`}
                       >
-                        نعم (75–77%)
+                        نعم (خصم الظلال)
                       </button>
                     </div>
                   </div>
@@ -1016,6 +1035,94 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     result.systemSizeKwp >= 10
                   }
                   systemSizeKwp={result.systemSizeKwp}
+                />
+
+                {/* Full 4 Engineering & Financial Equations (أ - د) */}
+                <EngineeringEquationsBreakdown
+                  compact
+                  monthlyKwh={result.monthlyKwh}
+                  coverageTargetPct={input.coverageTargetPct}
+                  systemSizeKwp={result.systemSizeKwp}
+                  panelCount={result.panelCount}
+                  panelWattage={input.panelWattage}
+                  psh={result.governorate.psh}
+                  performanceRatio={result.performanceRatio}
+                  totalCostJod={result.estimatedCostAvgJod}
+                  annualGenerationKwh={result.annualGenerationKwh}
+                  annualSavingsJod={result.annualSavingsJod}
+                  annualOmCostJod={Math.round(result.systemSizeKwp * 12)}
+                  paybackYears={result.paybackYears}
+                  roi25YearsPercentage={result.roi25YearsPct}
+                  effectiveTariffJodPerKwh={result.effectiveTariffRateJod}
+                  pvBenchmarkJodPerWp={result.marketPriceIndex.pvBenchmarkJodPerWp}
+                  inverterBenchmarkJodPerKw={result.marketPriceIndex.inverterBenchmarkJodPerKw}
+                  inverterCapacityKw={result.inverterKw}
+                  batteryCostJod={result.batteryKwh * result.marketPriceIndex.batteryBenchmarkJodPerKwh}
+                  gridFeesJod={input.architecture !== 'off_grid' && result.systemSizeKwp > 5.0 ? 320 : 0}
+                  isOffGrid={input.architecture === 'off_grid'}
+                  isElevatedMounting={input.mountingType === 'elevated_canopy'}
+                />
+
+                {/* Interactive Engineering Design Assumptions (Tilt, Azimuth, Temp Coeff & System Losses) */}
+                <EngineeringDesignAssumptions
+                  compact
+                  governorateNameAr={result.governorate.nameAr}
+                  assumptions={result.engineeringAssumptions}
+                  onChangeAssumptions={(patch) => updateInput(patch)}
+                />
+
+                <PvgisGovernorateIrradianceTable
+                  selectedGovernorateId={result.governorate.id}
+                  onSelectGovernorate={(govId) => updateInput({ governorateId: govId })}
+                  monthlyKwh={result.monthlyKwh}
+                  performanceRatio={result.performanceRatio}
+                />
+
+                <TariffMethodologySection
+                  compact
+                  monthlyKwh={result.monthlyKwh}
+                  monthlyBillJod={result.monthlyBillJod}
+                  postSolarMonthlyBillJod={result.postSolarMonthlyBillJod}
+                  sector={input.sector}
+                  systemSizeKwp={result.systemSizeKwp}
+                  exportTariffJodPerKwh={result.sectorConfig.exportTariffJod}
+                />
+
+                <EquipmentSpecsAndProtection
+                  compact
+                  systemSizeKwp={result.systemSizeKwp}
+                  panelCount={result.panelCount}
+                  panelWattage={input.panelWattage}
+                  inverterCapacityKw={result.inverterKw}
+                  tiltDeg={result.engineeringAssumptions.activeTiltDeg}
+                  isCoastalAqaba={result.governorate.isCoastalAqaba}
+                  architecture={input.architecture}
+                  shadingLossPct={result.shadingLossPct}
+                />
+
+                <SensitivityAnalysisMatrix
+                  compact
+                  systemSizeKwp={result.systemSizeKwp}
+                  totalCostJod={result.estimatedCostAvgJod}
+                  annualGenerationKwh={result.annualGenerationKwh}
+                  annualSavingsJod={result.annualSavingsJod}
+                  annualOmCostJod={Math.round(result.systemSizeKwp * 12)}
+                  paybackYears={result.paybackYears}
+                  dustLossPct={result.engineeringAssumptions.dustLossPct}
+                  performanceRatio={result.performanceRatio}
+                />
+
+                <UtilityConstraintsComparison
+                  compact
+                  selectedUtilityId={result.governorate.utilityId}
+                  systemSizeKwp={result.systemSizeKwp}
+                />
+
+                <SiteEnvironmentalChecklist
+                  compact
+                  requiredAreaM2={result.requiredAreaM2}
+                  panelCount={result.panelCount}
+                  shadingLossPct={result.shadingLossPct}
                 />
 
                 <div className="flex justify-end">
@@ -1365,7 +1472,10 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-[11px] text-slate-700 leading-relaxed space-y-1.5">
                 <div>
                   <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
-                  التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+                  التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.{' '}
+                  <strong className="text-amber-900">
+                    للمشاريع الكبيرة (&gt; 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس مختص قبل التنفيذ.
+                  </strong>
                 </div>
                 <div className="text-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
@@ -1373,6 +1483,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   </span>
                   <span dir="ltr" className="font-mono-num font-bold">+962 77 079 5947</span>
                   <span dir="ltr" className="font-mono-num">moamenah1995@gmail.com</span>
+                  <span className="text-slate-600 font-semibold">· تاريخ آخر تحديث للبيانات: ديسمبر 2026</span>
                 </div>
               </div>
             </div>

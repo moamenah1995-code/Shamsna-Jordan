@@ -1204,7 +1204,7 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                   <div className="flex justify-between">
                     <span className="text-slate-500">معامل الأداء Performance Ratio (PR):</span>
                     <strong className="font-mono-num text-emerald-700">
-                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%)
+                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–80%)
                     </strong>
                   </div>
                   <div className="flex justify-between items-center">

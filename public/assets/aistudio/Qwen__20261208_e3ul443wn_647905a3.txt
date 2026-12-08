@@ -1,0 +1,1 @@
+Monthly_Savings = Σ(Consumption_in_each_tier × Tariff_rate)

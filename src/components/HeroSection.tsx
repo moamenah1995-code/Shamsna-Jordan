@@ -171,10 +171,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
               <div>
                 <div className="font-mono-num text-lg sm:text-xl font-bold text-emerald-700">
-                  75%–85%
+                  75%–80%
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5">
-                  معامل الأداء الهندسي (PR · افتراضي 81%)
+                  معامل الأداء الهندسي (PR · افتراضي 79%)
                 </div>
               </div>
               <div>

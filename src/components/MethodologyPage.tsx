@@ -20,6 +20,14 @@ import {
   formatNumber,
   getTariffBracketBreakdown,
 } from '../utils/calculatorEngine';
+import { EngineeringEquationsBreakdown } from './EngineeringEquationsBreakdown';
+import { EngineeringDesignAssumptions } from './EngineeringDesignAssumptions';
+import { PvgisGovernorateIrradianceTable } from './PvgisGovernorateIrradianceTable';
+import { TariffMethodologySection } from './TariffMethodologySection';
+import { EquipmentSpecsAndProtection } from './EquipmentSpecsAndProtection';
+import { SensitivityAnalysisMatrix } from './SensitivityAnalysisMatrix';
+import { UtilityConstraintsComparison } from './UtilityConstraintsComparison';
+import { SiteEnvironmentalChecklist } from './SiteEnvironmentalChecklist';
 
 interface MethodologyPageProps {
   input: CalculatorInput;
@@ -75,6 +83,60 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
             <span>تعديل القيم في الحاسبة</span>
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </button>
+        </div>
+
+        {/* Section 1 Heading */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <div>
+              <span className="text-xs font-extrabold text-amber-700">القسم الأول</span>
+              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                المنهجية العلمية للحسابات الهندسية ومصادر البيانات
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              تدقيق ومراجعة: <strong className="text-slate-900">م. مؤمنة أحمد العليمات</strong>
+            </span>
+          </div>
+
+          {/* 4 Pillars of Scientific Methodology */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+              <div className="font-extrabold text-slate-900">1. مصادر البيانات الأساسية</div>
+              <ul className="space-y-1.5 text-slate-700 leading-relaxed">
+                <li>• بيانات الإشعاع الشمسي من <strong className="font-mono-num">PVGIS 5.3</strong> (المفوضية الأوروبية).</li>
+                <li>• تحديثات دورية من <strong className="font-mono-num">Global Solar Atlas</strong> وتعرفة <strong className="font-mono-num">EMRC</strong>.</li>
+                <li>• متوسطات لا تقل عن <strong className="font-mono-num">10 سنوات</strong> لكل موقع · <strong className="text-emerald-800">آخر تحديث: ديسمبر 2026</strong>.</li>
+              </ul>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+              <div className="font-extrabold text-slate-900">2. المعادلات المستخدمة</div>
+              <ul className="space-y-1.5 text-slate-700 leading-relaxed font-mono-num" dir="ltr">
+                <li>• P_system = (E_daily × SF) / (PSH × PR)</li>
+                <li>• N_panels = (P_system × 1000) / P_panel</li>
+                <li>• Payback = Total_Cost / Annual_Savings</li>
+              </ul>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+              <div className="font-extrabold text-slate-900">3. عوامل التصحيح المطبقة</div>
+              <ul className="space-y-1 text-slate-700 leading-relaxed">
+                <li>• Performance Ratio: <strong className="font-mono-num">0.78</strong> (افتراضي، قابل للتعديل)</li>
+                <li>• معامل الحرارة: <strong dir="ltr" className="font-mono-num">-0.4%/°C</strong></li>
+                <li>• الغبار <strong className="font-mono-num">5%</strong> · عدم التطابق <strong className="font-mono-num">2%</strong> · الكابلات <strong className="font-mono-num">2%</strong></li>
+              </ul>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+              <div className="font-extrabold text-slate-900">4. التحقق والتدقيق</div>
+              <ul className="space-y-1.5 text-slate-700 leading-relaxed">
+                <li>• تُراجع الحسابات من قبل <strong>م. مؤمنة أحمد العليمات</strong>.</li>
+                <li>• مقارنة النتائج مع مشاريع منفذة فعلياً بالأردن.</li>
+                <li>• تحديث دوري للافتراضات بناءً على البيانات الواقعية.</li>
+              </ul>
+            </div>
+          </div>
         </div>
 
         {/* 1. Core Annual Energy Equation Banner */}
@@ -172,6 +234,132 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         </div>
 
+        {/* 1B. Full Core Engineering & Financial Equations (أ - د) */}
+        <EngineeringEquationsBreakdown
+          monthlyKwh={result.monthlyKwh}
+          coverageTargetPct={result.coverageTargetPct}
+          systemSizeKwp={result.systemSizeKwp}
+          panelCount={result.panelCount}
+          panelWattage={result.panelWattage}
+          psh={result.governorate.psh}
+          performanceRatio={result.performanceRatio}
+          totalCostJod={result.estimatedCostAvgJod}
+          annualGenerationKwh={result.annualGenerationKwh}
+          annualSavingsJod={result.annualSavingsJod}
+          annualOmCostJod={result.annualOmCostJod}
+          paybackYears={result.paybackYears}
+          roi25YearsPercentage={result.roi25YearsPercentage}
+          effectiveTariffJodPerKwh={result.effectiveTariffJodPerKwh}
+          pvBenchmarkJodPerWp={result.marketPriceIndex.pvBenchmarkJodPerWp}
+          inverterBenchmarkJodPerKw={result.marketPriceIndex.inverterBenchmarkJodPerKw}
+          inverterCapacityKw={result.inverterCapacityKw}
+          batteryCostJod={result.batteryCostJod}
+          gridFeesJod={result.gridConnectionFeeJod + result.threePhaseUpgradeCostJod}
+          isOffGrid={result.systemArchitecture === 'off_grid'}
+          isElevatedMounting={input.mountingType === 'elevated'}
+        />
+
+        {/* 1C. Engineering Design Assumptions (Tilt Latitude ± 10°, Azimuth 180°, -0.4%/°C, PR 0.75-0.80 & 12-Gov Temps) */}
+        <EngineeringDesignAssumptions
+          showGovernoratesClimateTable
+          governorateNameAr={result.governorate.nameAr}
+          assumptions={result.engineeringAssumptions}
+        />
+
+        {/* القسم الثاني: قاعدة بيانات المحافظات الـ 12 */}
+        <div className="pt-2 space-y-4">
+          <div className="border-b border-slate-200 pb-2">
+            <span className="text-xs font-extrabold text-amber-700">القسم الثاني</span>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              قاعدة بيانات الإشعاع الشمسي لمحافظات الأردن الـ 12
+            </h2>
+          </div>
+          <PvgisGovernorateIrradianceTable
+            selectedGovernorateId={result.governorate.id}
+            monthlyKwh={result.monthlyKwh}
+            performanceRatio={result.performanceRatio}
+          />
+        </div>
+
+        {/* القسم الثالث: المواصفات الفنية المعتمدة */}
+        <div className="pt-2 space-y-4">
+          <div className="border-b border-slate-200 pb-2">
+            <span className="text-xs font-extrabold text-amber-700">القسم الثالث</span>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              المواصفات الفنية المعتمدة للمعدات والحماية
+            </h2>
+          </div>
+          <EquipmentSpecsAndProtection
+            systemSizeKwp={result.systemSizeKwp}
+            panelCount={result.panelCount}
+            panelWattage={result.panelWattage}
+            inverterCapacityKw={result.inverterCapacityKw}
+            tiltDeg={result.tiltDeg}
+            designWindKmh={result.governorate.designWindKmh}
+            isCoastalAqaba={result.governorate.isCoastalMarine}
+            architecture={result.systemArchitecture}
+            shadingLossPct={result.shadingLossPct}
+          />
+        </div>
+
+        {/* القسم الرابع: اشتراطات الشركات الثلاث */}
+        <div className="pt-2 space-y-4">
+          <div className="border-b border-slate-200 pb-2">
+            <span className="text-xs font-extrabold text-amber-700">القسم الرابع</span>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              اشتراطات الربط على الشبكة للشركات الثلاث (JEPCO · IDECO · EDCO)
+            </h2>
+          </div>
+          <UtilityConstraintsComparison
+            selectedUtilityId={result.utility.id}
+            systemSizeKwp={result.systemSizeKwp}
+          />
+        </div>
+
+        {/* القسم الخامس: تحليل الجدوى الاقتصادية المتقدم */}
+        <div className="pt-2 space-y-4">
+          <div className="border-b border-slate-200 pb-2">
+            <span className="text-xs font-extrabold text-amber-700">القسم الخامس</span>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              منهجية وتحليل الجدوى الاقتصادية المتقدم (EMRC · IRR · NPV · الحساسية)
+            </h2>
+          </div>
+          <TariffMethodologySection
+            monthlyKwh={result.monthlyKwh}
+            monthlyBillJod={result.monthlyBillJod}
+            postSolarMonthlyBillJod={result.postSolarMonthlyBillJod}
+            sector={input.sector}
+            systemSizeKwp={result.systemSizeKwp}
+            billingScheme={result.billingScheme}
+            exportTariffJodPerKwh={result.exportTariffJodPerKwh}
+          />
+          <SensitivityAnalysisMatrix
+            systemSizeKwp={result.systemSizeKwp}
+            totalCostJod={result.estimatedCostAvgJod}
+            annualGenerationKwh={result.annualGenerationKwh}
+            annualSavingsJod={result.annualSavingsJod}
+            annualOmCostJod={result.annualOmCostJod}
+            paybackYears={result.paybackYears}
+            dustLossPct={result.engineeringAssumptions.dustLossPct}
+            performanceRatio={result.performanceRatio}
+          />
+        </div>
+
+        {/* القسم السادس: الاعتبارات البيئية والموقعية */}
+        <div className="pt-2 space-y-4">
+          <div className="border-b border-slate-200 pb-2">
+            <span className="text-xs font-extrabold text-amber-700">القسم السادس</span>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              الاعتبارات البيئية والموقعية والدراسات المطلوبة
+            </h2>
+          </div>
+          <SiteEnvironmentalChecklist
+            requiredAreaM2={result.requiredAreaM2}
+            panelCount={result.panelCount}
+            shadingLossPct={result.shadingLossPct}
+          />
+        </div>
+
         {/* 2. Comparison Table: بدون شمسي vs مع شمسي */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -242,14 +430,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               <span>حساب حجم المنظومة المطلوب (kWp)</span>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              يُحوَّل الاستهلاك الشهري ({formatJod(result.monthlyKwh)} kWh) إلى احتياج يومي، ثم يُقسم
-              على ساعات الذروة الشمسية للمحافظة مضروبةً في معامل الأداء الفعلي:
+              يُحوَّل الاستهلاك الشهري ({formatJod(result.monthlyKwh)} kWh) إلى احتياج يومي (<strong dir="ltr" className="font-mono-num">E_daily</strong>)، ثم يُضرب في عامل الأمان (<strong dir="ltr" className="font-mono-num">SF = 1.1–1.2</strong>) ويُقسم على ساعات الذروة الشمسية ونسبة الأداء:
             </p>
             <div
               dir="ltr"
               className="bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono-num text-xs text-slate-900 text-center"
             >
-              kWp = ((Monthly_kWh × Coverage%) ÷ 30) ÷ (PSH × PR)
+              P_system = (E_daily × SF) / (PSH × PR)
             </div>
             <p className="text-xs text-slate-500">
               النتيجة المقترحة لمنظومتك: <strong className="font-mono-num text-slate-900">{formatNumber(result.systemSizeKwp, 1)} kWp</strong> ({result.panelCount} لوح × {result.panelWattage}W).
@@ -344,19 +531,30 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               م. مؤمنة أحمد العليمات — بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
-              تنويه: التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات
-              الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية
-              والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+              تنويه (إخلاء مسؤولية هندسية): التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى
+              أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3) والمعايير الهندسية
+              القياسية، ولا تغني عن الزيارة الميدانية.{' '}
+              <strong className="text-slate-900">
+                دعوة خاصة للمشاريع الكبيرة (&gt; 10 kW، المصانع، المنشآت التجارية، والمزارع): ندعوك
+                لاستشارة مهندس مختص لإعداد الدراسة الموقعية، تحليل الظلال، وحسابات الأحمال والربط
+                على الشبكة قبل التنفيذ.
+              </strong>
             </p>
-            <div className="text-xs text-slate-700 pt-1">
-              البريد الإلكتروني:{' '}
-              <a
-                href="mailto:moamenah1995@gmail.com"
-                dir="ltr"
-                className="font-mono-num font-bold text-amber-800 underline underline-offset-2 hover:text-slate-900"
-              >
-                moamenah1995@gmail.com
-              </a>
+            <div className="text-xs text-slate-700 pt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                البريد الإلكتروني:{' '}
+                <a
+                  href="mailto:moamenah1995@gmail.com"
+                  dir="ltr"
+                  className="font-mono-num font-bold text-amber-800 underline underline-offset-2 hover:text-slate-900"
+                >
+                  moamenah1995@gmail.com
+                </a>
+              </span>
+              <span className="text-slate-500">
+                مصادر البيانات: PVGIS 5.3 · Global Solar Atlas · EMRC ·{' '}
+                <strong className="text-slate-800">تاريخ آخر تحديث: ديسمبر 2026</strong>
+              </span>
             </div>
           </div>
 

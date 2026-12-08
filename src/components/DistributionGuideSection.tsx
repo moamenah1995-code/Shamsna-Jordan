@@ -5,6 +5,8 @@ import {
   JORDAN_UTILITIES,
   UtilityCompanyId,
 } from '../data/jordanSolarData';
+import { PvgisGovernorateIrradianceTable } from './PvgisGovernorateIrradianceTable';
+import { UtilityConstraintsComparison } from './UtilityConstraintsComparison';
 
 interface DistributionGuideSectionProps {
   selectedGovernorateId: string;
@@ -148,6 +150,27 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
               );
             })}
           </div>
+        </div>
+
+        <div className="mt-8">
+          <PvgisGovernorateIrradianceTable
+            selectedGovernorateId={selectedGovernorateId}
+            onSelectGovernorate={(govId) => {
+              if (onNavigateSeoPath) {
+                onNavigateSeoPath(`/solar/${govId}`);
+              } else {
+                onSelectGovernorate(govId);
+              }
+            }}
+          />
+        </div>
+
+        <div className="mt-8">
+          <UtilityConstraintsComparison
+            selectedUtilityId={
+              JORDAN_GOVERNORATES.find((g) => g.id === selectedGovernorateId)?.utilityId
+            }
+          />
         </div>
       </div>
     </section>

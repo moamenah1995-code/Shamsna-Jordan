@@ -413,8 +413,8 @@ export const JORDAN_INVERTERS_CATALOG: InverterBrandSpec[] = [
   },
   {
     id: 'goodwe_solis',
-    brand: 'GoodWe / Solis',
-    modelSeries: 'DNS / SDT G2 / Solis S6',
+    brand: 'GoodWe / Growatt / Solis',
+    modelSeries: 'DNS / SDT G2 / Growatt MID-MOD / Solis S6',
     originAr: 'صيني — الفئة العملية الموثوقة',
     supportedArchitectures: ['on_grid', 'hybrid'],
     phaseSupportAr: '1 فاز (3.6–6 kW) و 3 فاز (6–50 kW)',

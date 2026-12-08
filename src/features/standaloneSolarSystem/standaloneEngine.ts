@@ -13,6 +13,10 @@ import {
   getActiveSolarMarketIndex,
 } from '../../data/marketPriceIndex';
 import type { RoofGridBlock } from '../../utils/solarShadingSimulation';
+import {
+  EngineeringAssumptionsResult,
+  computeEngineeringAssumptions,
+} from '../../utils/engineeringAssumptions';
 
 export interface StandaloneCalculatorInput {
   inputMode: 'bill' | 'kwh';
@@ -29,6 +33,13 @@ export interface StandaloneCalculatorInput {
   hybridBatteryKwh: number; // 5 | 10 | 15 | 20
   offGridAutonomyDays: 1.5 | 2.0; // 1.5 to 2 days autonomy
   roofOrientationMode?: 'south' | 'east_west' | 'flat';
+  tiltDeg?: number;
+  azimuthDeg?: number;
+  panelTempCoeffPmaxPctPerC?: number;
+  cableLossPct?: number;
+  inverterLossPct?: number;
+  dustLossPct?: number;
+  mismatchLossPct?: number;
   hasPartialShading?: boolean;
   shadingLossPct?: number;
   gridBlocks?: RoofGridBlock[];
@@ -98,9 +109,9 @@ export interface StandaloneCalculationResult {
   marketPriceIndex: SolarMarketPriceIndex;
   cashFlow25Years: StandaloneCashFlowRow[];
   engineeringSpecs: DynamicEngineeringSpecsResult;
+  engineeringAssumptions: EngineeringAssumptionsResult;
 }
 
-const PERFORMANCE_RATIO = 0.81;
 const BATTERY_DOD = 0.9; // 90%
 const BATTERY_EFF = 0.95; // 95%
 const BATTERY_PRICE_PER_KWH_JOD = 185;
@@ -307,9 +318,6 @@ export function calculateStandaloneSolarFeasibility(
       : Math.max(0.5, Math.min(1.0, input.coverageTargetPct / 100));
 
   const orientationMode = input.roofOrientationMode ?? 'south';
-  const orientationFactor =
-    orientationMode === 'east_west' ? 0.95 : orientationMode === 'flat' ? 0.96 : 1.0;
-  const orientationEfficiencyPct = Math.round(orientationFactor * 100);
   const hasExplicitShadingPct =
     typeof input.shadingLossPct === 'number' && input.shadingLossPct > 0;
   const shadingLossPct = hasExplicitShadingPct
@@ -317,12 +325,26 @@ export function calculateStandaloneSolarFeasibility(
     : input.hasPartialShading
       ? 6.2
       : 0;
-  const effectivePR = Number(
-    Math.max(
-      0.52,
-      Math.min(0.85, PERFORMANCE_RATIO * orientationFactor * (1 - shadingLossPct / 100))
-    ).toFixed(3)
-  );
+
+  const engineeringAssumptions = computeEngineeringAssumptions({
+    latitudeDeg: governorate.lat,
+    optimalTiltDeg: governorate.optimalTiltDeg,
+    avgAnnualAmbientTempC: governorate.avgAnnualAmbientTempC,
+    avgDaytimeCellTempC: governorate.avgDaytimeCellTempC,
+    summerMaxAmbientTempC: governorate.summerMaxTempC,
+    roofOrientationMode: orientationMode,
+    tiltDeg: input.tiltDeg,
+    azimuthDeg: input.azimuthDeg,
+    panelTempCoeffPmaxPctPerC: input.panelTempCoeffPmaxPctPerC ?? -0.4,
+    cableLossPct: input.cableLossPct ?? 2.5,
+    inverterLossPct: input.inverterLossPct ?? 3.5,
+    dustLossPct: input.dustLossPct ?? 6.0,
+    mismatchLossPct: input.mismatchLossPct ?? 2.5,
+    shadingLossPct,
+  });
+
+  const orientationEfficiencyPct = engineeringAssumptions.orientationEfficiencyPct;
+  const effectivePR = engineeringAssumptions.effectivePr;
 
   const dailyTargetKwh = (monthlyKwh * coverageRatio) / 30;
   const offGridSafetyFactor = input.architecture === 'off_grid' ? 1.15 : 1.0;
@@ -563,5 +585,6 @@ export function calculateStandaloneSolarFeasibility(
     marketPriceIndex,
     cashFlow25Years,
     engineeringSpecs,
+    engineeringAssumptions,
   };
 }

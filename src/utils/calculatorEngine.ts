@@ -24,6 +24,11 @@ import {
   getActiveSolarMarketIndex,
 } from '../data/marketPriceIndex';
 import type { ShadingSimulationUserState } from './solarShadingSimulation';
+import {
+  EngineeringAssumptionsResult,
+  calculatePlaneOfArrayOrientation,
+  computeEngineeringAssumptions,
+} from './engineeringAssumptions';
 
 export type { MountingType, RoofObstacleId, RoofStructureType, SectorType };
 
@@ -126,8 +131,12 @@ export interface CalculatorInput {
   dcCableLengthM?: number; // PV array to Inverter one-way distance (m)
   acCableLengthM?: number; // Inverter to Main DB one-way distance (m)
   inverterMaxDcLimitOverrideV?: number; // e.g., 600V or 1000V
-  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.29%/°C
+  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.40%/°C standard (-0.29%/°C N-Type)
   cellSummerMaxTempC?: number; // e.g., 65°C
+  cableLossPct?: number; // 2-3% (default 2.5%)
+  inverterLossPct?: number; // 3-5% (default 3.5%)
+  dustLossPct?: number; // 5-10% (default 6.0%)
+  mismatchLossPct?: number; // 2-3% (default 2.5%)
   azimuthDeg?: number;
   tiltDeg?: number;
   shadingLossPct?: number;
@@ -301,6 +310,7 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   electricalDesign: DynamicElectricalDesignResult;
   windStructural: DynamicWindStructuralResult;
   thermalPrBreakdown: ThermalAndPrBreakdown;
+  engineeringAssumptions: EngineeringAssumptionsResult;
   batteryLifecycle: BatteryLifecycleSpec;
   availableRoofAreaM2: number | null;
   roofFitsSystem: boolean | null;
@@ -326,7 +336,7 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   sensitivityScenarios: SensitivityScenario[];
 }
 
-const PERFORMANCE_RATIO = 0.81;
+const PERFORMANCE_RATIO = 0.79;
 const ANNUAL_DEGRADATION_RATE = 0.005; // 0.5% annual panel degradation
 const BASE_TARIFF_ESCALATION = 0.02; // Conservative 2% annual tariff/consumption drift
 const DISCOUNT_RATE = 0.06;
@@ -871,13 +881,11 @@ export function estimateOrientationEfficiency(
   tiltDeg: number,
   optimalTiltDeg: number
 ): number {
-  const azDiff = Math.abs((((azimuthDeg - 180) + 540) % 360) - 180);
-  const tiltDiff = Math.abs(tiltDeg - optimalTiltDeg);
-
-  const azimuthPenalty = Math.pow(azDiff / 180, 1.35) * 0.28;
-  const tiltPenalty = (tiltDiff / 45) * 0.08 * Math.max(0.4, 1 - azDiff / 180);
-
-  return Math.max(0.62, Math.min(1.0, 1 - azimuthPenalty - tiltPenalty));
+  return calculatePlaneOfArrayOrientation({
+    azimuthDeg,
+    tiltDeg,
+    optimalTiltDeg,
+  }).orientationFactor;
 }
 
 export function calculateDynamicElectricalDesign(params: {
@@ -1134,15 +1142,6 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const coverageTargetPct = Math.max(40, Math.min(100, input.coverageTargetPct ?? 100));
 
   const roofOrientationMode: RoofOrientationMode = input.roofOrientationMode ?? 'south';
-  const azimuthDeg =
-    input.azimuthDeg ?? (roofOrientationMode === 'east_west' ? 90 : 180);
-  const tiltDeg =
-    input.tiltDeg ??
-    (roofOrientationMode === 'flat'
-      ? 10
-      : roofOrientationMode === 'east_west'
-        ? 15
-        : governorate.optimalTiltDeg);
   const hasExplicitShadingPct =
     typeof input.shadingLossPct === 'number' && input.shadingLossPct > 0;
   const hasPartialShading =
@@ -1152,37 +1151,48 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     : hasPartialShading
       ? 6.2
       : 0;
-  const orientationFactor =
-    roofOrientationMode === 'east_west'
-      ? 0.95
-      : roofOrientationMode === 'flat'
-        ? 0.96
-        : estimateOrientationEfficiency(azimuthDeg, tiltDeg, governorate.optimalTiltDeg);
 
-  // Live Shading Deduction: Base PR 81% * orientation - active shading loss% (e.g. 81% - 8% = 73%)
-  const effectivePr = Math.max(
-    0.45,
-    Number((PERFORMANCE_RATIO * orientationFactor - shadingLossPct / 100).toFixed(3))
-  );
+  const engineeringAssumptions = computeEngineeringAssumptions({
+    latitudeDeg: input.siteLocation?.lat ?? governorate.lat,
+    optimalTiltDeg: governorate.optimalTiltDeg,
+    avgAnnualAmbientTempC: governorate.avgAnnualAmbientTempC,
+    avgDaytimeCellTempC: governorate.avgDaytimeCellTempC,
+    summerMaxAmbientTempC:
+      input.siteLocation?.weather?.summerDesignMaxTempC ?? governorate.summerMaxTempC,
+    roofOrientationMode,
+    tiltDeg: input.tiltDeg,
+    azimuthDeg: input.azimuthDeg,
+    panelTempCoeffPmaxPctPerC: input.panelTempCoeffPmaxPctPerC ?? -0.4,
+    cellSummerMaxTempC: input.cellSummerMaxTempC ?? Math.max(62, governorate.summerMaxTempC + 25),
+    cableLossPct: input.cableLossPct ?? 2.5,
+    inverterLossPct: input.inverterLossPct ?? 3.5,
+    dustLossPct: input.dustLossPct ?? 6.0,
+    mismatchLossPct: input.mismatchLossPct ?? 2.5,
+    shadingLossPct,
+  });
 
-  // Thermal derating breakdown (Summer Peak Cell Temp 65°C & Panel Temp Coeff -0.29%/°C)
-  const panelTempCoeffPmaxPctPerC = input.panelTempCoeffPmaxPctPerC ?? -0.29;
-  const cellSummerMaxTempC = input.cellSummerMaxTempC ?? 65;
-  const summerPeakThermalLossPct = Number(
-    (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, cellSummerMaxTempC - 25)).toFixed(1)
-  );
-  const annualThermalLossPct = Number((summerPeakThermalLossPct * 0.48).toFixed(1));
-  const orientationLossPct = Number(((1 - orientationFactor) * 100).toFixed(1));
+  const azimuthDeg = engineeringAssumptions.activeAzimuthDeg;
+  const tiltDeg = engineeringAssumptions.activeTiltDeg;
+  const orientationFactor = engineeringAssumptions.orientationFactor;
+  const effectivePr = engineeringAssumptions.effectivePr;
+  const panelTempCoeffPmaxPctPerC = engineeringAssumptions.panelTempCoeffPmaxPctPerC;
+  const cellSummerMaxTempC = engineeringAssumptions.cellSummerMaxTempC;
+  const summerPeakThermalLossPct = engineeringAssumptions.summerPeakThermalLossPct;
+  const annualThermalLossPct = engineeringAssumptions.annualThermalLossPct;
+  const orientationLossPct = engineeringAssumptions.orientationLossPct;
+
   const thermalPrBreakdown: ThermalAndPrBreakdown = {
-    baseSystemPrPct: Math.round(PERFORMANCE_RATIO * 100),
-    baseNonThermalPrPct: Number((PERFORMANCE_RATIO * 100 + annualThermalLossPct).toFixed(1)),
+    baseSystemPrPct: engineeringAssumptions.cleanNominalPrPct,
+    baseNonThermalPrPct: Number(
+      (engineeringAssumptions.cleanNominalPrPct + annualThermalLossPct).toFixed(1)
+    ),
     panelTempCoeffPmaxPctPerC,
     cellSummerMaxTempC,
     summerPeakThermalLossPct,
     annualThermalLossPct,
     orientationLossPct,
-    shadingLossPct: Number(shadingLossPct.toFixed(1)),
-    effectivePrPct: Math.round(effectivePr * 100),
+    shadingLossPct: engineeringAssumptions.shadingLossPct,
+    effectivePrPct: engineeringAssumptions.effectivePrPct,
   };
 
   const baseInputValue = input.inputMode === 'bill' ? input.monthlyBillJod : input.monthlyKwh;
@@ -1576,6 +1586,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     electricalDesign,
     windStructural,
     thermalPrBreakdown,
+    engineeringAssumptions,
     batteryLifecycle,
     availableRoofAreaM2,
     roofFitsSystem:

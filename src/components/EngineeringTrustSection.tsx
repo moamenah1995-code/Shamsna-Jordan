@@ -111,7 +111,7 @@ export const EngineeringTrustSection: React.FC<EngineeringTrustSectionProps> = (
                     <Scale className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
                     <span>معامل الأداء (Performance Ratio — PR)</span>
                   </span>
-                  <span className="font-mono-num font-bold text-slate-900">75%–85% (الافتراضي 81%)</span>
+                  <span className="font-mono-num font-bold text-slate-900">75%–80% (الافتراضي 79%)</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5">

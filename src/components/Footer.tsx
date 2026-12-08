@@ -100,11 +100,20 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          {/* Clear Engineering Disclaimer */}
-          <p className="text-[11px] text-slate-400 leading-relaxed text-center lg:text-right">
-            <strong className="text-slate-200">تنويه:</strong>{' '}
-            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
-          </p>
+          {/* Clear Engineering Disclaimer & Large-Project Engineer Invitation */}
+          <div className="space-y-1.5 text-[11px] text-slate-400 leading-relaxed text-center lg:text-right">
+            <p>
+              <strong className="text-slate-200">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
+              التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.{' '}
+              <strong className="text-amber-300">
+                للمشاريع الكبيرة (&gt; 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس طاقة متجددة مختص لإعداد الدراسة الموقعية والتصميم التنفيذي.
+              </strong>
+            </p>
+            <p className="text-slate-500">
+              مصادر البيانات: PVGIS 5.3 (1994–2023) · Global Solar Atlas · هيئة تنظيم قطاع الطاقة والمعادن (EMRC) · شركات التوزيع الأردنية ·{' '}
+              <strong className="text-slate-300">تاريخ آخر تحديث: ديسمبر 2026</strong>.
+            </p>
+          </div>
         </div>
       </footer>
     );
@@ -414,12 +423,22 @@ export const Footer: React.FC<FooterProps> = ({
             هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
           </div>
           <div className="flex flex-col md:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
-            <p className="text-center md:text-right leading-relaxed">
-              <strong className="text-slate-200">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
-              التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ. (الإشراف الهندسي: م. مؤمنة أحمد العليمات ·{' '}
-              <span dir="ltr" className="font-mono-num text-slate-300">+962 77 079 5947</span> ·{' '}
-              <span dir="ltr" className="font-mono-num text-slate-300">moamenah1995@gmail.com</span>).
-            </p>
+            <div className="text-center md:text-right leading-relaxed space-y-1">
+              <p>
+                <strong className="text-slate-200">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
+                التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.{' '}
+                <strong className="text-amber-300">
+                  للمشاريع الكبيرة (&gt; 10 kW، المنشآت التجارية، المصانع، والمزارع): ندعوك لاستشارة مهندس مختص قبل التصميم والتنفيذ
+                </strong>{' '}
+                (الإشراف الهندسي: م. مؤمنة أحمد العليمات ·{' '}
+                <span dir="ltr" className="font-mono-num text-slate-300">+962 77 079 5947</span> ·{' '}
+                <span dir="ltr" className="font-mono-num text-slate-300">moamenah1995@gmail.com</span>).
+              </p>
+              <p className="text-slate-500">
+                مصادر البيانات وتحديثاتها: PVGIS 5.3 (متوسط 1994–2023) · Global Solar Atlas · تعرفة EMRC · اشتراطات JEPCO / IDECO / EDCO ·{' '}
+                <strong className="text-slate-300">تاريخ آخر تحديث: ديسمبر 2026</strong>.
+              </p>
+            </div>
             <div className="shrink-0 font-semibold text-slate-300 tabular-nums">
               © {new Date().getFullYear()} شمسنا الأردن — جميع الحقوق محفوظة
             </div>
