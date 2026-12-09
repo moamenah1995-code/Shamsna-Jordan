@@ -33,6 +33,7 @@ import {
   JordanLicensingProcedureSection,
   JordanMarketGuideSection,
 } from './JordanMarketAndLicensingGuide';
+import { GovernorateGhiPshComparisonChart } from './GovernorateGhiPshComparisonChart';
 
 interface MethodologyPageProps {
   input: CalculatorInput;
@@ -657,6 +658,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               قاعدة بيانات الإشعاع الشمسي لمحافظات الأردن الـ 12
             </h2>
           </div>
+          <GovernorateGhiPshComparisonChart selectedGovernorateId={result.governorate.id} />
           <PvgisGovernorateIrradianceTable
             selectedGovernorateId={result.governorate.id}
             monthlyKwh={result.monthlyKwh}

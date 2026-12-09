@@ -73,6 +73,8 @@ import {
   suggestBatteryCapacity,
 } from '../utils/calculatorEngine';
 import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
+import { GovernorateGhiPshComparisonChart } from './GovernorateGhiPshComparisonChart';
+import { TemperatureCoefficientSummerChart } from './TemperatureCoefficientSummerChart';
 const RoofSolarMapAnalyzer = lazy(() =>
   import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
 );
@@ -1168,6 +1170,18 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                 />
               </Suspense>
             </div>
+
+            {/* Stage 1.6: Recharts GHI & PSH Comparison Across All 12 Governorates */}
+            <GovernorateGhiPshComparisonChart
+              selectedGovernorateId={input.governorateId}
+              onSelectGovernorate={(govId) => {
+                const gov = JORDAN_GOVERNORATES.find((g) => g.id === govId);
+                onChangeInput({
+                  governorateId: govId,
+                  municipalityAr: gov?.municipalitiesAr[0] ?? '',
+                });
+              }}
+            />
           </div>
         )}
 
@@ -1334,6 +1348,19 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Stage 2.1B: Recharts Summer Temperature Coefficient Impact Across All 12 Governorates */}
+            <TemperatureCoefficientSummerChart
+              selectedGovernorateId={input.governorateId}
+              activeTempCoeffPctPerC={selectedPv.betaPmaxPctPerC}
+              onSelectGovernorate={(govId) => {
+                const gov = JORDAN_GOVERNORATES.find((g) => g.id === govId);
+                onChangeInput({
+                  governorateId: govId,
+                  municipalityAr: gov?.municipalitiesAr[0] ?? '',
+                });
+              }}
+            />
 
             {/* Smart Net Billing Sizing Rule + Software Suite */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">

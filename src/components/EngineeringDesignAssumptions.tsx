@@ -14,6 +14,7 @@ import {
   EngineeringAssumptionsResult,
   JORDAN_AZIMUTH_PRESETS,
 } from '../utils/engineeringAssumptions';
+import { TemperatureCoefficientSummerChart } from './TemperatureCoefficientSummerChart';
 
 export interface EngineeringAssumptionsChangePatch {
   tiltDeg?: number;
@@ -480,17 +481,24 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
       </div>
 
       {showGovernoratesClimateTable && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-                متوسط درجات الحرارة وزاوية الميل المثلى في محافظات الأردن الـ 12
-              </h4>
-              <p className="text-xs text-slate-500">
-                القاعدة: زاوية الميل = خط العرض ± 10° · معامل الحرارة القياسي {assumptions.panelTempCoeffPmaxPctPerC}% لكل °C فوق 25°C
-              </p>
+        <div className="space-y-4">
+          <TemperatureCoefficientSummerChart
+            selectedGovernorateId={
+              JORDAN_GOVERNORATES.find((g) => g.nameAr === governorateNameAr)?.id
+            }
+            activeTempCoeffPctPerC={assumptions.panelTempCoeffPmaxPctPerC}
+          />
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                  متوسط درجات الحرارة وزاوية الميل المثلى في محافظات الأردن الـ 12
+                </h4>
+                <p className="text-xs text-slate-500">
+                  القاعدة: زاوية الميل = خط العرض ± 10° · معامل الحرارة القياسي {assumptions.panelTempCoeffPmaxPctPerC}% لكل °C فوق 25°C
+                </p>
+              </div>
             </div>
-          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-right border-collapse">
@@ -540,6 +548,7 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       )}
     </div>
