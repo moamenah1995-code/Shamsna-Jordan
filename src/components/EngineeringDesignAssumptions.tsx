@@ -101,8 +101,8 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
               </span>{' '}
               (شتوي {assumptions.winterOptimalTiltDeg}° / صيفي {assumptions.summerOptimalTiltDeg}°).
             </div>
-            <div className="text-[11px] text-slate-500">
-              تفترض الحسابات الزاوية المثلى افتراضياً، ويمكنك تعديل زاوية الميل أدناه لمطابقة ميل سطحك:
+            <div className="text-[11px] text-slate-500 leading-relaxed">
+              ملاحظة هندسية: لتعظيم الإنتاج الشتوي يُفضّل زيادة الزاوية بمقدار <strong className="font-mono-num text-slate-700">10°–15°</strong> إذا كان هناك حاجة ومجال، ويمكنك تعديل الزاوية أدناه:
             </div>
           </div>
 

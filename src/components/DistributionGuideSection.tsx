@@ -7,6 +7,7 @@ import {
 } from '../data/jordanSolarData';
 import { PvgisGovernorateIrradianceTable } from './PvgisGovernorateIrradianceTable';
 import { UtilityConstraintsComparison } from './UtilityConstraintsComparison';
+import { JordanLicensingProcedureSection } from './JordanMarketAndLicensingGuide';
 
 interface DistributionGuideSectionProps {
   selectedGovernorateId: string;
@@ -165,8 +166,13 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
           />
         </div>
 
-        <div className="mt-8">
+        <div className="mt-8 space-y-8">
           <UtilityConstraintsComparison
+            selectedUtilityId={
+              JORDAN_GOVERNORATES.find((g) => g.id === selectedGovernorateId)?.utilityId
+            }
+          />
+          <JordanLicensingProcedureSection
             selectedUtilityId={
               JORDAN_GOVERNORATES.find((g) => g.id === selectedGovernorateId)?.utilityId
             }

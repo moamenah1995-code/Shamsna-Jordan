@@ -66,7 +66,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ activeSeoPage }) => {
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-0 text-sm sm:text-base text-slate-600 leading-relaxed">
+                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-0 text-sm sm:text-base text-slate-600 leading-relaxed whitespace-pre-line">
                     {item.answer}
                   </div>
                 )}

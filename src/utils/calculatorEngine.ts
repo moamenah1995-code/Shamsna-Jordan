@@ -131,6 +131,9 @@ export interface CalculatorInput {
   dcCableLengthM?: number; // PV array to Inverter one-way distance (m)
   acCableLengthM?: number; // Inverter to Main DB one-way distance (m)
   inverterMaxDcLimitOverrideV?: number; // e.g., 600V or 1000V
+  vocStcOverride?: number; // e.g., 51.8V
+  betaVocPctPerCOverride?: number; // e.g., -0.25 (%/°C)
+  panelsPerStringOverride?: number; // Optional manual string sizing override to test String Voltage Limit
   panelTempCoeffPmaxPctPerC?: number; // e.g., -0.40%/°C standard (-0.29%/°C N-Type)
   cellSummerMaxTempC?: number; // e.g., 65°C
   cableLossPct?: number; // 2-3% (default 2.5%)
@@ -193,6 +196,7 @@ export interface DynamicElectricalDesignResult {
   cellSummerMaxTempC: number;
   vocStcPerPanel: number;
   vocColdPerPanel: number;
+  vocMaxPerPanelV: number;
   vmpStcPerPanel: number;
   vmpHotPerPanel: number;
   betaVocPctPerC: number;
@@ -202,10 +206,14 @@ export interface DynamicElectricalDesignResult {
   mpptMaxV: number;
   numberOfStrings: number;
   recommendedPanelsPerString: number;
+  maxSafePanelsPerString: number;
   totalStringVocColdV: number;
+  stringVocMaxV: number;
   singleSeriesVocColdV: number;
   vocSafetyMarginPct: number;
   isWithinInverterVocLimit: boolean;
+  stringVoltageLimitStatus: 'safe' | 'near_limit' | 'exceeded';
+  vocColdFormulaBreakdownAr: string;
   vocAlertAr: string | null;
   totalStringVmpStcV: number;
   totalStringVmpHotV: number;
@@ -888,6 +896,109 @@ export function estimateOrientationEfficiency(
   }).orientationFactor;
 }
 
+export interface DynamicVocMaxInput {
+  vocStc: number; // V_oc_stc (V)
+  tCoeffVocPctPerC: number; // T_coeff_Voc (%/°C, e.g. -0.25 or -0.35)
+  tMinSiteC: number; // T_min_site (°C) resolved per governorate/weather
+  panelsPerString: number;
+  inverterMaxDcVoltageV: number; // Inverter String Voltage Limit (e.g. 600V or 1000V)
+}
+
+export interface DynamicVocMaxResult {
+  vocStcV: number;
+  tCoeffVocPctPerC: number;
+  tMinSiteC: number;
+  vocMaxPerPanelV: number; // V_oc_max = V_oc_stc × [1 + (T_coeff_Voc × (T_min_site - 25))]
+  panelsPerString: number;
+  stringVocMaxV: number; // panelsPerString × vocMaxPerPanelV
+  inverterMaxDcVoltageV: number;
+  maxSafePanelsPerString: number;
+  safetyMarginV: number;
+  safetyMarginPct: number;
+  exceedsStringVoltageLimit: boolean;
+  limitStatus: 'safe' | 'near_limit' | 'exceeded';
+  formulaBreakdownAr: string;
+  alertMessageAr: string | null;
+}
+
+/**
+ * Resolves T_min_site (°C) automatically from governorate climate baseline,
+ * highland municipality (e.g. الشوبك / المفرق = -5°C), and optional weather snapshot.
+ */
+export function getGovernorateTMinSiteC(
+  governorateId: string,
+  municipalityAr?: string | null,
+  weatherMinTempC?: number | null
+): number {
+  const gov =
+    JORDAN_GOVERNORATES.find((g) => g.id === governorateId) ?? JORDAN_GOVERNORATES[0];
+  return resolveSiteWinterMinTempC(gov, municipalityAr, weatherMinTempC);
+}
+
+/**
+ * Dynamic Cold-Weather Voc_max calculator & String Voltage Limit verifier:
+ * V_oc_max = V_oc_stc × [1 + (T_coeff_Voc × (T_min_site - 25))]
+ */
+export function calculateDynamicVocMax(input: DynamicVocMaxInput): DynamicVocMaxResult {
+  const vocStcV = Math.max(1, input.vocStc);
+  // Normalize coefficient whether caller passes -0.25 (%/°C) or -0.0025 (decimal/°C)
+  const absRaw = Math.abs(input.tCoeffVocPctPerC);
+  const tCoeffDecimal = -(absRaw <= 0.02 ? absRaw : absRaw / 100);
+  const tCoeffVocPctPerC = Number((tCoeffDecimal * 100).toFixed(3));
+  const tMinSiteC = input.tMinSiteC;
+  const inverterMaxDcVoltageV = Math.max(100, input.inverterMaxDcVoltageV);
+  const panelsPerString = Math.max(1, Math.round(input.panelsPerString));
+
+  // Core equation: V_oc_max = V_oc_stc * [1 + (T_coeff_Voc * (T_min_site - 25))]
+  const vocMaxPerPanelV = Number(
+    (vocStcV * (1 + tCoeffDecimal * (tMinSiteC - 25))).toFixed(2)
+  );
+  const stringVocMaxV = Number((panelsPerString * vocMaxPerPanelV).toFixed(1));
+
+  // 2% engineering headroom below Inverter Max DC Limit for safe string sizing
+  const maxSafePanelsPerString = Math.max(
+    1,
+    Math.floor((inverterMaxDcVoltageV * 0.98) / vocMaxPerPanelV)
+  );
+
+  const safetyMarginV = Number((inverterMaxDcVoltageV - stringVocMaxV).toFixed(1));
+  const safetyMarginPct = Number(
+    (((inverterMaxDcVoltageV - stringVocMaxV) / inverterMaxDcVoltageV) * 100).toFixed(1)
+  );
+
+  const exceedsStringVoltageLimit = stringVocMaxV > inverterMaxDcVoltageV;
+  const limitStatus: DynamicVocMaxResult['limitStatus'] = exceedsStringVoltageLimit
+    ? 'exceeded'
+    : safetyMarginPct < 5
+      ? 'near_limit'
+      : 'safe';
+
+  const formulaBreakdownAr = `${vocStcV}V × [1 + (${tCoeffVocPctPerC}%/°C × (${tMinSiteC} − 25))] = ${vocMaxPerPanelV}V/لوح`;
+
+  const alertMessageAr = exceedsStringVoltageLimit
+    ? `تحذير حرج (تجاوز String Voltage Limit): جهد الدائرة المفتوحة البارد عند ${tMinSiteC}°C يصل إلى ${stringVocMaxV}V ويتجاوز الحد الأقصى للعاكس (${inverterMaxDcVoltageV}V)! الحد الأقصى الآمن هو ${maxSafePanelsPerString} لوح/سلسلة — يجب تقسيم السلاسل أو ترقية العاكس.`
+    : limitStatus === 'near_limit'
+      ? `تنبيه هامش أمان ضيق: جهد السلسلة البارد عند ${tMinSiteC}°C (${stringVocMaxV}V) قريب جداً من سقف العاكس (${inverterMaxDcVoltageV}V · هامش ${safetyMarginPct}% فقط).`
+      : null;
+
+  return {
+    vocStcV,
+    tCoeffVocPctPerC,
+    tMinSiteC,
+    vocMaxPerPanelV,
+    panelsPerString,
+    stringVocMaxV,
+    inverterMaxDcVoltageV,
+    maxSafePanelsPerString,
+    safetyMarginV,
+    safetyMarginPct,
+    exceedsStringVoltageLimit,
+    limitStatus,
+    formulaBreakdownAr,
+    alertMessageAr,
+  };
+}
+
 export function calculateDynamicElectricalDesign(params: {
   panelCount: number;
   panelWattage: number;
@@ -901,6 +1012,7 @@ export function calculateDynamicElectricalDesign(params: {
   betaVocPctPerC?: number;
   betaVmpPctPerC?: number;
   inverterMaxDcLimitOverrideV?: number;
+  panelsPerStringOverride?: number;
   mpptMinV?: number;
   mpptMaxV?: number;
   dcCableLengthM?: number;
@@ -917,6 +1029,7 @@ export function calculateDynamicElectricalDesign(params: {
     vmpStc = 43.4,
     betaVocPctPerC = -0.25,
     betaVmpPctPerC = -0.34,
+    panelsPerStringOverride,
     dcCableLengthM = 25,
     acCableLengthM = 20,
   } = params;
@@ -926,36 +1039,65 @@ export function calculateDynamicElectricalDesign(params: {
   const mpptMinV = params.mpptMinV ?? (isThreePhaseSystem ? 160 : 90);
   const mpptMaxV = params.mpptMaxV ?? (isThreePhaseSystem ? 850 : 550);
 
-  const vocColdPerPanel = Number(
-    (vocStc * (1 + (betaVocPctPerC / 100) * (tMinSiteC - 25))).toFixed(2)
-  );
+  // Compute baseline per-panel Dynamic Voc_max at site T_min_site
+  const baseVocCheck = calculateDynamicVocMax({
+    vocStc,
+    tCoeffVocPctPerC: betaVocPctPerC,
+    tMinSiteC,
+    panelsPerString: 1,
+    inverterMaxDcVoltageV: inverterMaxDcLimitV,
+  });
+  const vocColdPerPanel = baseVocCheck.vocMaxPerPanelV;
+  const maxSafePanelsPerString = baseVocCheck.maxSafePanelsPerString;
+
   const vmpHotPerPanel = Number(
     (vmpStc * (1 + (betaVmpPctPerC / 100) * (cellSummerMaxTempC - 25))).toFixed(2)
   );
 
-  const maxSafeByVoc = Math.max(1, Math.floor((inverterMaxDcLimitV * 0.98) / vocColdPerPanel));
-  let numberOfStrings = Math.max(1, Math.ceil(panelCount / maxSafeByVoc));
-  // Ensure hot Vmp stays safely above mpptMinV if possible by keeping strings balanced
+  let numberOfStrings = Math.max(1, Math.ceil(panelCount / maxSafePanelsPerString));
   let recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
-  if (
+
+  if (panelsPerStringOverride && panelsPerStringOverride > 0) {
+    recommendedPanelsPerString = Math.round(panelsPerStringOverride);
+    numberOfStrings = Math.max(1, Math.ceil(panelCount / recommendedPanelsPerString));
+  } else if (
     recommendedPanelsPerString * vmpHotPerPanel < mpptMinV &&
     numberOfStrings > 1 &&
     Math.ceil(panelCount / (numberOfStrings - 1)) * vocColdPerPanel <= inverterMaxDcLimitV
   ) {
+    // Ensure hot Vmp stays safely above mpptMinV if possible without exceeding String Voltage Limit
     numberOfStrings -= 1;
     recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
   }
 
-  const totalStringVocColdV = Number((recommendedPanelsPerString * vocColdPerPanel).toFixed(1));
-  const singleSeriesVocColdV = Number((panelCount * vocColdPerPanel).toFixed(1));
-  const vocSafetyMarginPct = Number(
-    (((inverterMaxDcLimitV - totalStringVocColdV) / inverterMaxDcLimitV) * 100).toFixed(1)
-  );
-  const isWithinInverterVocLimit = totalStringVocColdV <= inverterMaxDcLimitV;
-  const vocAlertAr = !isWithinInverterVocLimit
-    ? `تحذير حرج: جهد السلسلة الشتوي عند ${tMinSiteC}°C (${totalStringVocColdV}V) يتجاوز حد العاكس (${inverterMaxDcLimitV}V)! يجب تقسيم الألواح إلى سلاسل أكثر أو رفع حد العاكس.`
-    : singleSeriesVocColdV > inverterMaxDcLimitV && numberOfStrings > 1
-      ? `تنبيه أمان السلاسل: ربط جميع الألواح (${panelCount}) على سلسلة واحدة يرفع الجهد إلى ${singleSeriesVocColdV}V (> ${inverterMaxDcLimitV}V)، لذا يُلزم التوزيع على ${numberOfStrings} سلاسل مستقلة (${totalStringVocColdV}V/سلسلة).`
+  // Verify String Voltage Limit using the active string configuration
+  const activeStringVocCheck = calculateDynamicVocMax({
+    vocStc,
+    tCoeffVocPctPerC: betaVocPctPerC,
+    tMinSiteC,
+    panelsPerString: recommendedPanelsPerString,
+    inverterMaxDcVoltageV: inverterMaxDcLimitV,
+  });
+
+  // Also check what happens if all panels were mistakenly wired as 1 series string
+  const singleSeriesCheck = calculateDynamicVocMax({
+    vocStc,
+    tCoeffVocPctPerC: betaVocPctPerC,
+    tMinSiteC,
+    panelsPerString: panelCount,
+    inverterMaxDcVoltageV: inverterMaxDcLimitV,
+  });
+
+  const totalStringVocColdV = activeStringVocCheck.stringVocMaxV;
+  const singleSeriesVocColdV = singleSeriesCheck.stringVocMaxV;
+  const vocSafetyMarginPct = activeStringVocCheck.safetyMarginPct;
+  const isWithinInverterVocLimit = !activeStringVocCheck.exceedsStringVoltageLimit;
+  const stringVoltageLimitStatus = activeStringVocCheck.limitStatus;
+
+  const vocAlertAr = activeStringVocCheck.alertMessageAr
+    ? activeStringVocCheck.alertMessageAr
+    : singleSeriesCheck.exceedsStringVoltageLimit && numberOfStrings > 1
+      ? `تنبيه أمان السلاسل: ربط جميع الألواح (${panelCount}) على سلسلة واحدة يرفع الجهد البارد عند ${tMinSiteC}°C إلى ${singleSeriesVocColdV}V (> ${inverterMaxDcLimitV}V)، لذا يُلزم التوزيع على ${numberOfStrings} سلاسل مستقلة (${totalStringVocColdV}V/سلسلة).`
       : null;
 
   const totalStringVmpStcV = Number((recommendedPanelsPerString * vmpStc).toFixed(1));
@@ -1029,6 +1171,7 @@ export function calculateDynamicElectricalDesign(params: {
     cellSummerMaxTempC,
     vocStcPerPanel: vocStc,
     vocColdPerPanel,
+    vocMaxPerPanelV: vocColdPerPanel,
     vmpStcPerPanel: vmpStc,
     vmpHotPerPanel,
     betaVocPctPerC,
@@ -1038,10 +1181,14 @@ export function calculateDynamicElectricalDesign(params: {
     mpptMaxV,
     numberOfStrings,
     recommendedPanelsPerString,
+    maxSafePanelsPerString,
     totalStringVocColdV,
+    stringVocMaxV: totalStringVocColdV,
     singleSeriesVocColdV,
     vocSafetyMarginPct,
     isWithinInverterVocLimit,
+    stringVoltageLimitStatus,
+    vocColdFormulaBreakdownAr: activeStringVocCheck.formulaBreakdownAr,
     vocAlertAr,
     totalStringVmpStcV,
     totalStringVmpHotV,
@@ -1469,7 +1616,10 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     isThreePhaseSystem,
     tMinSiteC,
     cellSummerMaxTempC,
+    vocStc: input.vocStcOverride,
+    betaVocPctPerC: input.betaVocPctPerCOverride,
     inverterMaxDcLimitOverrideV: input.inverterMaxDcLimitOverrideV,
+    panelsPerStringOverride: input.panelsPerStringOverride,
     dcCableLengthM,
     acCableLengthM,
   });

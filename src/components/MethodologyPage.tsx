@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Calculator,
   CheckCircle2,
+  Compass,
   Database,
   Gauge,
   Percent,
@@ -28,6 +29,10 @@ import { EquipmentSpecsAndProtection } from './EquipmentSpecsAndProtection';
 import { SensitivityAnalysisMatrix } from './SensitivityAnalysisMatrix';
 import { UtilityConstraintsComparison } from './UtilityConstraintsComparison';
 import { SiteEnvironmentalChecklist } from './SiteEnvironmentalChecklist';
+import {
+  JordanLicensingProcedureSection,
+  JordanMarketGuideSection,
+} from './JordanMarketAndLicensingGuide';
 
 interface MethodologyPageProps {
   input: CalculatorInput;
@@ -89,9 +94,11 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
-              <span className="text-xs font-extrabold text-amber-700">القسم الأول</span>
+              <span className="text-xs font-extrabold text-amber-700">
+                القسم الأول · عمود المصداقية التقنية
+              </span>
               <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-                المنهجية العلمية للحسابات الهندسية ومصادر البيانات
+                القسم الأول: الأسس الهندسية والمنهجية الحسابية (للمهندسين والخبراء)
               </h2>
             </div>
             <span className="text-xs text-slate-500">
@@ -111,11 +118,12 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
-              <div className="font-extrabold text-slate-900">2. المعادلات المستخدمة</div>
+              <div className="font-extrabold text-slate-900">2. المعادلات الفيزيائية والحسابية</div>
               <ul className="space-y-1.5 text-slate-700 leading-relaxed font-mono-num" dir="ltr">
-                <li>• P_system = (E_daily × SF) / (PSH × PR)</li>
+                <li>• E_daily = P_peak × PR × H_sun</li>
+                <li>• E_annual = E_daily × 365</li>
+                <li>• P_system = (E_daily × SF) / (H_sun × PR)</li>
                 <li>• N_panels = (P_system × 1000) / P_panel</li>
-                <li>• Payback = Total_Cost / Annual_Savings</li>
               </ul>
             </div>
 
@@ -139,12 +147,17 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         </div>
 
-        {/* 1. Core Annual Energy Equation Banner */}
-        <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 space-y-5">
+        {/* 1. Mathematical Model Banner */}
+        <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 space-y-5 border border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-amber-400 text-xs font-bold">
-              <Sun className="w-4 h-4" aria-hidden="true" />
-              <span>معادلة الإنتاج السنوي القياسية (IEC 61724)</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-amber-400 text-sm sm:text-base font-extrabold">
+                <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <h3>1. المعادلات الرياضية المستخدمة (Mathematical Model)</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                نعتمد في حساباتنا على النموذج الفيزيائي التالي لتقدير الإنتاج اليومي والطاقة السنوية:
+              </p>
             </div>
             <span className="text-xs text-slate-300">
               مصدر الإشعاع: <strong className="font-mono-num text-white">PVGIS 5.3 / Global Solar Atlas</strong>
@@ -153,22 +166,60 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
 
           <div
             dir="ltr"
-            className="bg-slate-950/80 border border-slate-700 rounded-xl p-4 sm:p-5 text-center space-y-2"
+            className="bg-slate-950/85 border border-slate-700 rounded-xl p-5 sm:p-6 space-y-4"
           >
-            <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-amber-400 tracking-wide">
-              Energy = kWp × PSH × 365 × PR
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-left">
+              <div className="bg-slate-900/90 border border-slate-800 rounded-lg px-4 py-3 space-y-1">
+                <div className="font-mono-num text-base sm:text-xl font-extrabold text-amber-400 tracking-wide">
+                  E_daily = P_peak × PR × H_sun
+                </div>
+                <div className="font-mono-num text-xs text-slate-300 tabular-nums">
+                  {formatNumber(result.systemSizeKwp, 1)} kWp × {result.performanceRatio} × {formatNumber(result.governorate.psh, 1)} h ={' '}
+                  <strong className="text-emerald-400">
+                    {formatNumber(result.systemSizeKwp * result.performanceRatio * result.governorate.psh, 1)} kWh/day
+                  </strong>
+                </div>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 rounded-lg px-4 py-3 space-y-1">
+                <div className="font-mono-num text-base sm:text-xl font-extrabold text-amber-400 tracking-wide">
+                  E_annual = E_daily × 365
+                </div>
+                <div className="font-mono-num text-xs text-slate-300 tabular-nums">
+                  {formatNumber(result.systemSizeKwp * result.performanceRatio * result.governorate.psh, 1)} kWh/day × 365 ≈{' '}
+                  <strong className="text-emerald-400">
+                    {formatJod(result.annualGenerationKwh)} kWh/year
+                  </strong>
+                </div>
+              </div>
             </div>
-            <div className="font-mono-num text-xs sm:text-sm text-slate-300">
-              {formatNumber(result.systemSizeKwp, 1)} kWp × {formatNumber(result.governorate.psh, 1)} h/day × 365 days × {result.performanceRatio} ={' '}
-              <strong className="text-emerald-400 font-extrabold">
-                {formatJod(result.annualGenerationKwh)} kWh/year
-              </strong>
-            </div>
-            <div dir="rtl" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-3 border-t border-slate-800 text-[11px] text-slate-300 text-right">
-              <div><strong className="font-mono-num text-amber-300">kWp:</strong> القدرة المركبة للألواح ({formatNumber(result.systemSizeKwp, 1)} كيلوواط ذروة).</div>
-              <div><strong className="font-mono-num text-amber-300">PSH:</strong> ساعات الذروة الشمسية ({formatNumber(result.governorate.psh, 1)} ساعة/يوم).</div>
-              <div><strong className="font-mono-num text-amber-300">365:</strong> عدد أيام التشغيل في السنة الواحدة.</div>
-              <div><strong className="font-mono-num text-amber-300">PR:</strong> معامل الأداء الفعلي ({Math.round(result.performanceRatio * 100)}% شامل التوجيه والظلال).</div>
+
+            <div dir="rtl" className="pt-3 border-t border-slate-800 space-y-2 text-right">
+              <div className="text-xs font-extrabold text-slate-200">حيث:</div>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                <li>
+                  • <strong dir="ltr" className="font-mono-num text-amber-300">E_daily:</strong>{' '}
+                  الطاقة المنتجة يومياً (<span dir="ltr" className="font-mono-num">kWh/day</span>) — حالياً{' '}
+                  <strong dir="ltr" className="font-mono-num text-white">
+                    {formatNumber(result.systemSizeKwp * result.performanceRatio * result.governorate.psh, 1)} kWh/day
+                  </strong>.
+                </li>
+                <li>
+                  • <strong dir="ltr" className="font-mono-num text-amber-300">P_peak:</strong>{' '}
+                  القدرة المركبة للنظام الشمسي (<span dir="ltr" className="font-mono-num">kWp</span>) — حالياً{' '}
+                  <strong dir="ltr" className="font-mono-num text-white">{formatNumber(result.systemSizeKwp, 1)} kWp</strong>.
+                </li>
+                <li>
+                  • <strong dir="ltr" className="font-mono-num text-amber-300">H_sun:</strong>{' '}
+                  متوسط ساعات الذروة الشمسية (<span dir="ltr" className="font-mono-num">Peak Sun Hours - PSH</span>) للموقع المحدد بناءً على بيانات{' '}
+                  <strong dir="ltr" className="font-mono-num text-white">PVGIS 5.3</strong> ({formatNumber(result.governorate.psh, 1)} ساعة/يوم لمحافظة {result.governorate.nameAr}).
+                </li>
+                <li>
+                  • <strong dir="ltr" className="font-mono-num text-amber-300">PR:</strong>{' '}
+                  نسبة الأداء (<span dir="ltr" className="font-mono-num">Performance Ratio</span>)، وهي العامل الأهم في الدقة (الحالية{' '}
+                  <strong dir="ltr" className="font-mono-num text-emerald-400">{result.performanceRatio}</strong> أو {Math.round(result.performanceRatio * 100)}%).
+                </li>
+              </ul>
             </div>
           </div>
 
@@ -234,6 +285,338 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         </div>
 
+        {/* 2. Performance Ratio (PR) Breakdown Table */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5 max-w-3xl">
+              <div className="flex items-center gap-2 text-slate-900">
+                <Gauge className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <h3 className="font-display text-base sm:text-lg font-extrabold">
+                  2. تفصيل نسبة الأداء (<span dir="ltr" className="font-mono-num">Performance Ratio - PR</span>)
+                </h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                في منصتنا، نستخدم قيمة <strong dir="ltr" className="font-mono-num text-slate-900">PR</strong> افتراضية تبلغ{' '}
+                <strong dir="ltr" className="font-mono-num text-emerald-800">0.78 (78%)</strong> للأنظمة المتصلة بالشبكة (
+                <span dir="ltr" className="font-mono-num">On-Grid</span>) في الأردن، وهي قيمة واقعية ومحفوظة تأخذ بعين الاعتبار مجموع الخسائر التالية:
+              </p>
+            </div>
+            <div className="text-xs text-slate-600 font-mono-num tabular-nums">
+              PR الفعلي لمحاكاتك الحالية:{' '}
+              <strong dir="ltr" className="text-emerald-800">
+                {result.performanceRatio} ({Math.round(result.performanceRatio * 100)}%)
+              </strong>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-xs sm:text-sm text-right border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                  <th className="py-3 px-4 font-extrabold">نوع الخسارة (Loss Factor)</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">النسبة التقديرية</th>
+                  <th className="py-3 px-4 font-extrabold">المبرر الهندسي</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-slate-700">
+                <tr className="hover:bg-slate-50/70 transition-colors">
+                  <td className="py-3 px-4 font-bold text-slate-900">
+                    خسائر الحرارة (<span dir="ltr" className="font-mono-num text-xs text-slate-600">Temperature Losses</span>)
+                  </td>
+                  <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-bold text-rose-700 text-right whitespace-nowrap">
+                    6% - 8%
+                  </td>
+                  <td className="py-3 px-4 leading-relaxed">
+                    معامل حرارة الألواح (<span dir="ltr" className="font-mono-num font-semibold">-0.35%/°C</span>) وارتفاع درجات الحرارة صيفاً في الأردن.
+                  </td>
+                </tr>
+
+                <tr className="hover:bg-slate-50/70 transition-colors">
+                  <td className="py-3 px-4 font-bold text-slate-900">
+                    خسائر الغبار والأوساخ (<span dir="ltr" className="font-mono-num text-xs text-slate-600">Soiling Losses</span>)
+                  </td>
+                  <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-bold text-amber-800 text-right whitespace-nowrap">
+                    4% - 6%
+                  </td>
+                  <td className="py-3 px-4 leading-relaxed">
+                    طبيعة المناخ الجاف في الأردن وتراكم الغبار (يعتمد على موقع التنظيف).
+                  </td>
+                </tr>
+
+                <tr className="hover:bg-slate-50/70 transition-colors">
+                  <td className="py-3 px-4 font-bold text-slate-900">
+                    خسائر العاكس (<span dir="ltr" className="font-mono-num text-xs text-slate-600">Inverter Efficiency</span>)
+                  </td>
+                  <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-bold text-slate-900 text-right whitespace-nowrap">
+                    2% - 3%
+                  </td>
+                  <td className="py-3 px-4 leading-relaxed">
+                    كفاءة تحويل <span dir="ltr" className="font-mono-num">DC</span> إلى <span dir="ltr" className="font-mono-num">AC</span> (<span dir="ltr" className="font-mono-num font-semibold">Euro Efficiency ~97.5%</span>).
+                  </td>
+                </tr>
+
+                <tr className="hover:bg-slate-50/70 transition-colors">
+                  <td className="py-3 px-4 font-bold text-slate-900">
+                    خسائر الكابلات والتوصيلات (<span dir="ltr" className="font-mono-num text-xs text-slate-600">Wiring &amp; Connection</span>)
+                  </td>
+                  <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-bold text-slate-900 text-right whitespace-nowrap">
+                    1.5% - 2%
+                  </td>
+                  <td className="py-3 px-4 leading-relaxed">
+                    المقاومة الكهربائية في كابلات <span dir="ltr" className="font-mono-num">DC</span> و <span dir="ltr" className="font-mono-num">AC</span>.
+                  </td>
+                </tr>
+
+                <tr className="hover:bg-slate-50/70 transition-colors">
+                  <td className="py-3 px-4 font-bold text-slate-900">
+                    عدم التطابق والظل الجزئي (<span dir="ltr" className="font-mono-num text-xs text-slate-600">Mismatch &amp; Shading</span>)
+                  </td>
+                  <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-bold text-slate-900 text-right whitespace-nowrap">
+                    1% - 2%
+                  </td>
+                  <td className="py-3 px-4 leading-relaxed">
+                    فروقات طفيفة بين الألواح أو ظلال عابرة.
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr className="bg-slate-900 text-white border-t border-slate-800">
+                  <td className="py-3.5 px-4 font-extrabold">الإجمالي التقريبي للخسائر</td>
+                  <td dir="ltr" className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-amber-400 text-right whitespace-nowrap">
+                    ~22%
+                  </td>
+                  <td className="py-3.5 px-4 font-semibold text-emerald-300">
+                    مما يترك أداء فعلي بنسبة <span dir="ltr" className="font-mono-num font-extrabold">78%</span>.
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        {/* 3. Optimal Tilt Angles Table */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5 max-w-3xl">
+              <div className="flex items-center gap-2 text-slate-900">
+                <Compass className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <h3 className="font-display text-base sm:text-lg font-extrabold">
+                  3. زوايا الميل المثلى (<span dir="ltr" className="font-mono-num">Optimal Tilt Angles</span>)
+                </h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                تم احتساب الزوايا المثلى لزيادة الإنتاج السنوي بناءً على خط العرض الجغرافي (
+                <span dir="ltr" className="font-mono-num">Latitude</span>) لكل محافظة:
+              </p>
+            </div>
+            <div className="text-xs text-slate-600 font-mono-num tabular-nums">
+              محافظة {result.governorate.nameAr}:{' '}
+              <strong dir="ltr" className="text-slate-900">
+                {result.governorate.lat.toFixed(1)}° N · زاوية سنوية {result.tiltDeg}°
+              </strong>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-xs sm:text-sm text-right border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                  <th className="py-3 px-4 font-extrabold">المحافظة</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">خط العرض (Approx.)</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">زاوية الميل المثلى (سنوي)</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">الاتجاه الأمثل (Azimuth)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-slate-700">
+                {[
+                  {
+                    governoratesAr: 'إربد، جرش، عجلون (والمفرق)',
+                    ids: ['irbid', 'jerash', 'ajloun', 'mafraq'],
+                    latApprox: '32.5° N',
+                    optimalTiltRange: '30° - 32°',
+                    azimuthAr: '180° (جنوب حقيقي)',
+                  },
+                  {
+                    governoratesAr: 'عمان، الزرقاء، البلقاء، مادبا',
+                    ids: ['amman', 'zarqa', 'balqa', 'madaba'],
+                    latApprox: '32.0° N',
+                    optimalTiltRange: '28° - 30°',
+                    azimuthAr: '180° (جنوب حقيقي)',
+                  },
+                  {
+                    governoratesAr: 'الكرك، الطفيلة',
+                    ids: ['karak', 'tafilah'],
+                    latApprox: '31.0° N',
+                    optimalTiltRange: '26° - 28°',
+                    azimuthAr: '180° (جنوب حقيقي)',
+                  },
+                  {
+                    governoratesAr: 'معان، العقبة',
+                    ids: ['maan', 'aqaba'],
+                    latApprox: '30.0° N',
+                    optimalTiltRange: '24° - 26°',
+                    azimuthAr: '180° (جنوب حقيقي)',
+                  },
+                ].map((row) => {
+                  const isActiveRow = row.ids.includes(result.governorate.id);
+                  return (
+                    <tr
+                      key={row.governoratesAr}
+                      className={`transition-colors ${
+                        isActiveRow ? 'bg-amber-50/70' : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        {row.governoratesAr}
+                        {isActiveRow && (
+                          <span className="text-[11px] font-semibold text-amber-800 mr-2">
+                            (نطاق {result.governorate.nameAr})
+                          </span>
+                        )}
+                      </td>
+                      <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums text-slate-800 text-right whitespace-nowrap">
+                        {row.latApprox}
+                      </td>
+                      <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-extrabold text-emerald-800 text-right whitespace-nowrap">
+                        {row.optimalTiltRange}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">
+                        {row.azimuthAr}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-800 leading-relaxed">
+            <strong className="text-slate-900">ملاحظة هندسية:</strong>{' '}
+            في حال كان الهدف تعظيم الإنتاج الشتوي، يُفضّل زيادة الزاوية بمقدار{' '}
+            <strong dir="ltr" className="font-mono-num text-amber-800">
+              10° - 15°
+            </strong>{' '}
+            إذا كان هناك حاجة ومجال (مع التحقق من عدم تظليل الصفوف الخلفية ومقاومة أحمال الرياح).
+          </div>
+        </div>
+
+        {/* 4. Solar Irradiance Data (GHI & PSH Summary from PVGIS 5.3 - 10-Year Average) */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5 max-w-3xl">
+              <div className="flex items-center gap-2 text-slate-900">
+                <Sun className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <h3 className="font-display text-base sm:text-lg font-extrabold">
+                  4. بيانات الإشعاع الشمسي (<span dir="ltr" className="font-mono-num">Solar Irradiance Data</span>)
+                </h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                متوسط الإشعاع الأفقي العالمي (<span dir="ltr" className="font-mono-num font-bold">GHI</span>) ومتوسط ساعات الذروة (
+                <span dir="ltr" className="font-mono-num font-bold">PSH</span>) المستندة إلى{' '}
+                <strong dir="ltr" className="font-mono-num text-slate-900">PVGIS 5.3</strong> (متوسط 10 سنوات):
+              </p>
+            </div>
+            <div className="text-xs text-slate-600 font-mono-num tabular-nums">
+              قيمة موقعك ({result.governorate.nameAr}):{' '}
+              <strong dir="ltr" className="text-amber-800">
+                {formatJod(result.governorate.avgAnnualIrradianceKwhM2)} kWh/m² · {formatNumber(result.governorate.psh, 1)} PSH
+              </strong>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-xs sm:text-sm text-right border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                  <th className="py-3 px-4 font-extrabold">المحافظة</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">
+                    الإشعاع السنوي (<span dir="ltr" className="font-mono-num">kWh/m²/year</span>)
+                  </th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">متوسط PSH (ساعات/يوم)</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">التصنيف الإشعاعي</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-slate-700">
+                {[
+                  {
+                    id: 'aqaba',
+                    nameAr: 'العقبة',
+                    ghiRange: '2150 - 2200',
+                    pshRange: '5.9 - 6.0',
+                    ratingAr: 'ممتاز جداً',
+                    ratingTone: 'text-emerald-800',
+                  },
+                  {
+                    id: 'maan',
+                    nameAr: 'معان',
+                    ghiRange: '2050 - 2100',
+                    pshRange: '5.6 - 5.7',
+                    ratingAr: 'ممتاز',
+                    ratingTone: 'text-emerald-700',
+                  },
+                  {
+                    id: 'tafilah',
+                    nameAr: 'الطفيلة',
+                    ghiRange: '2000 - 2050',
+                    pshRange: '5.5',
+                    ratingAr: 'جيد جداً',
+                    ratingTone: 'text-amber-800',
+                  },
+                  {
+                    id: 'amman',
+                    nameAr: 'عمان',
+                    ghiRange: '1900 - 1950',
+                    pshRange: '5.2 - 5.3',
+                    ratingAr: 'جيد',
+                    ratingTone: 'text-slate-800',
+                  },
+                  {
+                    id: 'irbid',
+                    nameAr: 'إربد',
+                    ghiRange: '1850 - 1900',
+                    pshRange: '5.1 - 5.2',
+                    ratingAr: 'جيد',
+                    ratingTone: 'text-slate-800',
+                  },
+                ].map((row) => {
+                  const isActiveRow = result.governorate.id === row.id;
+                  return (
+                    <tr
+                      key={row.id}
+                      className={`transition-colors ${
+                        isActiveRow ? 'bg-amber-50/70' : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        {row.nameAr}
+                        {isActiveRow && (
+                          <span className="text-[11px] font-semibold text-amber-800 mr-2">
+                            (المحافظة المختارة)
+                          </span>
+                        )}
+                      </td>
+                      <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-bold text-slate-900 text-right whitespace-nowrap">
+                        {row.ghiRange}
+                      </td>
+                      <td dir="ltr" className="py-3 px-4 font-mono-num tabular-nums font-extrabold text-amber-800 text-right whitespace-nowrap">
+                        {row.pshRange}
+                      </td>
+                      <td className={`py-3 px-4 font-extrabold whitespace-nowrap ${row.ratingTone}`}>
+                        {row.ratingAr}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="text-xs text-slate-500">
+            للاطلاع على بيانات الإحداثيات والتفاصيل الشهرية لجميع محافظات المملكة الاثنتي عشرة، راجع{' '}
+            <strong className="text-slate-800">القسم الثاني: قاعدة بيانات المحافظات الـ 12</strong> أدناه.
+          </p>
+        </div>
+
         {/* 1B. Full Core Engineering & Financial Equations (أ - د) */}
         <EngineeringEquationsBreakdown
           monthlyKwh={result.monthlyKwh}
@@ -281,14 +664,15 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           />
         </div>
 
-        {/* القسم الثالث: المواصفات الفنية المعتمدة */}
+        {/* دليل السوق الأردني والمعدات (مرجع تقني وتجاري) */}
         <div className="pt-2 space-y-4">
           <div className="border-b border-slate-200 pb-2">
-            <span className="text-xs font-extrabold text-amber-700">القسم الثالث</span>
+            <span className="text-xs font-extrabold text-amber-700">القسم الثالث · مرجع تقني وتجاري</span>
             <h2 className="font-display text-xl font-extrabold text-slate-900">
-              المواصفات الفنية المعتمدة للمعدات والحماية
+              دليل السوق الأردني والمعدات المعتمدة (مؤشر Q4 2026 · Tier 1 · Datasheet)
             </h2>
           </div>
+          <JordanMarketGuideSection />
           <EquipmentSpecsAndProtection
             systemSizeKwp={result.systemSizeKwp}
             panelCount={result.panelCount}
@@ -302,14 +686,15 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           />
         </div>
 
-        {/* القسم الرابع: اشتراطات الشركات الثلاث */}
+        {/* إجراءات الربط والترخيص في الأردن (دليل إجرائي) */}
         <div className="pt-2 space-y-4">
           <div className="border-b border-slate-200 pb-2">
-            <span className="text-xs font-extrabold text-amber-700">القسم الرابع</span>
+            <span className="text-xs font-extrabold text-amber-700">القسم الرابع · دليل إجرائي</span>
             <h2 className="font-display text-xl font-extrabold text-slate-900">
-              اشتراطات الربط على الشبكة للشركات الثلاث (JEPCO · IDECO · EDCO)
+              إجراءات الربط والترخيص في الأردن واشتراطات الشركات الثلاث (JEPCO · IDECO · EDCO)
             </h2>
           </div>
+          <JordanLicensingProcedureSection selectedUtilityId={result.utility.id} />
           <UtilityConstraintsComparison
             selectedUtilityId={result.utility.id}
             systemSizeKwp={result.systemSizeKwp}

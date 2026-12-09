@@ -1455,8 +1455,14 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                           {result.electricalDesign.totalStringVocColdV}V / {result.electricalDesign.inverterMaxDcLimitV}V
                         </div>
                         <div className="text-[11px] text-slate-600 mt-0.5">
-                          Voc للوح شتاءً: {result.electricalDesign.vocColdPerPanel}V · هامش أمان{' '}
-                          {result.electricalDesign.vocSafetyMarginPct}%
+                          Voc للوح شتاءً: {result.electricalDesign.vocMaxPerPanelV}V · الحد الأقصى الآمن:{' '}
+                          <strong className="font-mono-num">
+                            {result.electricalDesign.maxSafePanelsPerString} ألواح/سلسلة
+                          </strong>{' '}
+                          · هامش أمان {result.electricalDesign.vocSafetyMarginPct}%
+                        </div>
+                        <div dir="ltr" className="font-mono-num text-[10px] text-slate-500 mt-1 text-right">
+                          Voc_max = {result.electricalDesign.vocColdFormulaBreakdownAr}
                         </div>
                       </div>
 
