@@ -1,6 +1,7 @@
 import React from 'react';
 import { Calculator, Coins, Layers, Sun, TrendingUp } from 'lucide-react';
 import { formatJod, formatNumber } from '../utils/calculatorEngine';
+import { AccordionCard } from './AccordionCard';
 
 export interface EngineeringEquationsProps {
   monthlyKwh: number;
@@ -108,7 +109,7 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
           </h3>
         </div>
         <span className="text-[11px] font-mono-num text-slate-500">
-          تطبيق مباشر على أرقام منظومتك الحالية
+          تطبيق مباشر على أرقام منظومتك · اضغط على أي معادلة للتفصيل
         </span>
       </div>
 
@@ -119,7 +120,8 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
             النموذج الفيزيائي لتقدير الإنتاج اليومي والطاقة السنوية (Mathematical Model)
           </span>
           <span className="font-mono-num text-slate-300 tabular-nums">
-            <span dir="ltr">H_sun = {formatNumber(psh, 1)} PSH (PVGIS 5.3)</span> · <span dir="ltr">PR = {performanceRatio}</span>
+            <span dir="ltr">H_sun = {formatNumber(psh, 1)} PSH (PVGIS 5.3)</span> ·{' '}
+            <span dir="ltr">PR = {performanceRatio}</span>
           </span>
         </div>
 
@@ -145,19 +147,20 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
         </div>
       </div>
 
-      <div className={`grid grid-cols-1 ${compact ? 'lg:grid-cols-2' : 'md:grid-cols-2'} gap-4`}>
-        {/* أ) معادلة حساب حجم النظام */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-amber-800 flex items-center gap-1.5">
-              <Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>أ) معادلة حساب حجم النظام</span>
+      {/* Collapsible Equations A - D */}
+      <div className="space-y-3">
+        <AccordionCard
+          defaultOpen={!compact}
+          icon={<Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="أ) معادلة حساب حجم النظام (System Sizing)"
+          subtitle={
+            <span dir="ltr" className="font-mono-num">
+              P_system = (E_daily × SF) / (PSH × PR)
             </span>
-            <span className="font-mono-num text-xs font-bold text-slate-900">
-              {formatNumber(systemSizeKwp, 1)} kWp
-            </span>
-          </div>
-
+          }
+          meta={`${formatNumber(systemSizeKwp, 1)} kWp`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div
             dir="ltr"
             className="bg-slate-900 text-amber-300 font-mono-num text-xs sm:text-sm font-extrabold rounded-xl p-3 text-center"
@@ -165,21 +168,25 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
             P_system = (E_daily × SF) / (PSH × PR)
           </div>
 
-          <ul className="text-xs text-slate-700 space-y-1 leading-relaxed">
+          <ul className="text-xs text-slate-700 space-y-1.5 leading-relaxed">
             <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">P_system:</strong> قدرة النظام بالكيلوواط (<strong className="font-mono-num text-emerald-700">{formatNumber(systemSizeKwp, 1)} kWp</strong>).
+              <strong dir="ltr" className="font-mono-num text-slate-900">P_system:</strong> قدرة النظام بالكيلوواط (
+              <strong className="font-mono-num text-emerald-700">{formatNumber(systemSizeKwp, 1)} kWp</strong>).
             </li>
             <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">E_daily:</strong> الاستهلاك اليومي = {formatJod(monthlyKwh)} ÷ 30 = <strong className="font-mono-num">{eDailyTotal} kWh</strong> (المستهدف للتغطية {coverageTargetPct}%: {eDailyTarget} kWh).
+              <strong dir="ltr" className="font-mono-num text-slate-900">E_daily:</strong> الاستهلاك اليومي ={' '}
+              {formatJod(monthlyKwh)} ÷ 30 = <strong className="font-mono-num">{eDailyTotal} kWh</strong> (المستهدف{' '}
+              {coverageTargetPct}%: {eDailyTarget} kWh).
             </li>
             <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">SF:</strong> عامل الأمان (Safety Factor) عادة <strong className="font-mono-num">1.1 – 1.2</strong> لتعويض التدهور وتقلبات الطقس.
+              <strong dir="ltr" className="font-mono-num text-slate-900">SF:</strong> عامل الأمان (Safety Factor) عادة{' '}
+              <strong className="font-mono-num">1.1 – 1.2</strong> لتعويض التدهور وتقلبات الطقس.
             </li>
             <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">PSH:</strong> ساعات الذروة الشمسية (Peak Sun Hours) = <strong className="font-mono-num">{formatNumber(psh, 1)} ساعة/يوم</strong>.
-            </li>
-            <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">PR:</strong> نسبة الأداء (Performance Ratio) عادة <strong className="font-mono-num">0.75 – 0.85</strong> (الحالي: <strong className="font-mono-num">{performanceRatio}</strong>).
+              <strong dir="ltr" className="font-mono-num text-slate-900">PSH:</strong> ساعات الذروة الشمسية ={' '}
+              <strong className="font-mono-num">{formatNumber(psh, 1)} ساعة/يوم</strong> ·{' '}
+              <strong dir="ltr" className="font-mono-num text-slate-900">PR:</strong> نسبة الأداء ={' '}
+              <strong className="font-mono-num">{performanceRatio}</strong>.
             </li>
           </ul>
 
@@ -187,22 +194,23 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
             dir="ltr"
             className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-mono-num text-[11px] text-slate-800 text-center"
           >
-            ({eDailyTarget} × {nominalSf}) / ({formatNumber(psh, 1)} × {performanceRatio}) = {standardDesignKwp} kWp → المعتمد {formatNumber(systemSizeKwp, 1)} kWp
+            ({eDailyTarget} × {nominalSf}) / ({formatNumber(psh, 1)} × {performanceRatio}) = {standardDesignKwp} kWp →
+            المعتمد {formatNumber(systemSizeKwp, 1)} kWp
           </div>
-        </div>
+        </AccordionCard>
 
-        {/* ب) معادلة عدد الألواح */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-amber-800 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>ب) معادلة عدد الألواح</span>
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Layers className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="ب) معادلة عدد الألواح (Panel Count)"
+          subtitle={
+            <span dir="ltr" className="font-mono-num">
+              N_panels = (P_system × 1000) / P_panel
             </span>
-            <span className="font-mono-num text-xs font-bold text-slate-900">
-              {panelCount} لوح ({panelWattage}W)
-            </span>
-          </div>
-
+          }
+          meta={`${panelCount} لوح (${panelWattage}W)`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div
             dir="ltr"
             className="bg-slate-900 text-amber-300 font-mono-num text-xs sm:text-sm font-extrabold rounded-xl p-3 text-center"
@@ -212,13 +220,13 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
 
           <ul className="text-xs text-slate-700 space-y-1.5 leading-relaxed">
             <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">N_panels:</strong> عدد الألواح الشمسية المطلوبة (<strong className="font-mono-num text-emerald-700">{panelCount} لوح</strong>، يُقرّب لأقرب عدد صحيح للأعلى).
+              <strong dir="ltr" className="font-mono-num text-slate-900">N_panels:</strong> عدد الألواح المطلوبة (
+              <strong className="font-mono-num text-emerald-700">{panelCount} لوح</strong>، يُقرّب لأقرب عدد صحيح للأعلى).
             </li>
             <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">P_system × 1000:</strong> تحويل قدرة النظام من كيلوواط إلى واط (<strong className="font-mono-num">{formatJod(systemSizeKwp * 1000)} W</strong>).
-            </li>
-            <li>
-              <strong dir="ltr" className="font-mono-num text-slate-900">P_panel:</strong> قدرة اللوح الواحد بالواط (مثلاً 450W، 550W، أو <strong className="font-mono-num">{panelWattage}W</strong> المختار).
+              <strong dir="ltr" className="font-mono-num text-slate-900">P_system × 1000:</strong> تحويل القدرة إلى واط (
+              <strong className="font-mono-num">{formatJod(systemSizeKwp * 1000)} W</strong>) مقسوماً على قدرة اللوح (
+              <strong className="font-mono-num">{panelWattage}W</strong>).
             </li>
           </ul>
 
@@ -228,28 +236,24 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
           >
             ({formatNumber(systemSizeKwp, 1)} × 1000) / {panelWattage} = {exactPanelCount} ≈ {panelCount} panels
           </div>
-        </div>
+        </AccordionCard>
 
-        {/* ج) معادلة التكلفة */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-amber-800 flex items-center gap-1.5">
-              <Coins className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>ج) معادلة التكلفة التقديرية</span>
-            </span>
-            <span className="font-mono-num text-xs font-bold text-slate-900">
-              {formatJod(totalCostJod)} د.أ
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Coins className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="ج) معادلة التكلفة التقديرية وتفصيل البنود"
+          subtitle="الألواح + العاكس + الهياكل + الكوابل والحماية + التركيب"
+          meta={`${formatJod(totalCostJod)} د.أ`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div
             dir="ltr"
             className="bg-slate-900 text-amber-300 font-mono-num text-[11px] sm:text-xs font-bold rounded-xl p-3 text-left leading-relaxed overflow-x-auto"
           >
-            <div>Total_Cost = (N_panels × Cost_per_panel)</div>
-            <div className="pl-4">+ (Inverter_Cost) + (Structure_Cost)</div>
-            <div className="pl-4">+ (Installation_Cost) + (Cabling_Accessories)</div>
-            {extrasJod > 0 && <div className="pl-4">+ (Batteries_&_Grid_Fees)</div>}
+            <div>
+              Total_Cost = (N_panels × Cost_per_panel) + (Inverter_Cost) + (Structure_Cost) + (Installation_Cost) +
+              (Cabling_Accessories){extrasJod > 0 ? ' + (Batteries_&_Grid_Fees)' : ''}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-700">
@@ -280,20 +284,20 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
               </div>
             )}
           </div>
-        </div>
+        </AccordionCard>
 
-        {/* د) معادلة العائد وفترة الاسترداد */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-amber-800 flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-              <span>د) معادلة العائد وفترة الاسترداد</span>
+        <AccordionCard
+          defaultOpen={false}
+          icon={<TrendingUp className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+          title="د) معادلة العائد وفترة الاسترداد (ROI & Payback)"
+          subtitle={
+            <span dir="ltr" className="font-mono-num">
+              Payback = Total_Cost / Annual_Savings · ROI = (Savings − O&amp;M) / Cost
             </span>
-            <span className="font-mono-num text-xs font-bold text-emerald-700">
-              {formatNumber(calculatedPayback, 1)} سنة · ROI {annualNetRoiPct}%/سنة
-            </span>
-          </div>
-
+          }
+          meta={`${formatNumber(calculatedPayback, 1)} سنة · ROI ${annualNetRoiPct}%/سنة`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div
             dir="ltr"
             className="bg-slate-900 text-emerald-300 font-mono-num text-[11px] sm:text-xs font-bold rounded-xl p-3 text-left leading-relaxed space-y-1 overflow-x-auto"
@@ -332,7 +336,7 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
               )}
             </li>
           </ul>
-        </div>
+        </AccordionCard>
       </div>
     </div>
   );

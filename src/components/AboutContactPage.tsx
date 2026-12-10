@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react';
+import { AccordionCard } from './AccordionCard';
 
 interface AboutContactPageProps {
   onBackHome: () => void;
@@ -27,7 +28,7 @@ export const AboutContactPage: React.FC<AboutContactPageProps> = ({
 }) => {
   return (
     <section dir="rtl" className="py-10 sm:py-14 bg-slate-50 min-h-[75vh]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
         {/* Breadcrumb */}
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 pb-4 border-b border-slate-200">
           <button
@@ -179,11 +180,14 @@ export const AboutContactPage: React.FC<AboutContactPageProps> = ({
           </div>
         </div>
 
-        {/* How the Platform Works */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-          <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-            كيف تعمل المنصة؟
-          </h2>
+        {/* How the Platform Works (Accordion) */}
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Calculator className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="كيف تعمل المنصة وخطوات الاستشارة الهندسية؟"
+          subtitle="من اختيار المحافظة وحساب السعة وحتى مراجعة عروض الشركات أو الزيارة الميدانية"
+          meta="3 خطوات"
+        >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-start gap-3">
               <MapPin className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
@@ -213,16 +217,21 @@ export const AboutContactPage: React.FC<AboutContactPageProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* Formal Engineering Disclaimer */}
-        <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 flex items-start gap-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
-          <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-          <p>
-            <strong className="text-slate-900">تنويه هندسي:</strong>{' '}
-            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
+        <AccordionCard
+          defaultOpen={false}
+          icon={<ShieldCheck className="w-4 h-4 text-amber-700" aria-hidden="true" />}
+          title="التنويه الهندسي وإخلاء المسؤولية"
+          subtitle="نطاق الاعتمادية لبيانات الإشعاع (PVGIS 5.3) وضرورة الكشف الميداني قبل التنفيذ"
+          meta="مرجعي"
+          className="border-amber-200"
+        >
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
           </p>
-        </div>
+        </AccordionCard>
       </div>
     </section>
   );

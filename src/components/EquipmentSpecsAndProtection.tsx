@@ -1,6 +1,7 @@
 import React from 'react';
 import { Cpu, Flame, Layers, ShieldAlert, Sun, Wrench } from 'lucide-react';
 import { formatNumber } from '../utils/calculatorEngine';
+import { AccordionCard } from './AccordionCard';
 
 interface EquipmentSpecsAndProtectionProps {
   systemSizeKwp: number;
@@ -51,19 +52,16 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
         </span>
       </div>
 
-      <div className={`grid grid-cols-1 ${compact ? 'lg:grid-cols-2' : 'md:grid-cols-2'} gap-4`}>
+      <div className="space-y-3">
         {/* 1. الألواح الشمسية */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>1. الألواح الشمسية (PV Modules)</span>
-            </span>
-            <span className="font-mono-num text-xs font-bold text-emerald-700">
-              {panelCount} × {panelWattage}W
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={!compact}
+          icon={<Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="1. الألواح الشمسية (PV Modules)"
+          subtitle="Mono PERC Half-Cell / TOPCon · كفاءة ≥ 20.5% · ضمان أداء 25 سنة"
+          meta={`${panelCount} × ${panelWattage}W`}
+          contentClassName="p-4 sm:p-5"
+        >
           <ul className="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">النوع والتقنية:</span>
@@ -108,20 +106,17 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
               </strong>
             </li>
           </ul>
-        </div>
+        </AccordionCard>
 
         {/* 2. العواكس (Inverters) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>2. العواكس الكهربائية (Inverters)</span>
-            </span>
-            <span dir="ltr" className="font-mono-num text-xs font-bold text-slate-900">
-              {inverterCapacityKw} kW · IP65
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Cpu className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="2. العواكس الكهربائية (Inverters)"
+          subtitle={recommendedInverterTypeAr}
+          meta={`${inverterCapacityKw} kW · ≥ 98% · IP65`}
+          contentClassName="p-4 sm:p-5"
+        >
           <ul className="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">النوع الموصى به:</span>
@@ -152,20 +147,17 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
               </strong>
             </li>
           </ul>
-        </div>
+        </AccordionCard>
 
         {/* 3. الهياكل التركيبية */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>3. الهياكل التركيبية (Mounting Structures)</span>
-            </span>
-            <span dir="ltr" className="font-mono-num text-xs font-bold text-slate-700">
-              {effectiveWindLimitKmh} km/h · ASCE 7
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Layers className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="3. الهياكل التركيبية (Mounting Structures)"
+          subtitle={`ألومنيوم 6005-T5 أو مجلفن · براغي ${fastenerGrade} · زاوية ${tiltDeg}°`}
+          meta={`${effectiveWindLimitKmh} km/h · ASCE 7`}
+          contentClassName="p-4 sm:p-5"
+        >
           <ul className="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">المادة والسماكة القياسية:</span>
@@ -198,18 +190,17 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
               </strong>
             </li>
           </ul>
-        </div>
+        </AccordionCard>
 
         {/* 4. الكابلات والحماية والسلامة من الحرائق */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 text-rose-700" aria-hidden="true" />
-              <span>4. الكابلات والحماية والسلامة الكهربائية</span>
-            </span>
-            <span className="text-[11px] font-bold text-rose-700">إلزامي لاعتماد التوزيع</span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={false}
+          icon={<ShieldAlert className="w-4 h-4 text-rose-700" aria-hidden="true" />}
+          title="4. الكابلات والحماية والسلامة الكهربائية"
+          subtitle="قواطع DC/AC مخصصة · مانع صواعق SPD Type II · نظام تأريض نحاسي"
+          meta="SPD Type II · ≤ 10 Ω"
+          contentClassName="p-4 sm:p-5"
+        >
           <ul className="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">كابلات التيار المستمر (DC):</span>
@@ -251,7 +242,7 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
               </span>
             </li>
           </ul>
-        </div>
+        </AccordionCard>
       </div>
     </div>
   );

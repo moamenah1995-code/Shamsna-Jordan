@@ -1,16 +1,17 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { SITE_SERVICES, SiteServiceId } from '../data/siteServices';
+import {
+  AudienceTrack,
+  SITE_SERVICES,
+  SiteServiceId,
+  getServicesByAudience,
+} from '../data/siteServices';
 import { CalculatorInput, FullSolarFeasibilityResult } from '../utils/calculatorEngine';
 import { DistributionGuideSection } from './DistributionGuideSection';
 import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
 import { FaqSection } from './FaqSection';
-import {
-  GovernorateIrradianceChart,
-  RealSolarSystemsShowcase,
-  TypicalRoiTrajectoryChart,
-} from './RedistributedVisuals';
+import { RealSolarSystemsShowcase } from './RedistributedVisuals';
 import { CalculatorResultTab, SolarCalculator } from './SolarCalculator';
 import { SolarNewsSection } from './SolarNewsSection';
 import { SolarPdfReport } from './SolarPdfReport';
@@ -33,7 +34,7 @@ const MethodologyPage = lazy(() =>
 interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
   onSelectService: (id: SiteServiceId) => void;
-  onBackToServices: () => void;
+  onBackToServices: (track?: AudienceTrack) => void;
   onBackToSections: () => void;
   onBackHome: () => void;
   input: CalculatorInput;
@@ -60,7 +61,6 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
   serviceId,
   onSelectService,
   onBackToServices,
-  onBackToSections,
   onBackHome,
   input,
   onChangeInput,
@@ -74,72 +74,66 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
   reportClientName,
 }) => {
   const activeMeta = SITE_SERVICES.find((s) => s.id === serviceId) ?? SITE_SERVICES[0];
+  const [reportViewTab, setReportViewTab] = useState<'overview' | 'full_a4'>('overview');
+
+  const visitorItems = getServicesByAudience('visitor');
+  const engineerItems = getServicesByAudience('engineer');
 
   return (
     <div dir="rtl" className="bg-slate-50 min-h-[70vh]">
-      {/* Section Header & Horizontal Switcher */}
+      {/* Compact Breadcrumb & Grouped Service Switcher */}
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <button
-                type="button"
-                onClick={onBackToServices}
-                className="inline-flex items-center gap-1.5 font-bold text-slate-900 hover:text-amber-700 transition-colors cursor-pointer"
-              >
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>العودة إلى خدمات الموقع</span>
-              </button>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <button
-                type="button"
-                onClick={onBackToSections}
-                className="hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                أقسام الموقع
-              </button>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <button
-                type="button"
-                onClick={onBackHome}
-                className="hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                الصفحة الرئيسية
-              </button>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span className="font-semibold text-amber-700">
-                {activeMeta.orderLabel}. {activeMeta.shortLabelAr}
-              </span>
-            </div>
-
-            <span className="text-xs text-slate-500 hidden sm:inline">
-              {activeMeta.capabilitiesLineAr}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <button
+              type="button"
+              onClick={() => onBackToServices(activeMeta.audienceTrack)}
+              className="inline-flex items-center gap-1.5 font-bold text-slate-900 hover:text-amber-700 transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{activeMeta.audienceLabelAr}</span>
+            </button>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
             </span>
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              الرئيسية
+            </button>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span className="font-bold text-amber-700">{activeMeta.shortLabelAr}</span>
           </div>
 
-          {/* Single-line horizontal switcher between services */}
-          <div
-            role="navigation"
-            aria-label="التبديل بين أقسام الموقع"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1"
-          >
-            {SITE_SERVICES.map((item) => {
-              const isSelected = item.id === serviceId;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectService(item.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                  }`}
-                >
-                  {item.orderLabel}. {item.shortLabelAr}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            <label htmlFor="quick-service-switcher" className="text-xs text-slate-500 hidden sm:inline">
+              الانتقال السريع:
+            </label>
+            <select
+              id="quick-service-switcher"
+              value={serviceId}
+              onChange={(e) => onSelectService(e.target.value as SiteServiceId)}
+              className="px-3 py-1.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <optgroup label="للزوار وأصحاب المنازل">
+                {visitorItems.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.shortLabelAr}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="للمهندسين والمختصين">
+                {engineerItems.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.shortLabelAr}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
           </div>
         </div>
       </div>
@@ -163,7 +157,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
 
         {serviceId === 'pro-calculator' && (
           <Suspense fallback={<SectionFallback />}>
-            <StandaloneSolarCalculatorPage onBackHome={onBackToServices} />
+            <StandaloneSolarCalculatorPage onBackHome={() => onBackToServices('engineer')} />
           </Suspense>
         )}
 
@@ -175,7 +169,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               result={result}
               onOpenLeadModal={onOpenLeadModal}
               onOpenReportModal={onOpenReportModal}
-              onBackHome={onBackToServices}
+              onBackHome={() => onBackToServices('engineer')}
             />
           </Suspense>
         )}
@@ -188,12 +182,49 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         )}
 
         {serviceId === 'report' && (
-          <div>
-            <EngineeringReportSection
-              result={result}
-              onOpenReportModal={onOpenReportModal}
-            />
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+            <div
+              role="tablist"
+              aria-label="عرض التقرير الهندسي"
+              className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-2xl"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reportViewTab === 'overview'}
+                onClick={() => setReportViewTab('overview')}
+                className={`flex-1 min-w-[180px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  reportViewTab === 'overview'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                1. ملخص التقرير ومعايير الجودة
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reportViewTab === 'full_a4'}
+                onClick={() => setReportViewTab('full_a4')}
+                className={`flex-1 min-w-[180px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  reportViewTab === 'full_a4'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                2. معاينة صفحات التقرير السبعة (A4 PDF)
+              </button>
+            </div>
+
+            {reportViewTab === 'overview' ? (
+              <>
+                <EngineeringReportSection
+                  result={result}
+                  onOpenReportModal={onOpenReportModal}
+                />
+                <EngineeringTrustSection onOpenReportModal={onOpenReportModal} />
+              </>
+            ) : (
               <SolarPdfReport
                 input={input}
                 result={result}
@@ -202,20 +233,16 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
                 isUnlocked={isReportUnlocked}
                 onRequestUnlock={onOpenReportModal}
               />
-            </div>
-            <EngineeringTrustSection onOpenReportModal={onOpenReportModal} />
+            )}
           </div>
         )}
 
         {serviceId === 'distribution' && (
-          <>
-            <DistributionGuideSection
-              selectedGovernorateId={input.governorateId}
-              onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
-              onNavigateSeoPath={onNavigateSeoPath}
-            />
-            <GovernorateIrradianceChart />
-          </>
+          <DistributionGuideSection
+            selectedGovernorateId={input.governorateId}
+            onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
+            onNavigateSeoPath={onNavigateSeoPath}
+          />
         )}
 
         {serviceId === 'news' && <SolarNewsSection />}
@@ -229,7 +256,6 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               result={result}
               onOpenCalculator={() => onSelectService('calculator')}
             />
-            <TypicalRoiTrajectoryChart />
           </Suspense>
         )}
       </div>

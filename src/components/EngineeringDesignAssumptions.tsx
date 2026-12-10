@@ -15,6 +15,7 @@ import {
   JORDAN_AZIMUTH_PRESETS,
 } from '../utils/engineeringAssumptions';
 import { TemperatureCoefficientSummerChart } from './TemperatureCoefficientSummerChart';
+import { AccordionCard } from './AccordionCard';
 
 export interface EngineeringAssumptionsChangePatch {
   tiltDeg?: number;
@@ -488,67 +489,62 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
             }
             activeTempCoeffPctPerC={assumptions.panelTempCoeffPmaxPctPerC}
           />
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-                  متوسط درجات الحرارة وزاوية الميل المثلى في محافظات الأردن الـ 12
-                </h4>
-                <p className="text-xs text-slate-500">
-                  القاعدة: زاوية الميل = خط العرض ± 10° · معامل الحرارة القياسي {assumptions.panelTempCoeffPmaxPctPerC}% لكل °C فوق 25°C
-                </p>
-              </div>
+          <AccordionCard
+            defaultOpen={false}
+            icon={<Thermometer className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+            title="جدول درجات الحرارة وزاوية الميل المثلى في محافظات الأردن الـ 12"
+            subtitle={`القاعدة: زاوية الميل = خط العرض ± 10° · معامل الحرارة ${assumptions.panelTempCoeffPmaxPctPerC}% لكل °C فوق 25°C`}
+            meta="12 محافظة"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <th className="py-2.5 px-3 font-bold">المحافظة</th>
+                    <th className="py-2.5 px-3 font-bold">خط العرض</th>
+                    <th className="py-2.5 px-3 font-bold">الميل الأمثل (Lat ± 10°)</th>
+                    <th className="py-2.5 px-3 font-bold">متوسط المحيطة</th>
+                    <th className="py-2.5 px-3 font-bold">خلية نهارية</th>
+                    <th className="py-2.5 px-3 font-bold">ذروة الصيف</th>
+                    <th className="py-2.5 px-3 font-bold">فقد الحرارة السنوي</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {JORDAN_GOVERNORATES.map((g) => {
+                    const thermalLoss = (
+                      Math.abs(assumptions.panelTempCoeffPmaxPctPerC) *
+                      Math.max(0, g.avgDaytimeCellTempC - 25)
+                    ).toFixed(1);
+                    const minRange = Math.max(15, Math.round(g.lat - 7));
+                    const maxRange = Math.min(42, Math.round(g.lat + 3));
+                    return (
+                      <tr key={g.id} className="hover:bg-slate-50/70">
+                        <td className="py-2 px-3 font-bold text-slate-900">{g.nameAr}</td>
+                        <td dir="ltr" className="py-2 px-3 font-mono-num text-slate-700 text-right">
+                          {g.lat.toFixed(2)}°N
+                        </td>
+                        <td dir="ltr" className="py-2 px-3 font-mono-num font-bold text-emerald-800 text-right">
+                          {g.optimalTiltDeg}° ({minRange}°–{maxRange}°)
+                        </td>
+                        <td dir="ltr" className="py-2 px-3 font-mono-num text-slate-700 text-right">
+                          {g.avgAnnualAmbientTempC}°C
+                        </td>
+                        <td dir="ltr" className="py-2 px-3 font-mono-num text-slate-700 text-right">
+                          {g.avgDaytimeCellTempC}°C
+                        </td>
+                        <td dir="ltr" className="py-2 px-3 font-mono-num text-amber-800 text-right">
+                          {g.summerMaxTempC}°C
+                        </td>
+                        <td dir="ltr" className="py-2 px-3 font-mono-num font-bold text-rose-700 text-right">
+                          -{thermalLoss}%
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-right border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="py-2.5 px-3 font-bold">المحافظة</th>
-                  <th className="py-2.5 px-3 font-bold">خط العرض</th>
-                  <th className="py-2.5 px-3 font-bold">الميل الأمثل (Lat ± 10°)</th>
-                  <th className="py-2.5 px-3 font-bold">متوسط المحيطة</th>
-                  <th className="py-2.5 px-3 font-bold">خلية نهارية</th>
-                  <th className="py-2.5 px-3 font-bold">ذروة الصيف</th>
-                  <th className="py-2.5 px-3 font-bold">فقد الحرارة السنوي</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {JORDAN_GOVERNORATES.map((g) => {
-                  const thermalLoss = (
-                    Math.abs(assumptions.panelTempCoeffPmaxPctPerC) *
-                    Math.max(0, g.avgDaytimeCellTempC - 25)
-                  ).toFixed(1);
-                  const minRange = Math.max(15, Math.round(g.lat - 7));
-                  const maxRange = Math.min(42, Math.round(g.lat + 3));
-                  return (
-                    <tr key={g.id} className="hover:bg-slate-50/70">
-                      <td className="py-2 px-3 font-bold text-slate-900">{g.nameAr}</td>
-                      <td dir="ltr" className="py-2 px-3 font-mono-num text-slate-700 text-right">
-                        {g.lat.toFixed(2)}°N
-                      </td>
-                      <td dir="ltr" className="py-2 px-3 font-mono-num font-bold text-emerald-800 text-right">
-                        {g.optimalTiltDeg}° ({minRange}°–{maxRange}°)
-                      </td>
-                      <td dir="ltr" className="py-2 px-3 font-mono-num text-slate-700 text-right">
-                        {g.avgAnnualAmbientTempC}°C
-                      </td>
-                      <td dir="ltr" className="py-2 px-3 font-mono-num text-slate-700 text-right">
-                        {g.avgDaytimeCellTempC}°C
-                      </td>
-                      <td dir="ltr" className="py-2 px-3 font-mono-num text-amber-800 text-right">
-                        {g.summerMaxTempC}°C
-                      </td>
-                      <td dir="ltr" className="py-2 px-3 font-mono-num font-bold text-rose-700 text-right">
-                        -{thermalLoss}%
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          </AccordionCard>
         </div>
       )}
     </div>

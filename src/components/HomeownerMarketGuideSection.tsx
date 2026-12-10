@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ShieldCheck,
 } from 'lucide-react';
+import { AccordionCard } from './AccordionCard';
 
 interface HomeownerMarketGuideSectionProps {
   onOpenCalculator?: () => void;
@@ -68,7 +69,7 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
   compact = false,
 }) => {
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-4" dir="rtl">
       {/* 1. كم يكلف النظام الشمسي في الأردن؟ */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -98,7 +99,9 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
           <span dir="ltr" className="font-mono-num font-bold">On-Grid</span>) شاملة التركيب والضمان والربط الرسمي:
         </p>
 
-        <div className={`grid grid-cols-1 ${compact ? 'md:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-4`}>
+        <div
+          className={`grid grid-cols-1 ${compact ? 'md:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-4`}
+        >
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
             <div className="text-xs font-bold text-slate-500">الأنظمة المنزلية (3 – 5 كيلوواط)</div>
             <div dir="ltr" className="font-mono-num tabular-nums text-lg font-extrabold text-amber-800">
@@ -134,20 +137,13 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
       </div>
 
       {/* 2. دليل الجودة المبسط */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-            <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>دليل الجودة المبسط</span>
-          </div>
-          <h3 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-            3 مؤشرات بسيطة لضمان جودة نظامك
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-600">
-            لا تحتاج أن تكون مهندساً لتختار الأفضل؛ فقط تأكد من وجود هذه الأرقام والمواصفات في عرض السعر:
-          </p>
-        </div>
-
+      <AccordionCard
+        defaultOpen={false}
+        icon={<ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+        title="دليل الجودة المبسط: 3 مؤشرات بسيطة لضمان جودة نظامك"
+        subtitle="تأكد من تصنيف Tier 1، معامل الحرارة، وضمان الأداء الخطي في عرض السعر"
+        meta="3 مؤشرات فحص"
+      >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {QUALITY_INDICATORS.map((item) => (
             <div
@@ -167,20 +163,16 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
             </div>
           ))}
         </div>
-      </div>
+      </AccordionCard>
 
       {/* 3. خطوات الترخيص والربط (4 خطوات مبسطة) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-700">
-            <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>خطوات الترخيص والربط المبسطة</span>
-          </div>
-          <h3 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-            كيف تحصل على نظام شمسي قانوني ومعتمد؟ (4 خطوات)
-          </h3>
-        </div>
-
+      <AccordionCard
+        defaultOpen={false}
+        icon={<ClipboardCheck className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+        title="خطوات الترخيص والربط المبسطة (كيف تحصل على نظام قانوني؟)"
+        subtitle="من الاستشارة الميدانية وتقديم الطلب وحتى تركيب العداد الذكي ثنائي الاتجاه"
+        meta="4 خطوات مبسطة"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {LEGAL_STEPS.map((st) => (
             <div
@@ -193,14 +185,12 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
                 </span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
               </div>
-              <div className="font-display text-sm font-extrabold text-slate-900">
-                {st.titleAr}
-              </div>
+              <div className="font-display text-sm font-extrabold text-slate-900">{st.titleAr}</div>
               <p className="text-xs text-slate-600 leading-relaxed">{st.descAr}</p>
             </div>
           ))}
         </div>
-      </div>
+      </AccordionCard>
     </div>
   );
 };

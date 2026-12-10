@@ -9,14 +9,14 @@ import {
 } from 'lucide-react';
 import { GOVERNORATES_SEO } from '../data/governoratesSeoData';
 import { SYSTEM_COST_SEO_PAGES } from '../data/seoPages';
-import type { SiteServiceId } from '../data/siteServices';
+import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
 
 export interface FooterProps {
   onOpenLeadModal?: () => void;
   onOpenReportModal?: () => void;
   onNavigateSeoPath?: (path: string) => void;
   onNavigateSections?: () => void;
-  onNavigateServices?: () => void;
+  onNavigateServices?: (track?: AudienceTrack) => void;
   onNavigateServiceSection?: (serviceId: SiteServiceId) => void;
   isPremiumUnlocked?: boolean;
   compactHome?: boolean;
@@ -258,121 +258,159 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          <div className="pt-2 border-t border-slate-800 space-y-2">
-            <h4 className="font-display text-xs font-bold text-slate-200">
-              أدلة التكلفة حسب السعة:
-            </h4>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
-              {SYSTEM_COST_SEO_PAGES.map((page) => (
+          <div className="pt-2 border-t border-slate-800 space-y-3">
+            <div className="space-y-1.5">
+              <h4 className="font-display text-xs font-bold text-amber-400">
+                أدلة التكلفة ومسار الزوار وأصحاب المنازل:
+              </h4>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                {SYSTEM_COST_SEO_PAGES.map((page) => (
+                  <Link
+                    key={page.path}
+                    to={page.path}
+                    onClick={() => {
+                      if (onNavigateSeoPath) onNavigateSeoPath(page.path);
+                    }}
+                    className="text-slate-400 hover:text-amber-400 transition-colors"
+                  >
+                    {page.navLabelAr}
+                  </Link>
+                ))}
                 <Link
-                  key={page.path}
-                  to={page.path}
-                  onClick={() => {
-                    if (onNavigateSeoPath) onNavigateSeoPath(page.path);
+                  to="/calculator"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('calculator');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  احسب نظامك
+                </Link>
+                <Link
+                  to="/bos-components"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('bos-components');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  القطع المناسبة
+                </Link>
+                <Link
+                  to="/install-guide"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  خطوات التركيب (4 مراحل)
+                </Link>
+                <Link
+                  to="/services?track=visitor"
+                  onClick={(e) => {
+                    if (onNavigateServices) {
+                      e.preventDefault();
+                      onNavigateServices('visitor');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  أدوات الزوار
+                </Link>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+              <h4 className="font-display text-xs font-bold text-slate-200">
+                بوابة المهندسين والمختصين:
+              </h4>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                <Link
+                  to="/engineer"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('engineer');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  نظام المهندس الشمسي
+                </Link>
+                <Link
+                  to="/pro-calculator"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('pro-calculator');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  الحاسبة المتطورة
+                </Link>
+                <Link
+                  to="/methodology"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('methodology');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  المرجع والمعادلات (PVGIS)
+                </Link>
+                <Link
+                  to="/services?track=engineer"
+                  onClick={(e) => {
+                    if (onNavigateServices) {
+                      e.preventDefault();
+                      onNavigateServices('engineer');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  جميع أدوات المهندسين
+                </Link>
+                <Link
+                  to="/sections"
+                  onClick={(e) => {
+                    if (onNavigateSections) {
+                      e.preventDefault();
+                      onNavigateSections();
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
                   }}
                   className="text-slate-400 hover:text-amber-400 transition-colors"
                 >
-                  {page.navLabelAr}
+                  أقسام الموقع
                 </Link>
-              ))}
-              <Link
-                to="/sections"
-                onClick={(e) => {
-                  if (onNavigateSections) {
-                    e.preventDefault();
-                    onNavigateSections();
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
-              >
-                أقسام الموقع
-              </Link>
-              <Link
-                to="/install-guide"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
-              >
-                تركيب النظام (مرشد مباشر)
-              </Link>
-              <Link
-                to="/services"
-                onClick={(e) => {
-                  if (onNavigateServices) {
-                    e.preventDefault();
-                    onNavigateServices();
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
-              >
-                خدمات الموقع
-              </Link>
-              <Link
-                to="/pro-calculator"
-                onClick={(e) => {
-                  if (onNavigateServiceSection) {
-                    e.preventDefault();
-                    onNavigateServiceSection('pro-calculator');
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-slate-300 hover:text-amber-400 transition-colors"
-              >
-                الحاسبة المتطورة المستقلة
-              </Link>
-              <Link
-                to="/engineer"
-                onClick={(e) => {
-                  if (onNavigateServiceSection) {
-                    e.preventDefault();
-                    onNavigateServiceSection('engineer');
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-slate-300 hover:text-amber-400 transition-colors"
-              >
-                نظام المهندس الشمسي
-              </Link>
-              <Link
-                to="/news"
-                onClick={(e) => {
-                  if (onNavigateServiceSection) {
-                    e.preventDefault();
-                    onNavigateServiceSection('news');
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-slate-300 hover:text-amber-400 transition-colors"
-              >
-                أخبار المهندس
-              </Link>
-              <Link
-                to="/methodology"
-                onClick={(e) => {
-                  if (onNavigateServiceSection) {
-                    e.preventDefault();
-                    onNavigateServiceSection('methodology');
-                  } else {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
-              >
-                كيف نحسب النتائج؟ (المعادلات)
-              </Link>
-              <Link
-                to="/about"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
-              >
-                من نحن واتصل بنا
-              </Link>
+                <Link
+                  to="/about"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  من نحن واتصل بنا
+                </Link>
+              </div>
             </div>
           </div>
         </div>

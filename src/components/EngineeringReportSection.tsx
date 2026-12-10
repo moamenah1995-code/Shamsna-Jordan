@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Compass, FileCheck2, FileSpreadsheet, Layers } from 'lucide-react';
 import reportPreviewImg from '../assets/images/report_engineering_preview_1795740566128.jpg';
 import { FullSolarFeasibilityResult, formatJod, formatNumber } from '../utils/calculatorEngine';
+import { AccordionCard } from './AccordionCard';
 
 interface EngineeringReportSectionProps {
   result: FullSolarFeasibilityResult;
@@ -36,7 +37,7 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
               </p>
 
               {/* Dynamic Preview Metrics for current calculation */}
-              <div className="grid grid-cols-3 gap-3 py-4 px-4 bg-slate-50 border border-slate-200 rounded-xl mb-6">
+              <div className="grid grid-cols-3 gap-3 py-4 px-4 bg-slate-50 border border-slate-200 rounded-xl mb-5">
                 <div>
                   <div className="text-xs text-slate-500">صافي القيمة الحالية (NPV)</div>
                   <div className="font-mono-num text-base sm:text-lg font-extrabold text-emerald-700 mt-0.5">
@@ -57,70 +58,80 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                 </div>
               </div>
 
-              {/* Report Deliverables */}
-              <ul className="space-y-3 text-sm text-slate-700 mb-6">
-                <li className="flex items-start gap-2.5">
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0 mt-1" aria-hidden="true" />
-                  <span>
-                    جدول تحليل الحساسية لـ 25 عاماً مع معامل تدهور كفاءة الألواح (0.5% سنوياً) وتأثير تغير التعرفة أو زيادة الاستهلاك مستقبلاً.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Compass className="w-4 h-4 text-amber-600 shrink-0 mt-1" aria-hidden="true" />
-                  <span>
-                    توصية زاوية الميل المثلى في {result.governorate.nameAr} ({result.governorate.optimalTiltDeg}° من أصل 28°–31° جنوباً) وتأثير الانحراف الأفقي (Azimuth) على الإنتاجية.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Layers className="w-4 h-4 text-slate-700 shrink-0 mt-1" aria-hidden="true" />
-                  <span>
-                    مقارنة فنية محايدة بين ألواح N-Type TOPCon الثنائية الوجه والعاكسات المعتمدة في السوق الأردني.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <FileCheck2 className="w-4 h-4 text-emerald-700 shrink-0 mt-1" aria-hidden="true" />
-                  <span>
-                    قائمة التحقق الكاملة لمتطلبات الربط والعداد ثنائي الاتجاه مع {result.utility.nameAr} ({result.utility.shortName}).
-                  </span>
-                </li>
-              </ul>
+              {/* Collapsible Report Deliverables & Sensitivity Preview */}
+              <div className="mb-6">
+                <AccordionCard
+                  defaultOpen={false}
+                  icon={<FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+                  title="محتويات الدراسة الهندسية ومعاينة جدول الحساسية"
+                  subtitle="تشمل: جدول الحساسية 25 عاماً، زاوية الميل المثلى، مقارنة المعدات، ومتطلبات الربط"
+                  meta="4 محاور رئيسية"
+                  contentClassName="p-4 sm:p-5 space-y-4"
+                >
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700">
+                    <li className="flex items-start gap-2.5">
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0 mt-1" aria-hidden="true" />
+                      <span>
+                        جدول تحليل الحساسية لـ 25 عاماً مع معامل تدهور كفاءة الألواح (0.5% سنوياً) وتأثير تغير التعرفة أو زيادة الاستهلاك مستقبلاً.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Compass className="w-4 h-4 text-amber-600 shrink-0 mt-1" aria-hidden="true" />
+                      <span>
+                        توصية زاوية الميل المثلى في {result.governorate.nameAr} ({result.governorate.optimalTiltDeg}° من أصل 28°–31° جنوباً) وتأثير الانحراف الأفقي (Azimuth) على الإنتاجية.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Layers className="w-4 h-4 text-slate-700 shrink-0 mt-1" aria-hidden="true" />
+                      <span>
+                        مقارنة فنية محايدة بين ألواح N-Type TOPCon الثنائية الوجه والعاكسات المعتمدة في السوق الأردني.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <FileCheck2 className="w-4 h-4 text-emerald-700 shrink-0 mt-1" aria-hidden="true" />
+                      <span>
+                        قائمة التحقق الكاملة لمتطلبات الربط والعداد ثنائي الاتجاه مع {result.utility.nameAr} ({result.utility.shortName}).
+                      </span>
+                    </li>
+                  </ul>
 
-              {/* Sensitivity Matrix Preview */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white mb-6">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="font-display text-xs font-bold text-slate-900">
-                    معاينة جدول تحليل الحساسية (تغير التعرفة / الاستهلاك)
-                  </span>
-                  <span className="text-[11px] text-slate-500">تدهور 0.5% سنوياً</span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-right">
-                    <thead className="bg-slate-50/70 text-slate-500 border-b border-slate-200">
-                      <tr>
-                        <th className="py-2 px-3 font-semibold">السيناريو</th>
-                        <th className="py-2 px-3 font-semibold">الاسترداد</th>
-                        <th className="py-2 px-3 font-semibold">NPV</th>
-                        <th className="py-2 px-3 font-semibold">IRR</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {result.sensitivityScenarios.map((sc) => (
-                        <tr key={sc.id} className="hover:bg-slate-50/60">
-                          <td className="py-2 px-3 font-medium text-slate-800">{sc.labelAr}</td>
-                          <td className="py-2 px-3 font-mono-num text-amber-700 font-semibold">
-                            {formatNumber(sc.paybackYears, 1)} سنة
-                          </td>
-                          <td className="py-2 px-3 font-mono-num text-emerald-700 font-bold">
-                            {formatJod(sc.npv25YearsJod)} د.أ
-                          </td>
-                          <td className="py-2 px-3 font-mono-num text-slate-900 font-semibold">
-                            {formatNumber(sc.irrPercent, 1)}%
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                    <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                      <span className="font-display text-xs font-bold text-slate-900">
+                        معاينة جدول تحليل الحساسية (تغير التعرفة / الاستهلاك)
+                      </span>
+                      <span className="text-[11px] text-slate-500">تدهور 0.5% سنوياً</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-right">
+                        <thead className="bg-slate-50/70 text-slate-500 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2 px-3 font-semibold">السيناريو</th>
+                            <th className="py-2 px-3 font-semibold">الاسترداد</th>
+                            <th className="py-2 px-3 font-semibold">NPV</th>
+                            <th className="py-2 px-3 font-semibold">IRR</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {result.sensitivityScenarios.map((sc) => (
+                            <tr key={sc.id} className="hover:bg-slate-50/60">
+                              <td className="py-2 px-3 font-medium text-slate-800">{sc.labelAr}</td>
+                              <td className="py-2 px-3 font-mono-num text-amber-700 font-semibold">
+                                {formatNumber(sc.paybackYears, 1)} سنة
+                              </td>
+                              <td className="py-2 px-3 font-mono-num text-emerald-700 font-bold">
+                                {formatJod(sc.npv25YearsJod)} د.أ
+                              </td>
+                              <td className="py-2 px-3 font-mono-num text-slate-900 font-semibold">
+                                {formatNumber(sc.irrPercent, 1)}%
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </AccordionCard>
               </div>
             </div>
 

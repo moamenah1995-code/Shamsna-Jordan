@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, CheckCircle2, FileCheck2 } from 'lucide-react';
 import { UtilityCompanyId } from '../data/jordanSolarData';
+import { AccordionCard } from './AccordionCard';
 
 interface UtilityConstraintsComparisonProps {
   selectedUtilityId?: UtilityCompanyId;
@@ -82,59 +83,27 @@ export const UtilityConstraintsComparison: React.FC<UtilityConstraintsComparison
   compact = false,
 }) => {
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5" dir="rtl">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-700">
-            <Building2 className="w-4 h-4" aria-hidden="true" />
-            <span>متطلبات الربط على الشبكة حسب شركة التوزيع (JEPCO · IDECO · EDCO)</span>
-          </div>
-          <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 mt-1">
-            المتطلبات المشتركة والفروقات التنظيمية بين شركات الكهرباء الثلاث
-          </h3>
-        </div>
-        {selectedUtilityId && (
-          <span className="font-mono-num text-xs font-bold text-emerald-800">
-            شركتك الحالية: {selectedUtilityId}
-            {systemSizeKwp ? ` · ${systemSizeKwp} kWp` : ''}
-          </span>
-        )}
-      </div>
-
-      {/* المتطلبات المشتركة (4 مجموعات) */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-          <FileCheck2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-          <span>المتطلبات المشتركة (JEPCO, IDECO, EDCO):</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {COMMON_REQUIREMENT_GROUPS.map((grp) => (
-            <div
-              key={grp.titleAr}
-              className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2"
-            >
-              <div className="font-extrabold text-slate-900">{grp.titleAr}</div>
-              <ul className="space-y-1.5 text-slate-700">
-                {grp.items.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-1.5">
-                    <CheckCircle2
-                      className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
-
+    <div className="space-y-4" dir="rtl">
       {/* جدول الاختلافات بين الشركات */}
-      <div className="space-y-2">
-        <div className="text-xs font-extrabold text-slate-900">
-          مقارنة الحدود والرسوم ومدد الدراسة بين الشركات الثلاث:
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-700">
+              <Building2 className="w-4 h-4" aria-hidden="true" />
+              <span>متطلبات الربط على الشبكة حسب شركة التوزيع (JEPCO · IDECO · EDCO)</span>
+            </div>
+            <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 mt-1">
+              مقارنة الحدود والرسوم ومدد الدراسة بين الشركات الثلاث
+            </h3>
+          </div>
+          {selectedUtilityId && (
+            <span className="font-mono-num text-xs font-bold text-emerald-800">
+              شركتك الحالية: {selectedUtilityId}
+              {systemSizeKwp ? ` · ${systemSizeKwp} kWp` : ''}
+            </span>
+          )}
         </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-right border-collapse">
             <thead>
@@ -184,10 +153,41 @@ export const UtilityConstraintsComparison: React.FC<UtilityConstraintsComparison
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] text-slate-500 pt-1">
-          * ملاحظة: الأسعار والإجراءات قابلة للتحديث؛ يُنصح بمراجعة المواقع الرسمية لشركات التوزيع أو التواصل مع المكتب الهندسي قبل تقديم الطلب.
+        <p className="text-[11px] text-slate-500">
+          * ملاحظة: الأسعار والإجراءات قابلة للتحديث؛ يُنصح بمراجعة المواقع الرسمية لشركات التوزيع قبل تقديم الطلب.
         </p>
       </div>
+
+      {/* المتطلبات المشتركة (4 مجموعات في بطاقة قابلة للطي) */}
+      <AccordionCard
+        defaultOpen={false}
+        icon={<FileCheck2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+        title="قائمة المتطلبات الفنية والإجرائية المشتركة (JEPCO · IDECO · EDCO)"
+        subtitle="الدراسة الفنية، شهادات المعدات المعتمدة، فحوصات ما قبل التشغيل، والوثائق"
+        meta="4 مجموعات · 12 بنداً"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {COMMON_REQUIREMENT_GROUPS.map((grp) => (
+            <div
+              key={grp.titleAr}
+              className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2"
+            >
+              <div className="font-extrabold text-slate-900">{grp.titleAr}</div>
+              <ul className="space-y-1.5 text-slate-700">
+                {grp.items.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <CheckCircle2
+                      className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </AccordionCard>
     </div>
   );
 };

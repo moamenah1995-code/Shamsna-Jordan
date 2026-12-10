@@ -15,6 +15,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { AccordionCard } from './AccordionCard';
 import {
   BOS_CATEGORIES,
   BOS_COMPONENTS,
@@ -469,16 +470,13 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
         </div>
 
         {/* 2. Jordan Market Summary Table (From Reference Sheet) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-          <div>
-            <h3 className="font-display text-base font-extrabold text-slate-900">
-              ملخص دليل مكونات الطاقة الشمسية في السوق الأردني (الماركات والمعايير)
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              أشهر العلامات التجارية المتوفرة محلياً وتصنيف جودتها والشهادات المعتمدة في الأردن
-            </p>
-          </div>
-
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Wrench className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="ملخص دليل مكونات الطاقة الشمسية في السوق الأردني (الماركات والمعايير)"
+          subtitle="أشهر العلامات التجارية المتوفرة محلياً وتصنيف جودتها والشهادات المعتمدة"
+          meta={`${JORDAN_BOS_MARKET_SUMMARY_ROWS.length} فئات`}
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-right border-collapse">
               <thead>
@@ -509,18 +507,40 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
               </tbody>
             </table>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 3. Jordan Market Quality Tiers & Datasheet Specs Explorer */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="font-display text-base font-extrabold text-slate-900">
-                مقارنة الجودة والمواصفات الفنية (Datasheet Specs) قبل الشراء
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                صفّ المكونات حسب الفئة أو مستوى الجودة (نخب أول / متوسط / اقتصادي) للتحقق من ورقة المواصفات
-              </p>
+        <AccordionCard
+          defaultOpen={false}
+          icon={<ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+          title="مقارنة الجودة والمواصفات الفنية (Datasheet Specs) قبل الشراء"
+          subtitle="صفّ المكونات حسب الفئة أو مستوى الجودة (نخب أول / قياسي / اقتصادي)"
+          meta={`${visibleDatasheetRows.length} صنف`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'جميع الأوراق (4 فئات)' },
+                  { id: 'mounting', label: '1. الهياكل المعدنية' },
+                  { id: 'batteries', label: '2. البطاريات' },
+                  { id: 'cables_mc4', label: '3. الكابلات و MC4' },
+                  { id: 'protection_earthing', label: '4. القواطع، SPD والتأريض' },
+                ] as const
+              ).map((sheet) => (
+                <button
+                  key={sheet.id}
+                  type="button"
+                  onClick={() => setDatasheetFilter(sheet.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    datasheetFilter === sheet.id
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {sheet.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -546,31 +566,6 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 pb-1">
-            {(
-              [
-                { id: 'all', label: 'جميع الأوراق (4 فئات)' },
-                { id: 'mounting', label: '1. الهياكل المعدنية' },
-                { id: 'batteries', label: '2. البطاريات' },
-                { id: 'cables_mc4', label: '3. الكابلات و MC4' },
-                { id: 'protection_earthing', label: '4. القواطع، SPD والتأريض' },
-              ] as const
-            ).map((sheet) => (
-              <button
-                key={sheet.id}
-                type="button"
-                onClick={() => setDatasheetFilter(sheet.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                  datasheetFilter === sheet.id
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {sheet.label}
-              </button>
-            ))}
           </div>
 
           <div className="overflow-x-auto">
@@ -606,23 +601,20 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
               </tbody>
             </table>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 3B. Official Manufacturer Battery Datasheets Comparison (Jordan Market) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
-            <div className="space-y-1 max-w-3xl">
-              <div className="text-xs font-semibold text-amber-700">
-                أوراق البيانات الرسمية المعتمدة (Official Manufacturer Datasheets)
-              </div>
-              <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900">
-                ملخص المواصفات الفنية الرسمية (Datasheet Specs) للبطاريات المتوفرة في الأردن
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                مقارنة تفصيلية لبطاريات LiFePO4 الأكثر انتشاراً واعتمادية في السوق الأردني (Huawei, BYD, Pylontech, Dyness, Deye) من حيث الجهد، السعة الفعلية DoD، تيار الشحن والتفريغ، العمر التشغيلي، درجة الحماية IP، الأبعاد والإنفرترات المتوافقة.
-              </p>
-            </div>
-
+        <AccordionCard
+          defaultOpen={false}
+          icon={<BatteryCharging className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="أوراق البيانات الرسمية للبطاريات المعتمدة في الأردن (Official Datasheets)"
+          subtitle="مقارنة Huawei, BYD, Pylontech, Dyness, Deye حسب الجهد (LV/HV)، السعة الفعلية DoD، والإنفرترات المتوافقة"
+          meta={`${JORDAN_BATTERY_OFFICIAL_DATASHEETS.length} بطاريات LiFePO4`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <span className="text-xs text-slate-600">
+              يمكنك تصفية الجدول حسب فئة الجهد أو ماركة الإنفيرتر أو تنزيل جدول البيانات كاملاً:
+            </span>
             <a
               href="/assets/aistudio/Jordan_Solar_Batteries_Datasheets_de500526.csv"
               download="Jordan_Solar_Batteries_Datasheets.csv"
@@ -820,14 +812,20 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
               ))}
             </div>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 4. Quick Buyer Tips + Architecture Requirement Matrix */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+        <AccordionCard
+          defaultOpen={false}
+          icon={<CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+          title="نصائح سريعة ومصفوفة الاحتياج حسب نوع النظام (On-Grid · Hybrid · Off-Grid)"
+          subtitle="أي القطع التكميلية إلزامية أو غير مطلوبة في كل بنية تشغيلية بالأردن"
+          meta={`${BOS_COMPONENTS.length} عناصر`}
+        >
           <div className="space-y-3">
-            <h3 className="font-display text-base font-extrabold text-slate-900">
+            <h4 className="font-display text-sm font-extrabold text-slate-900">
               نصائح سريعة قبل الشراء في الأردن حسب نوع النظام
-            </h3>
+            </h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               {JORDAN_BOS_BUYER_TIPS_AR.map((tip) => (
                 <div
@@ -843,12 +841,9 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
 
           <div className="pt-3 border-t border-slate-100 space-y-3">
             <div>
-              <h3 className="font-display text-base font-extrabold text-slate-900">
+              <h4 className="font-display text-sm font-extrabold text-slate-900">
                 مقارنة الاحتياج حسب نوع النظام (متصل بالشبكة / هجين / مستقل)
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                توضح هذه المصفوفة أي القطع التكميلية إلزامية أو غير مطلوبة في كل بنية تشغيلية بالأردن
-              </p>
+              </h4>
             </div>
 
             <div className="overflow-x-auto">
@@ -896,7 +891,7 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
               </table>
             </div>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 5. Category Filter Strip */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -931,123 +926,111 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
         </div>
 
         {/* 6. Detailed BOS Categories & Sized System Specs */}
-        <div className="space-y-5">
-          {visibleCategories.map((category) => {
+        <div className="space-y-3">
+          {visibleCategories.map((category, catIdx) => {
             const Icon = getCategoryIcon(category.id);
             const items = BOS_COMPONENTS.filter((c) => c.categoryId === category.id);
 
             return (
-              <div
+              <AccordionCard
                 key={category.id}
-                className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
-              >
-                <div className="px-5 sm:px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4 text-amber-600" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-mono-num font-bold text-amber-700">
-                        الفئة {category.orderLabel}
-                      </div>
-                      <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900">
-                        {category.titleAr}
-                      </h3>
-                    </div>
-                  </div>
-                  <span className="text-xs text-slate-500 hidden md:inline">
-                    {category.subtitleAr}
+                defaultOpen={categoryFilter !== 'all' || catIdx === 0}
+                icon={
+                  <span className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center">
+                    <Icon className="w-4 h-4 text-amber-600" aria-hidden="true" />
                   </span>
-                </div>
+                }
+                title={`الفئة ${category.orderLabel}: ${category.titleAr}`}
+                subtitle={category.subtitleAr}
+                meta={`${items.length} عناصر`}
+                contentClassName="divide-y divide-slate-200"
+              >
+                {items.map((comp) => {
+                  const need = comp.architectureNeed[activeArchitecture];
+                  const sized = comp.getSizedSpecAr(ctx);
 
-                <div className="divide-y divide-slate-200">
-                  {items.map((comp) => {
-                    const need = comp.architectureNeed[activeArchitecture];
-                    const sized = comp.getSizedSpecAr(ctx);
+                  return (
+                    <div key={comp.id} className="p-5 sm:p-6 space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
+                            <span className="text-slate-500 font-mono-num">
+                              {comp.englishName}
+                            </span>
+                            <span className="text-slate-300">·</span>
+                            <span className={getLevelColorClass(need.level)}>
+                              حالة الاحتياج لنظام {architectureLabelAr}: {need.levelLabelAr}
+                            </span>
+                          </div>
+                          <h4 className="font-display text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">
+                            {comp.titleAr}
+                          </h4>
+                          <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                            {comp.roleSummaryAr}
+                          </p>
+                        </div>
+                      </div>
 
-                    return (
-                      <div key={comp.id} className="p-5 sm:p-6 space-y-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
-                              <span className="text-slate-500 font-mono-num">
-                                {comp.englishName}
-                              </span>
-                              <span className="text-slate-300">·</span>
-                              <span className={getLevelColorClass(need.level)}>
-                                حالة الاحتياج لنظام {architectureLabelAr}: {need.levelLabelAr}
-                              </span>
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+                        <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+                          <div className="font-bold text-slate-900">
+                            المواصفة والكمية المطلوبة لحجم نظامك ({formatNumber(ctx.systemSizeKwp, 1)} kWp)
+                          </div>
+                          <div className="text-slate-800 font-semibold leading-relaxed">
+                            {sized.recommendedSpecAr}
+                          </div>
+                          <div className="pt-2 border-t border-slate-200/80 space-y-1 text-[11px] text-slate-600">
+                            <div>
+                              <strong className="text-slate-800">الكمية/السعة التقديرية: </strong>
+                              <span className="font-mono-num">{sized.estimatedQtyAr}</span>
                             </div>
-                            <h4 className="font-display text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">
-                              {comp.titleAr}
-                            </h4>
-                            <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-                              {comp.roleSummaryAr}
-                            </p>
+                            <div>
+                              <strong className="text-slate-800">ضابط التحجيم: </strong>
+                              {sized.sizingRuleAr}
+                            </div>
+                            <div>
+                              <strong className="text-slate-800">ملاحظة النظام: </strong>
+                              {need.noteAr}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-                          <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
-                            <div className="font-bold text-slate-900">
-                              المواصفة والكمية المطلوبة لحجم نظامك ({formatNumber(ctx.systemSizeKwp, 1)} kWp)
+                        <div className="lg:col-span-7 space-y-3">
+                          <div>
+                            <div className="font-bold text-slate-900 mb-1.5">
+                              الأنواع والمستويات المتوفرة في السوق الأردني
                             </div>
-                            <div className="text-slate-800 font-semibold leading-relaxed">
-                              {sized.recommendedSpecAr}
-                            </div>
-                            <div className="pt-2 border-t border-slate-200/80 space-y-1 text-[11px] text-slate-600">
-                              <div>
-                                <strong className="text-slate-800">الكمية/السعة التقديرية: </strong>
-                                <span className="font-mono-num">{sized.estimatedQtyAr}</span>
-                              </div>
-                              <div>
-                                <strong className="text-slate-800">ضابط التحجيم: </strong>
-                                {sized.sizingRuleAr}
-                              </div>
-                              <div>
-                                <strong className="text-slate-800">ملاحظة النظام: </strong>
-                                {need.noteAr}
-                              </div>
-                            </div>
+                            <ul className="space-y-1.5 text-slate-700 list-disc pr-4 leading-relaxed">
+                              {comp.jordanMarketTypesAr.map((opt, idx) => (
+                                <li key={idx}>{opt}</li>
+                              ))}
+                            </ul>
                           </div>
 
-                          <div className="lg:col-span-7 space-y-3">
-                            <div>
-                              <div className="font-bold text-slate-900 mb-1.5">
-                                الأنواع والمستويات المتوفرة في السوق الأردني
+                          {comp.datasheetChecksAr.length > 0 && (
+                            <div className="pt-2 border-t border-slate-100">
+                              <div className="font-bold text-slate-900 mb-1">
+                                بنود فحص ورقة المواصفات (Datasheet) قبل الشراء
                               </div>
-                              <ul className="space-y-1.5 text-slate-700 list-disc pr-4 leading-relaxed">
-                                {comp.jordanMarketTypesAr.map((opt, idx) => (
-                                  <li key={idx}>{opt}</li>
+                              <ul className="space-y-1 text-[11px] text-slate-600">
+                                {comp.datasheetChecksAr.map((chk, idx) => (
+                                  <li key={idx} className="flex items-start gap-1.5">
+                                    <CheckCircle2
+                                      className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="font-mono-num">{chk}</span>
+                                  </li>
                                 ))}
                               </ul>
                             </div>
-
-                            {comp.datasheetChecksAr.length > 0 && (
-                              <div className="pt-2 border-t border-slate-100">
-                                <div className="font-bold text-slate-900 mb-1">
-                                  بنود فحص ورقة المواصفات (Datasheet) قبل الشراء
-                                </div>
-                                <ul className="space-y-1 text-[11px] text-slate-600">
-                                  {comp.datasheetChecksAr.map((chk, idx) => (
-                                    <li key={idx} className="flex items-start gap-1.5">
-                                      <CheckCircle2
-                                        className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"
-                                        aria-hidden="true"
-                                      />
-                                      <span className="font-mono-num">{chk}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
+                    </div>
+                  );
+                })}
+              </AccordionCard>
             );
           })}
         </div>

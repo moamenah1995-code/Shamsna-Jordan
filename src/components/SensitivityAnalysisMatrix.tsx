@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { formatJod, formatNumber } from '../utils/calculatorEngine';
+import { AccordionCard } from './AccordionCard';
 
 interface SensitivityAnalysisMatrixProps {
   systemSizeKwp: number;
@@ -250,78 +251,87 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
         </span>
       </div>
 
-      {/* 1 & 2: Tiered Annual Savings Formula + Payback Period + 800 kWh / 5 kW Benchmarks */}
+      {/* 1 & 2: Tiered Annual Savings Formula + Payback Period (Collapsed Reference Card) */}
       {!compact && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* 1. حساب التوفير السنوي */}
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 text-xs">
-            <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
-              <Coins className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>1. حساب التوفير السنوي (بناءً على شرائح تعرفة EMRC)</span>
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Coins className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="شرح حساب التوفير السنوي بالشرائح وفترة الاسترداد (مثال مرجعي 800 kWh / 5 kW)"
+          subtitle="معادلات حساب الشرائح التصاعدية ومقارنة المثال المرجعي بمنظومتك الحالية"
+          meta="690 د.أ/سنة · 5.1 سنة"
+          contentClassName="p-4 sm:p-5"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* 1. حساب التوفير السنوي */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 text-xs">
+              <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
+                <Coins className="w-4 h-4 text-amber-600" aria-hidden="true" />
+                <span>1. حساب التوفير السنوي (بناءً على شرائح تعرفة EMRC)</span>
+              </div>
+              <div
+                dir="ltr"
+                className="bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono-num font-bold text-slate-900 text-center"
+              >
+                التوفير الشهري = Σ(استهلاك كل شريحة × سعر الشريحة)
+              </div>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1 text-slate-700">
+                <div className="font-bold text-slate-900">مثال عملي (استهلاك شهري 800 kWh):</div>
+                <div className="flex justify-between">
+                  <span>الشريحة الأولى (0–300): 300 × 0.050</span>
+                  <strong className="font-mono-num text-slate-900">15.0 د.أ</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>الشريحة الثانية (301–600): 300 × 0.075</span>
+                  <strong className="font-mono-num text-slate-900">22.5 د.أ</strong>
+                </div>
+                <div className="flex justify-between border-b border-slate-100 pb-1">
+                  <span>الشريحة الثالثة (&gt;600): 200 × 0.100</span>
+                  <strong className="font-mono-num text-slate-900">20.0 د.أ</strong>
+                </div>
+                <div className="flex justify-between pt-0.5 font-extrabold text-emerald-800">
+                  <span>إجمالي الفاتورة الشهرية: 57.5 د.أ · التوفير السنوي (×12):</span>
+                  <span className="font-mono-num">690 د.أ/سنة</span>
+                </div>
+              </div>
             </div>
-            <div
-              dir="ltr"
-              className="bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono-num font-bold text-slate-900 text-center"
-            >
-              التوفير الشهري = Σ(استهلاك كل شريحة × سعر الشريحة)
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1 text-slate-700">
-              <div className="font-bold text-slate-900">مثال عملي (استهلاك شهري 800 kWh):</div>
-              <div className="flex justify-between">
-                <span>الشريحة الأولى (0–300): 300 × 0.050</span>
-                <strong className="font-mono-num text-slate-900">15.0 د.أ</strong>
-              </div>
-              <div className="flex justify-between">
-                <span>الشريحة الثانية (301–600): 300 × 0.075</span>
-                <strong className="font-mono-num text-slate-900">22.5 د.أ</strong>
-              </div>
-              <div className="flex justify-between border-b border-slate-100 pb-1">
-                <span>الشريحة الثالثة (&gt;600): 200 × 0.100</span>
-                <strong className="font-mono-num text-slate-900">20.0 د.أ</strong>
-              </div>
-              <div className="flex justify-between pt-0.5 font-extrabold text-emerald-800">
-                <span>إجمالي الفاتورة الشهرية: 57.5 د.أ · التوفير السنوي (×12):</span>
-                <span className="font-mono-num">690 د.أ/سنة</span>
-              </div>
-            </div>
-          </div>
 
-          {/* 2. حساب فترة الاسترداد */}
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 text-xs">
-            <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
-              <Calculator className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>2. حساب فترة الاسترداد (Payback Period)</span>
-            </div>
-            <div
-              dir="ltr"
-              className="bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono-num font-bold text-slate-900 text-center"
-            >
-              Period_Payback = التكلفة الإجمالية / التوفير السنوي
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
-                <div className="text-[11px] font-bold text-slate-500">مثال مرجعي (نظام 5 kW)</div>
-                <div className="text-slate-700">التكلفة: ~3,500–4,000 د.أ</div>
-                <div className="text-slate-700">التوفير السنوي: 690 د.أ</div>
-                <div className="font-mono-num font-extrabold text-amber-800 pt-1">
-                  3500 / 690 = 5.1 سنة
-                </div>
+            {/* 2. حساب فترة الاسترداد */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 text-xs">
+              <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
+                <Calculator className="w-4 h-4 text-amber-600" aria-hidden="true" />
+                <span>2. حساب فترة الاسترداد (Payback Period)</span>
               </div>
-              <div className="bg-white border border-emerald-200 rounded-lg p-3 space-y-1">
-                <div className="text-[11px] font-bold text-emerald-700">نتيجة منظومتك الحالية</div>
-                <div className="font-mono-num text-slate-700">
-                  التكلفة: {formatJod(totalCostJod)} د.أ
+              <div
+                dir="ltr"
+                className="bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono-num font-bold text-slate-900 text-center"
+              >
+                Period_Payback = التكلفة الإجمالية / التوفير السنوي
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+                  <div className="text-[11px] font-bold text-slate-500">مثال مرجعي (نظام 5 kW)</div>
+                  <div className="text-slate-700">التكلفة: ~3,500–4,000 د.أ</div>
+                  <div className="text-slate-700">التوفير السنوي: 690 د.أ</div>
+                  <div className="font-mono-num font-extrabold text-amber-800 pt-1">
+                    3500 / 690 = 5.1 سنة
+                  </div>
                 </div>
-                <div className="font-mono-num text-slate-700">
-                  التوفير: {formatJod(safeSavings)} د.أ/سنة
-                </div>
-                <div className="font-mono-num font-extrabold text-emerald-800 pt-1">
-                  فترة الاسترداد: {formatNumber(basePayback, 1)} سنة
+                <div className="bg-white border border-emerald-200 rounded-lg p-3 space-y-1">
+                  <div className="text-[11px] font-bold text-emerald-700">نتيجة منظومتك الحالية</div>
+                  <div className="font-mono-num text-slate-700">
+                    التكلفة: {formatJod(totalCostJod)} د.أ
+                  </div>
+                  <div className="font-mono-num text-slate-700">
+                    التوفير: {formatJod(safeSavings)} د.أ/سنة
+                  </div>
+                  <div className="font-mono-num font-extrabold text-emerald-800 pt-1">
+                    فترة الاسترداد: {formatNumber(basePayback, 1)} سنة
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </AccordionCard>
       )}
 
       {/* 3 & 4: Real IRR (3% escalation) + NPV (8% discount, 25 yrs) */}
@@ -402,11 +412,15 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
         </div>
       </div>
 
-      {/* 5. جدول تحليل الحساسية (Sensitivity Scenarios Table) */}
-      <div className="space-y-2">
-        <div className="text-xs font-extrabold text-slate-900">
-          5. تحليل الحساسية (تأثير تغير المتغيرات الهندسية والمالية على فترة الاسترداد):
-        </div>
+      {/* 5. جدول تحليل الحساسية (Collapsible) */}
+      <AccordionCard
+        defaultOpen={false}
+        icon={<Activity className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+        title="5. مصفوفة تحليل الحساسية (أثر تغير الإشعاع والتعرفة والتكلفة على الاسترداد)"
+        subtitle="مقارنة 5 سيناريوهات قياسية لتغيّر المتغيرات الهندسية والمالية"
+        meta="5 سيناريوهات"
+        contentClassName="p-4 sm:p-5"
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-xs sm:text-sm text-right border-collapse">
             <thead>
@@ -456,7 +470,7 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
             </tbody>
           </table>
         </div>
-      </div>
+      </AccordionCard>
 
       {/* Interactive Sensitivity Stress-Test Simulator */}
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">

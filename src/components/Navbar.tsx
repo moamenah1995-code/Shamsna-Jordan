@@ -1,13 +1,14 @@
 import React from 'react';
-import type { SiteServiceId } from '../data/siteServices';
+import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
 
 interface NavbarProps {
   onOpenQuotePage: () => void;
   onNavigateHome: () => void;
-  onNavigateSections: () => void;
-  onNavigateServices: () => void;
+  onNavigateInstallGuide: () => void;
+  onNavigateServices: (track?: AudienceTrack) => void;
   onNavigateServiceSection: (serviceId: SiteServiceId) => void;
   currentPath?: string;
+  currentSearch?: string;
   activeServiceId?: SiteServiceId | null;
   isEngineerRoute?: boolean;
 }
@@ -15,16 +16,36 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenQuotePage,
   onNavigateHome,
-  onNavigateSections,
+  onNavigateInstallGuide,
   onNavigateServices,
   onNavigateServiceSection,
   currentPath = '/',
+  currentSearch = '',
   activeServiceId = null,
   isEngineerRoute = false,
 }) => {
-  const isSectionsRoot = currentPath === '/sections';
-  const isServicesRoot = currentPath === '/services';
+  const isInstallGuideRoot = currentPath === '/install-guide';
+  const isEngineerTrackQuery = currentPath === '/services' && currentSearch.includes('track=engineer');
+  const isEngineerPortalActive =
+    isEngineerRoute ||
+    activeServiceId === 'pro-calculator' ||
+    activeServiceId === 'methodology' ||
+    activeServiceId === 'report' ||
+    activeServiceId === 'news' ||
+    isEngineerTrackQuery;
+  const isServicesRoot =
+    (currentPath === '/services' && !isEngineerTrackQuery) || currentPath === '/sections';
   const isQuoteRoute = currentPath === '/quote';
+
+  const navLinkClass = (active: boolean) =>
+    `hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
+      active ? 'text-amber-700 font-bold underline underline-offset-8' : ''
+    }`;
+
+  const mobileLinkClass = (active: boolean) =>
+    `whitespace-nowrap shrink-0 py-1 ${
+      active ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
+    }`;
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -41,22 +62,50 @@ export const Navbar: React.FC<NavbarProps> = ({
           شمسنا الأردن
         </a>
 
-        {/* Zone 2: 5 concise single-line nav links */}
+        {/* Zone 2: 5 crisp, non-overlapping single-line nav links separated by user intent */}
         <nav
           aria-label="التنقل الرئيسي"
           className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600"
         >
           <a
-            href="/sections"
+            href="/calculator"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateSections();
+              onNavigateServiceSection('calculator');
             }}
-            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              isSectionsRoot ? 'text-amber-700 font-bold underline underline-offset-8' : ''
-            }`}
+            className={navLinkClass(activeServiceId === 'calculator')}
           >
-            أقسام الموقع
+            احسب نظامك
+          </a>
+          <a
+            href="/bos-components"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('bos-components');
+            }}
+            className={navLinkClass(activeServiceId === 'bos-components')}
+          >
+            القطع المناسبة
+          </a>
+          <a
+            href="/install-guide"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateInstallGuide();
+            }}
+            className={navLinkClass(isInstallGuideRoot)}
+          >
+            خطوات التركيب
+          </a>
+          <a
+            href="/services?track=engineer"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServices('engineer');
+            }}
+            className={navLinkClass(isEngineerPortalActive)}
+          >
+            بوابة المهندسين
           </a>
           <a
             href="/services"
@@ -64,51 +113,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               e.preventDefault();
               onNavigateServices();
             }}
-            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              isServicesRoot ? 'text-amber-700 font-bold underline underline-offset-8' : ''
-            }`}
+            className={navLinkClass(isServicesRoot)}
           >
-            خدمات الموقع
-          </a>
-          <a
-            href="/calculator"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServiceSection('calculator');
-            }}
-            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              activeServiceId === 'calculator'
-                ? 'text-amber-700 font-bold underline underline-offset-8'
-                : ''
-            }`}
-          >
-            الحاسبة الشمسية
-          </a>
-          <a
-            href="/engineer"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServiceSection('engineer');
-            }}
-            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              isEngineerRoute ? 'text-amber-700 font-bold underline underline-offset-8' : ''
-            }`}
-          >
-            نظام المهندس
-          </a>
-          <a
-            href="/news"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServiceSection('news');
-            }}
-            className={`hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
-              activeServiceId === 'news'
-                ? 'text-amber-700 font-bold underline underline-offset-8'
-                : ''
-            }`}
-          >
-            أخبار المهندس
+            جميع الخدمات
           </a>
         </nav>
 
@@ -134,16 +141,44 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="md:hidden border-t border-slate-100 px-4 py-1.5 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600"
       >
         <a
-          href="/sections"
+          href="/calculator"
           onClick={(e) => {
             e.preventDefault();
-            onNavigateSections();
+            onNavigateServiceSection('calculator');
           }}
-          className={`whitespace-nowrap shrink-0 ${
-            isSectionsRoot ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
-          }`}
+          className={mobileLinkClass(activeServiceId === 'calculator')}
         >
-          أقسام الموقع
+          احسب نظامك
+        </a>
+        <a
+          href="/bos-components"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('bos-components');
+          }}
+          className={mobileLinkClass(activeServiceId === 'bos-components')}
+        >
+          القطع المناسبة
+        </a>
+        <a
+          href="/install-guide"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateInstallGuide();
+          }}
+          className={mobileLinkClass(isInstallGuideRoot)}
+        >
+          خطوات التركيب
+        </a>
+        <a
+          href="/services?track=engineer"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServices('engineer');
+          }}
+          className={mobileLinkClass(isEngineerPortalActive)}
+        >
+          بوابة المهندسين
         </a>
         <a
           href="/services"
@@ -151,47 +186,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             e.preventDefault();
             onNavigateServices();
           }}
-          className={`whitespace-nowrap shrink-0 ${
-            isServicesRoot ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
-          }`}
+          className={mobileLinkClass(isServicesRoot)}
         >
-          خدمات الموقع
-        </a>
-        <a
-          href="/calculator"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServiceSection('calculator');
-          }}
-          className={`whitespace-nowrap shrink-0 ${
-            activeServiceId === 'calculator' ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
-          }`}
-        >
-          الحاسبة الشمسية
-        </a>
-        <a
-          href="/engineer"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServiceSection('engineer');
-          }}
-          className={`whitespace-nowrap shrink-0 ${
-            isEngineerRoute ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
-          }`}
-        >
-          نظام المهندس
-        </a>
-        <a
-          href="/news"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServiceSection('news');
-          }}
-          className={`whitespace-nowrap shrink-0 ${
-            activeServiceId === 'news' ? 'text-amber-700 font-bold' : 'hover:text-slate-900'
-          }`}
-        >
-          أخبار المهندس
+          جميع الخدمات
         </a>
       </nav>
     </header>

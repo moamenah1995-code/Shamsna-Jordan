@@ -27,7 +27,7 @@ import { SolarAdvisorChat } from './components/SolarAdvisorChat';
 import { CalculatorResultTab, SolarCalculator } from './components/SolarCalculator';
 import { SolarNewsSection } from './components/SolarNewsSection';
 import { JORDAN_SOLAR_FAQS } from './data/jordanSolarData';
-import { SITE_SERVICES, SiteServiceId, findSiteServiceById } from './data/siteServices';
+import { AudienceTrack, SITE_SERVICES, SiteServiceId, findSiteServiceById } from './data/siteServices';
 import {
   DEFAULT_SEO_META,
   GOVERNORATE_SEO_PAGES,
@@ -372,10 +372,13 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigate]);
 
-  const handleNavigateServices = useCallback(() => {
-    navigate('/services');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigate]);
+  const handleNavigateServices = useCallback(
+    (track?: AudienceTrack) => {
+      navigate(track ? `/services?track=${track}` : '/services');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [navigate]
+  );
 
   const handleNavigateQuote = useCallback(() => {
     navigate('/quote');
@@ -436,10 +439,11 @@ function AppContent() {
         <Navbar
           onOpenQuotePage={handleNavigateQuote}
           onNavigateHome={() => handleNavigateSeoPath('/')}
-          onNavigateSections={handleNavigateSections}
+          onNavigateInstallGuide={handleNavigateInstallGuide}
           onNavigateServices={handleNavigateServices}
           onNavigateServiceSection={handleNavigateServiceSection}
           currentPath={location.pathname}
+          currentSearch={location.search}
           activeServiceId={activeServiceId}
           isEngineerRoute={isEngineerRoute}
         />
@@ -451,7 +455,15 @@ function AppContent() {
               element={
                 <HomeOverviewPage
                   onStartCalculator={() => handleNavigateServiceSection('calculator')}
-                  onEnterSections={handleNavigateSections}
+                  onOpenInstallGuide={handleNavigateInstallGuide}
+                  onOpenEngineer={() => handleNavigateServiceSection('engineer')}
+                  onOpenMethodology={(tab) => {
+                    navigate(tab ? `/methodology?tab=${tab}` : '/methodology');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenServices={handleNavigateServices}
+                  onOpenServiceSection={handleNavigateServiceSection}
+                  onOpenQuotePage={handleNavigateQuote}
                   onOpenAboutContact={() => handleNavigateSeoPath('/about')}
                 />
               }
@@ -527,6 +539,12 @@ function AppContent() {
               element={
                 <ServicesDirectoryPage
                   onSelectService={handleNavigateServiceSection}
+                  onOpenInstallGuide={handleNavigateInstallGuide}
+                  onOpenMethodologyClients={() => {
+                    navigate('/methodology?tab=clients');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenQuotePage={handleNavigateQuote}
                   onBackToSections={handleNavigateSections}
                   onBackHome={() => handleNavigateSeoPath('/')}
                 />
