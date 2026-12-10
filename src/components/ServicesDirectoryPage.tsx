@@ -21,15 +21,12 @@ import {
 } from 'lucide-react';
 import {
   AudienceTrack,
-  SITE_SERVICES,
   SiteServiceId,
   getServicesByAudience,
 } from '../data/siteServices';
 
-type TrackFilter = AudienceTrack | 'all';
-
 interface ServicesDirectoryPageProps {
-  onSelectService: (serviceId: SiteServiceId) => void;
+  onSelectService: (serviceId: SiteServiceId, query?: string) => void;
   onOpenInstallGuide?: () => void;
   onOpenMethodologyClients?: () => void;
   onOpenQuotePage?: () => void;
@@ -62,37 +59,26 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const trackParam = searchParams.get('track');
 
-  const parseTrack = (value: string | null): TrackFilter => {
-    if (value === 'visitor' || value === 'engineer' || value === 'all') {
-      return value;
-    }
-    return 'all';
-  };
+  const parseTrack = (value: string | null): AudienceTrack =>
+    value === 'engineer' ? 'engineer' : 'visitor';
 
-  const [trackFilter, setTrackFilter] = useState<TrackFilter>(() => parseTrack(trackParam));
+  const [activeTrack, setActiveTrack] = useState<AudienceTrack>(() => parseTrack(trackParam));
 
   useEffect(() => {
-    setTrackFilter(parseTrack(searchParams.get('track')));
+    setActiveTrack(parseTrack(searchParams.get('track')));
   }, [searchParams]);
 
-  const handleTrackChange = (next: TrackFilter) => {
-    setTrackFilter(next);
-    if (next === 'all') {
-      setSearchParams({}, { replace: true });
-    } else {
-      setSearchParams({ track: next }, { replace: true });
-    }
+  const handleTrackChange = (next: AudienceTrack) => {
+    setActiveTrack(next);
+    setSearchParams({ track: next }, { replace: true });
   };
 
   const visitorServices = getServicesByAudience('visitor');
   const engineerServices = getServicesByAudience('engineer');
 
-  const showVisitorSection = trackFilter === 'all' || trackFilter === 'visitor';
-  const showEngineerSection = trackFilter === 'all' || trackFilter === 'engineer';
-
   return (
     <section dir="rtl" className="py-10 sm:py-14 bg-slate-50 min-h-[70vh]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-9">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
         {/* Directory Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-slate-200">
           <div className="space-y-1.5 max-w-2xl">
@@ -112,10 +98,14 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
             </div>
 
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
-              خدمات وأدوات «شمسنا الأردن» حسب مسارك
+              {activeTrack === 'visitor'
+                ? 'الخدمات السريعة للزوار وأصحاب المنازل'
+                : 'التحليلات والأدوات المتقدمة للمهندسين'}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              تم فصل أدوات أصحاب المنازل والزوار غير المتخصصين عن الأدوات الهندسية الدقيقة لتختار ما يناسبك بسرعة ووضوح.
+              {activeTrack === 'visitor'
+                ? 'أدوات عملية ومبسطة لمعرفة حجم النظام وتكلفته واختيار القطع وخطوات التركيب في الأردن دون تعقيد.'
+                : 'منصة تحليلية متخصصة للمهندسين تضم المعاينة الموقعية، حساب الجهد البارد Voc، معادلات PVGIS 5.3، وجداول الكميات BOQ.'}
             </p>
           </div>
 
@@ -124,7 +114,7 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuotePage}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>طلب 3 عروض أسعار</span>
@@ -133,301 +123,359 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
           </div>
         </div>
 
-        {/* Clean Audience Filter Tabs */}
-        <div
-          role="tablist"
-          aria-label="تصفية الخدمات حسب الجمهور"
-          className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-2xl"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={trackFilter === 'visitor'}
-            onClick={() => handleTrackChange('visitor')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              trackFilter === 'visitor'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-            }`}
+        {/* Strict Dual-Track Audience Switcher Tabs */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3">
+          <div
+            role="tablist"
+            aria-label="فصل التبويبات بين الخدمات السريعة للزوار والتحليلات المتقدمة للمهندسين"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
           >
-            <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>مسار الزوار وأصحاب المنازل</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTrack === 'visitor'}
+              onClick={() => handleTrackChange('visitor')}
+              className={`flex items-start gap-3 text-right px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
+                activeTrack === 'visitor'
+                  ? 'bg-amber-400 border-amber-500 text-slate-950'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Home className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                  الخدمات السريعة للزوار العاديين
+                </div>
+                <div
+                  className={`text-[11px] leading-snug ${
+                    activeTrack === 'visitor' ? 'text-slate-900/80' : 'text-slate-500'
+                  }`}
+                >
+                  حاسبة منزلية في دقيقة، دليل الأسعار، القطع المناسبة، وخطوات التركيب ({visitorServices.length + 2} أدوات)
+                </div>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={trackFilter === 'engineer'}
-            onClick={() => handleTrackChange('engineer')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              trackFilter === 'engineer'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <HardHat className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>بوابة المهندسين والمختصين</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={trackFilter === 'all'}
-            onClick={() => handleTrackChange('all')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-              trackFilter === 'all'
-                ? 'bg-slate-800 text-white'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>عرض المسارين معاً ({SITE_SERVICES.length + 2})</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTrack === 'engineer'}
+              onClick={() => handleTrackChange('engineer')}
+              className={`flex items-start gap-3 text-right px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
+                activeTrack === 'engineer'
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <HardHat
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  activeTrack === 'engineer' ? 'text-amber-400' : 'text-slate-600'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                  التحليلات المتقدمة للمهندسين
+                </div>
+                <div
+                  className={`text-[11px] leading-snug ${
+                    activeTrack === 'engineer' ? 'text-slate-300' : 'text-slate-500'
+                  }`}
+                >
+                  نظام المهندس، Voc البارد، معادلات PVGIS 5.3، تقارير A4 PDF، وقيود التوزيع ({engineerServices.length + 1} أدوات)
+                </div>
+              </div>
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-12">
-          {/* TRACK 1: Regular Visitors & Homeowners */}
-          {showVisitorSection && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-amber-300/70 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
-                    <Home className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-                    أولاً: مسار الزوار وأصحاب المنازل (غير المتخصصين)
-                  </h2>
+        {/* Mutually Exclusive Tab Panels */}
+        {activeTrack === 'visitor' ? (
+          <div role="tabpanel" aria-label="الخدمات السريعة للزوار العاديين" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-amber-300/70 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                  <Home className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <p className="text-xs text-slate-600">
-                  معرفة النظام المناسب وحسابه · اختيار القطع والأسعار · خطوات التركيب والترخيص
-                </p>
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
+                  الخدمات السريعة للزوار وأصحاب المنازل
+                </h2>
               </div>
+              <p className="text-xs text-slate-600">
+                معرفة النظام المناسب وحسابه · اختيار القطع والأسعار · خطوات التركيب والترخيص
+              </p>
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {/* Direct Installation Guide Card (4 steps) */}
-                {onOpenInstallGuide && (
-                  <button
-                    type="button"
-                    onClick={onOpenInstallGuide}
-                    className="group text-right bg-amber-50/45 border-2 border-amber-400 hover:border-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
-                          <Wrench className="w-4.5 h-4.5" aria-hidden="true" />
-                        </div>
-                        <span className="text-[11px] font-bold text-amber-800">
-                          مسار شامل · 4 خطوات
-                        </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {/* Direct Installation Guide Card (4 steps) */}
+              {onOpenInstallGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenInstallGuide}
+                  className="group text-right bg-amber-50/45 border-2 border-amber-400 hover:border-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                        <Wrench className="w-4.5 h-4.5" aria-hidden="true" />
                       </div>
-
-                      <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
-                        مرشد خطوات التركيب من البداية للنهاية
-                      </h3>
-
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                        اختر نوع النظام، احسب استهلاكك، حدد سطحك على الخريطة، واعرف القطع وأسعارها خطوة بخطوة.
-                      </p>
-                    </div>
-
-                    <div className="pt-3 border-t border-amber-200/70 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900">
-                      <span className="text-slate-600 font-medium truncate">
-                        النظام · الحساب · الخريطة · الأسعار
-                      </span>
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-amber-800">
-                        <span>ابدأ الخطوات</span>
-                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="text-[11px] font-bold text-amber-800">
+                        مسار شامل · 4 خطوات
                       </span>
                     </div>
-                  </button>
-                )}
 
-                {/* Homeowner Services */}
-                {visitorServices.map((service) => {
-                  const Icon = SERVICE_ICONS[service.id];
-                  return (
-                    <button
-                      key={service.id}
-                      type="button"
-                      onClick={() => onSelectService(service.id)}
-                      className="group text-right bg-white border border-slate-200 hover:border-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900 transition-colors shrink-0">
-                            <Icon className="w-4.5 h-4.5" aria-hidden />
-                          </div>
-                          <span className="text-[11px] text-slate-500 truncate">
-                            {service.outcomeAr}
-                          </span>
-                        </div>
+                    <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
+                      مرشد خطوات التركيب من البداية للنهاية
+                    </h3>
 
-                        <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
-                          {service.titleAr}
-                        </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                      اختر نوع النظام، احسب استهلاكك، حدد سطحك على الخريطة، واعرف القطع وأسعارها خطوة بخطوة.
+                    </p>
+                  </div>
 
-                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                          {service.summaryAr}
-                        </p>
-                      </div>
+                  <div className="pt-3 border-t border-amber-200/70 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900">
+                    <span className="text-slate-600 font-medium truncate">
+                      النظام · الحساب · الخريطة · الأسعار
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-amber-800">
+                      <span>ابدأ الخطوات</span>
+                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </button>
+              )}
 
-                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-amber-700">
-                        <span className="text-slate-500 font-medium truncate">
-                          {service.capabilitiesLineAr}
-                        </span>
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                          <span>فتح</span>
-                          <ArrowLeft
-                            className="w-3.5 h-3.5 group-hover:translate-x-[-2px] transition-transform"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-
-                {/* Direct Homeowner Market & Pricing Guide Card */}
-                {onOpenMethodologyClients && (
+              {/* Homeowner Services */}
+              {visitorServices.map((service) => {
+                const Icon = SERVICE_ICONS[service.id];
+                return (
                   <button
+                    key={service.id}
                     type="button"
-                    onClick={onOpenMethodologyClients}
+                    onClick={() =>
+                      onSelectService(
+                        service.id,
+                        service.id === 'calculator' ? 'mode=simple' : undefined
+                      )
+                    }
                     className="group text-right bg-white border border-slate-200 hover:border-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900 transition-colors shrink-0">
-                          <BadgeDollarSign className="w-4.5 h-4.5" aria-hidden="true" />
+                        <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900 transition-colors shrink-0">
+                          <Icon className="w-4.5 h-4.5" aria-hidden />
                         </div>
                         <span className="text-[11px] text-slate-500 truncate">
-                          شفافية السوق الأردني
+                          {service.outcomeAr}
                         </span>
                       </div>
 
                       <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
-                        دليل الأسعار والجدوى المبسط لأصحاب المنازل
+                        {service.titleAr}
                       </h3>
 
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                        مؤشر الأسعار الحالي (0.65–0.75 د.أ/واط)، تكلفة نظام 5 كيلوواط، وفترة الاسترداد بدون تعقيد.
+                        {service.summaryAr}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-amber-700">
                       <span className="text-slate-500 font-medium truncate">
-                        الأسعار · الجدوى · جودة الألواح
+                        {service.capabilitiesLineAr}
                       </span>
                       <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                         <span>فتح</span>
-                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ArrowLeft
+                          className="w-3.5 h-3.5 group-hover:translate-x-[-2px] transition-transform"
+                          aria-hidden="true"
+                        />
                       </span>
                     </div>
                   </button>
-                )}
-              </div>
-            </div>
-          )}
+                );
+              })}
 
-          {/* TRACK 2: Engineers & Specialists */}
-          {showEngineerSection && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-slate-300 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shrink-0">
-                    <HardHat className="w-4 h-4" aria-hidden="true" />
+              {/* Direct Homeowner Market & Pricing Guide Card */}
+              {onOpenMethodologyClients && (
+                <button
+                  type="button"
+                  onClick={onOpenMethodologyClients}
+                  className="group text-right bg-white border border-slate-200 hover:border-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900 transition-colors shrink-0">
+                        <BadgeDollarSign className="w-4.5 h-4.5" aria-hidden="true" />
+                      </div>
+                      <span className="text-[11px] text-slate-500 truncate">
+                        شفافية السوق الأردني
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
+                      دليل الأسعار والجدوى المبسط لأصحاب المنازل
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                      مؤشر الأسعار الحالي (0.65–0.75 د.أ/واط)، تكلفة نظام 5 كيلوواط، وفترة الاسترداد بدون تعقيد.
+                    </p>
                   </div>
-                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-                    ثانياً: بوابة المهندسين والمختصين
-                  </h2>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-amber-700">
+                    <span className="text-slate-500 font-medium truncate">
+                      الأسعار · الجدوى · جودة الألواح
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                      <span>فتح</span>
+                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div role="tabpanel" aria-label="التحليلات المتقدمة للمهندسين" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-slate-300 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shrink-0">
+                  <HardHat className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <p className="text-xs text-slate-600">
-                  التصميم التنفيذي · Voc البارد · بطاريات LV/HV · جدول الكميات BOQ · PVGIS 5.3
-                </p>
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
+                  التحليلات والأدوات المتقدمة للمهندسين والمختصين
+                </h2>
               </div>
+              <p className="text-xs text-slate-600">
+                التصميم التنفيذي · Voc البارد · بطاريات LV/HV · جدول الكميات BOQ · PVGIS 5.3
+              </p>
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {engineerServices.map((service) => {
-                  const Icon = SERVICE_ICONS[service.id];
-                  const isFeatured = service.id === 'engineer';
-                  return (
-                    <button
-                      key={service.id}
-                      type="button"
-                      onClick={() => onSelectService(service.id)}
-                      className={`group text-right rounded-2xl p-5 flex flex-col justify-between gap-4 border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                        isFeatured
-                          ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
-                          : 'bg-white border-slate-200 hover:border-slate-900'
-                      }`}
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                              isFeatured
-                                ? 'bg-amber-400 text-slate-950'
-                                : 'bg-slate-100 border border-slate-200 text-slate-800 group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900'
-                            }`}
-                          >
-                            <Icon className="w-4.5 h-4.5" aria-hidden />
-                          </div>
-                          <span
-                            className={`text-[11px] truncate ${
-                              isFeatured ? 'text-amber-300' : 'text-slate-500'
-                            }`}
-                          >
-                            {service.outcomeAr}
-                          </span>
-                        </div>
-
-                        <h3
-                          className={`font-display text-base sm:text-lg font-extrabold transition-colors ${
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {engineerServices.map((service) => {
+                const Icon = SERVICE_ICONS[service.id];
+                const isFeatured = service.id === 'engineer';
+                return (
+                  <button
+                    key={service.id}
+                    type="button"
+                    onClick={() =>
+                      onSelectService(
+                        service.id,
+                        service.id === 'methodology' ? 'track=engineer&tab=equations' : undefined
+                      )
+                    }
+                    className={`group text-right rounded-2xl p-5 flex flex-col justify-between gap-4 border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                      isFeatured
+                        ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
+                        : 'bg-white border-slate-200 hover:border-slate-900'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
                             isFeatured
-                              ? 'text-white'
-                              : 'text-slate-900 group-hover:text-amber-700'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-slate-100 border border-slate-200 text-slate-800 group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900'
                           }`}
                         >
-                          {service.titleAr}
-                        </h3>
-
-                        <p
-                          className={`text-xs sm:text-sm leading-relaxed line-clamp-2 ${
-                            isFeatured ? 'text-slate-300' : 'text-slate-600'
+                          <Icon className="w-4.5 h-4.5" aria-hidden />
+                        </div>
+                        <span
+                          className={`text-[11px] truncate ${
+                            isFeatured ? 'text-amber-300' : 'text-slate-500'
                           }`}
                         >
-                          {service.summaryAr}
-                        </p>
+                          {service.outcomeAr}
+                        </span>
                       </div>
 
-                      <div
-                        className={`pt-3 border-t flex items-center justify-between gap-2 text-xs font-bold ${
+                      <h3
+                        className={`font-display text-base sm:text-lg font-extrabold transition-colors ${
                           isFeatured
-                            ? 'border-slate-800 text-amber-400'
-                            : 'border-slate-100 text-amber-700'
+                            ? 'text-white'
+                            : 'text-slate-900 group-hover:text-amber-700'
                         }`}
                       >
-                        <span
-                          className={`font-medium truncate ${
-                            isFeatured ? 'text-slate-400' : 'text-slate-500'
-                          }`}
-                        >
-                          {service.capabilitiesLineAr}
-                        </span>
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                          <span>فتح</span>
-                          <ArrowLeft
-                            className="w-3.5 h-3.5 group-hover:translate-x-[-2px] transition-transform"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                        {service.titleAr}
+                      </h3>
+
+                      <p
+                        className={`text-xs sm:text-sm leading-relaxed line-clamp-2 ${
+                          isFeatured ? 'text-slate-300' : 'text-slate-600'
+                        }`}
+                      >
+                        {service.summaryAr}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`pt-3 border-t flex items-center justify-between gap-2 text-xs font-bold ${
+                        isFeatured
+                          ? 'border-slate-800 text-amber-400'
+                          : 'border-slate-100 text-amber-700'
+                      }`}
+                    >
+                      <span
+                        className={`font-medium truncate ${
+                          isFeatured ? 'text-slate-400' : 'text-slate-500'
+                        }`}
+                      >
+                        {service.capabilitiesLineAr}
+                      </span>
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                        <span>فتح</span>
+                        <ArrowLeft
+                          className="w-3.5 h-3.5 group-hover:translate-x-[-2px] transition-transform"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+
+              {/* Direct Advanced Engineer Mode Calculator Card */}
+              <button
+                type="button"
+                onClick={() => onSelectService('calculator', 'mode=engineer')}
+                className="group text-right bg-white border border-slate-200 hover:border-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 flex items-center justify-center group-hover:bg-slate-900 group-hover:text-amber-400 group-hover:border-slate-900 transition-colors shrink-0">
+                      <Calculator className="w-4.5 h-4.5" aria-hidden="true" />
+                    </div>
+                    <span className="text-[11px] text-slate-500 truncate">
+                      تحقق كهربائي + 3D ظلال
+                    </span>
+                  </div>
+
+                  <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors">
+                    الحاسبة التحليلية المتقدمة (Voc &amp; IEC)
+                  </h3>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                    محاكاة معامل الأداء PR، فحص جهد الدارة المفتوحة البارد، نافذة MPPT، الكوابل، ومحاكي الظلال.
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-amber-700">
+                  <span className="text-slate-500 font-medium truncate">
+                    Cold Voc · MPPT · IEC 60364 · PFC
+                  </span>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                    <span>فتح</span>
+                    <ArrowLeft
+                      className="w-3.5 h-3.5 group-hover:translate-x-[-2px] transition-transform"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

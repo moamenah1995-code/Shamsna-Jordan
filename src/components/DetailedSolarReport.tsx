@@ -20,8 +20,8 @@ import {
   Loader2,
   Printer,
   ShieldCheck,
-  Sun,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import {
   MountingType,
   SECTOR_OPTIONS,
@@ -239,9 +239,16 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
   const renderPageFooter = (pageNum: number) => (
     <div className="mt-auto pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-      <span>
-        شمسنا الأردن · دراسة مجانية 100% للشفافية بدون رسوم ({personalization.referenceCode})
-      </span>
+      <div className="flex items-center gap-2">
+        <BrandLogo
+          variant="icon"
+          sizeClass="w-5 h-5"
+          alt="شعار شمسنا الأردن"
+        />
+        <span>
+          شمسنا الأردن · دراسة هندسية ومالية مجانية 100% ({personalization.referenceCode})
+        </span>
+      </div>
       <span className="font-mono-num">صفحة {pageNum} من 7</span>
     </div>
   );
@@ -263,17 +270,24 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
           <div>
             {/* Masthead */}
             <div className="flex items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
-              <div>
-                <div className="flex items-center gap-2 text-amber-700 text-xs font-bold mb-1.5">
-                  <Sun className="w-4 h-4" />
-                  <span>شمسنا الأردن · وحدة الدراسات الهندسية والمالية</span>
+              <div className="flex items-start gap-4">
+                <BrandLogo
+                  variant="seal"
+                  sizeClass="w-20 h-20"
+                  className="shadow-xs"
+                  alt="الشعار الرسمي لمنصة شمسنا الأردن"
+                />
+                <div>
+                  <div className="text-amber-700 text-xs font-bold mb-1">
+                    شمسنا الأردن · وحدة الدراسات الهندسية والمالية
+                  </div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
+                    الدراسة الهندسية والمالية المفصلة لمنظومة الطاقة الشمسية
+                  </h1>
+                  <p className="text-sm text-slate-600 mt-1.5">
+                    تقييم الجدوى الفنية، التحجيم الهندسي، صافي الفوترة، والتدفق النقدي لـ 25 عاماً في الأردن
+                  </p>
                 </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
-                  الدراسة الهندسية والمالية المفصلة لمنظومة الطاقة الشمسية
-                </h1>
-                <p className="text-sm text-slate-600 mt-1.5">
-                  تقييم الجدوى الفنية، التحجيم الهندسي، صافي الفوترة، والتدفق النقدي لـ 25 عاماً في الأردن
-                </p>
               </div>
               <div className="text-left shrink-0 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
                 <div className="text-slate-500">رقم المرجع</div>
@@ -1220,6 +1234,24 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                 </tbody>
               </table>
             </div>
+
+            <div className="mt-5 bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="ختم منصة شمسنا الأردن" />
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-extrabold text-slate-900">
+                    صادر ومعتمد عبر منصة «شمسنا الأردن» للدراسات الهندسية
+                  </div>
+                  <div className="text-slate-600">
+                    الإشراف الهندسي: <strong>م. مؤمنة أحمد العليمات</strong> · مرجع{' '}
+                    <span className="font-mono-num">{personalization.referenceCode}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="font-mono-num text-[11px] font-bold text-emerald-800 shrink-0">
+                PVGIS 5.3 · IEC 61724
+              </div>
+            </div>
           </div>
 
           {renderPageFooter(7)}
@@ -1249,6 +1281,12 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               <ArrowRight className="w-4 h-4" />
               <span>العودة</span>
             </button>
+            <BrandLogo
+              variant="icon"
+              sizeClass="w-8 h-8"
+              className="hidden sm:inline-flex border-slate-700"
+              alt="شعار شمسنا الأردن"
+            />
             <div className="text-xs sm:text-sm">
               <span className="font-display font-bold">التقرير الهندسي (7 صفحات)</span>
               <span className="text-slate-400 mx-1.5">·</span>

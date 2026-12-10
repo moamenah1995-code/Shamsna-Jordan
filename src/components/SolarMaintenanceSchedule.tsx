@@ -5,7 +5,6 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
-  ChevronUp,
   Clock,
   CloudSun,
   Download,
@@ -391,78 +390,96 @@ export const SolarMaintenanceSchedule: React.FC<SolarMaintenanceScheduleProps> =
                     type="button"
                     onClick={() => toggleExpandTask(task.id)}
                     aria-expanded={isExpanded}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer shrink-0"
+                    className={`group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all duration-200 cursor-pointer shrink-0 ${
+                      isExpanded
+                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                        : 'border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700'
+                    }`}
                   >
                     <span className="font-mono-num text-[11px] text-slate-500">
                       {completedCount}/{task.checklistStepsAr.length}
                     </span>
                     <span>{isExpanded ? 'إخفاء التفاصيل' : 'خطوات الفحص'}</span>
-                    {isExpanded ? (
-                      <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-300 ease-out motion-reduce:transition-none ${
+                        isExpanded ? 'rotate-180 text-amber-700' : 'rotate-0 group-hover:translate-y-0.5'
+                      }`}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
 
-                {isExpanded && (
-                  <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 bg-slate-50/70 border-t border-slate-100 space-y-3 text-xs">
-                    <div className="text-slate-700 leading-relaxed">
-                      <strong className="text-slate-900">السبب المناخي والهندسي: </strong>
-                      {task.climateReasonAr}
-                    </div>
-
-                    <div className="text-slate-700">
-                      <strong className="text-slate-900">التوقيت المثالي: </strong>
-                      {task.bestTimeWindowAr}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                      <div>
-                        <div className="font-bold text-slate-900 mb-1.5">المواصفات والأدوات المطلوبة</div>
-                        <ul className="space-y-1 text-slate-600 list-disc pr-4">
-                          {task.toolsAndSpecsAr.map((spec, idx) => (
-                            <li key={idx}>{spec}</li>
-                          ))}
-                        </ul>
+                <div
+                  aria-hidden={!isExpanded}
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+                    isExpanded
+                      ? 'grid-rows-[1fr] opacity-100 visible'
+                      : 'grid-rows-[0fr] opacity-0 invisible'
+                  }`}
+                >
+                  <div className="overflow-hidden min-h-0">
+                    <div
+                      className={`px-4 sm:px-5 pb-4 sm:pb-5 pt-2 bg-slate-50/70 border-t border-slate-100 space-y-3 text-xs transition-transform duration-300 ease-out motion-reduce:transition-none ${
+                        isExpanded ? 'translate-y-0' : '-translate-y-1.5'
+                      }`}
+                    >
+                      <div className="text-slate-700 leading-relaxed">
+                        <strong className="text-slate-900">السبب المناخي والهندسي: </strong>
+                        {task.climateReasonAr}
                       </div>
 
-                      <div>
-                        <div className="font-bold text-slate-900 mb-1.5">قائمة التحقق الميدانية (اضغط للتعليم)</div>
-                        <div className="space-y-1.5">
-                          {task.checklistStepsAr.map((step, idx) => {
-                            const checked = !!completedStepKeys[`${task.id}:${idx}`];
-                            return (
-                              <button
-                                key={idx}
-                                type="button"
-                                onClick={() => toggleStepDone(task.id, idx)}
-                                className={`w-full text-right flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors cursor-pointer ${
-                                  checked
-                                    ? 'bg-emerald-50 text-emerald-900 line-through decoration-emerald-600/60'
-                                    : 'hover:bg-white text-slate-700'
-                                }`}
-                              >
-                                {checked ? (
-                                  <CheckSquare
-                                    className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Square
-                                    className="w-4 h-4 text-slate-400 shrink-0 mt-0.5"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                <span className="leading-relaxed">{step}</span>
-                              </button>
-                            );
-                          })}
+                      <div className="text-slate-700">
+                        <strong className="text-slate-900">التوقيت المثالي: </strong>
+                        {task.bestTimeWindowAr}
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                        <div>
+                          <div className="font-bold text-slate-900 mb-1.5">المواصفات والأدوات المطلوبة</div>
+                          <ul className="space-y-1 text-slate-600 list-disc pr-4">
+                            {task.toolsAndSpecsAr.map((spec, idx) => (
+                              <li key={idx}>{spec}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div>
+                          <div className="font-bold text-slate-900 mb-1.5">قائمة التحقق الميدانية (اضغط للتعليم)</div>
+                          <div className="space-y-1.5">
+                            {task.checklistStepsAr.map((step, idx) => {
+                              const checked = !!completedStepKeys[`${task.id}:${idx}`];
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => toggleStepDone(task.id, idx)}
+                                  className={`w-full text-right flex items-start gap-2 rounded-lg px-2 py-1.5 transition-all duration-200 cursor-pointer ${
+                                    checked
+                                      ? 'bg-emerald-50 text-emerald-900 line-through decoration-emerald-600/60'
+                                      : 'hover:bg-white text-slate-700'
+                                  }`}
+                                >
+                                  {checked ? (
+                                    <CheckSquare
+                                      className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 transition-transform duration-200 scale-110"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Square
+                                      className="w-4 h-4 text-slate-400 shrink-0 mt-0.5 transition-transform duration-200"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span className="leading-relaxed">{step}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                )}
+                </div>
               </div>
             );
           })}

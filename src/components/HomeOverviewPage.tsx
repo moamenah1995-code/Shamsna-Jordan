@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import onGridRooftopImg from '../assets/images/jordan_ongrid_rooftop_1796558217323.jpg';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { BrandLogo } from './BrandLogo';
 
 interface HomeOverviewPageProps {
   onStartCalculator: () => void;
@@ -24,7 +25,7 @@ interface HomeOverviewPageProps {
   onOpenEngineer: () => void;
   onOpenMethodology: (tab?: string) => void;
   onOpenServices: (track?: AudienceTrack) => void;
-  onOpenServiceSection?: (serviceId: SiteServiceId) => void;
+  onOpenServiceSection?: (serviceId: SiteServiceId, query?: string) => void;
   onOpenQuotePage?: () => void;
   onOpenAboutContact?: () => void;
 }
@@ -42,15 +43,15 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [activeTrack, setActiveTrack] = useState<AudienceTrack>('visitor');
 
-  const openService = (id: SiteServiceId) => {
+  const openService = (id: SiteServiceId, query?: string) => {
     if (onOpenServiceSection) {
-      onOpenServiceSection(id);
+      onOpenServiceSection(id, query);
     } else if (id === 'calculator') {
       onStartCalculator();
     } else if (id === 'engineer') {
       onOpenEngineer();
     } else if (id === 'methodology') {
-      onOpenMethodology('equations');
+      onOpenMethodology(query === 'tab=clients' ? 'clients' : 'equations');
     } else {
       onOpenServices(activeTrack);
     }
@@ -153,18 +154,17 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
               <div className="flex items-center gap-3.5">
-                <div
-                  className="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-amber-400 shrink-0"
-                  aria-hidden="true"
-                >
-                  <Sun className="w-6 h-6" />
-                </div>
+                <BrandLogo
+                  variant="seal"
+                  sizeClass="w-16 h-16"
+                  alt="شعار شمسنا الأردن"
+                />
                 <div>
                   <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight">
                     شمسنا الأردن
                   </h1>
                   <p className="text-xs sm:text-sm font-semibold text-amber-700 mt-0.5">
-                    منصة الجدوى والدراسات الهندسية للطاقة الشمسية
+                    منصة هندسة الطاقة الشمسية ودراسات الجدوى في الأردن
                   </p>
                 </div>
               </div>
@@ -243,37 +243,37 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
             </div>
           </div>
 
-          {/* 2. Clear Dual-Track Experience: Non-Specialist Visitors vs Engineers */}
+          {/* 2. Clear Dual-Track Experience: Quick Visitor Services vs Advanced Engineering Analytics */}
           <div className="pt-8 border-t border-slate-200 space-y-6">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div>
                 <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-                  اختر مسارك حسب حاجتك
+                  اختر المسار المناسب لك
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  فصلنا لك أدوات الزوار غير المتخصصين عن الأدوات الهندسية الدقيقة لتصل لهدفك بأبسط طريق
+                  تبويبان واضحان يفصلان تماماً بين الخدمات السريعة للزوار العاديين والتحليلات المتقدمة للمهندسين
                 </p>
               </div>
 
               {/* Clean Segmented Audience Track Switcher */}
               <div
                 role="tablist"
-                aria-label="اختيار مسار المستخدم"
-                className="inline-flex p-1.5 bg-slate-100 border border-slate-200 rounded-2xl gap-1.5 self-start lg:self-auto"
+                aria-label="فصل الواجهة بين الخدمات السريعة للزوار والتحليلات المتقدمة للمهندسين"
+                className="inline-flex flex-wrap p-1.5 bg-slate-100 border border-slate-200 rounded-2xl gap-1.5 self-start lg:self-auto"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={activeTrack === 'visitor'}
                   onClick={() => setActiveTrack('visitor')}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTrack === 'visitor'
                       ? 'bg-amber-400 text-slate-950'
                       : 'text-slate-700 hover:bg-white hover:text-slate-900'
                   }`}
                 >
                   <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>للزوار وأصحاب المنازل</span>
+                  <span>الخدمات السريعة للزوار العاديين</span>
                 </button>
 
                 <button
@@ -281,20 +281,20 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   role="tab"
                   aria-selected={activeTrack === 'engineer'}
                   onClick={() => setActiveTrack('engineer')}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTrack === 'engineer'
                       ? 'bg-slate-900 text-white'
                       : 'text-slate-700 hover:bg-white hover:text-slate-900'
                   }`}
                 >
                   <HardHat className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>بوابة المهندسين والمختصين</span>
+                  <span>التحليلات المتقدمة للمهندسين</span>
                 </button>
               </div>
             </div>
 
             {activeTrack === 'visitor' ? (
-              <div className="space-y-4">
+              <div role="tabpanel" aria-label="الخدمات السريعة للزوار العاديين" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   {visitorPaths.map((path) => {
                     const Icon = path.icon;
@@ -400,15 +400,15 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenServices('visitor')}
-                    className="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-slate-900 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span>كل أدوات الزوار</span>
+                    <span>كل خدمات الزوار</span>
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div role="tabpanel" aria-label="التحليلات المتقدمة للمهندسين" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {engineerPaths.map((path) => {
                     const Icon = path.icon;
@@ -434,11 +434,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                             >
                               <Icon className="w-5 h-5" aria-hidden="true" />
                             </div>
-                            <span
-                              className={`font-mono-num text-xs font-bold ${
-                                path.featured ? 'text-slate-400' : 'text-slate-400'
-                              }`}
-                            >
+                            <span className="font-mono-num text-xs font-bold text-slate-400">
                               {path.num}
                             </span>
                           </div>
@@ -493,7 +489,15 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 {/* Quiet Engineer Quick Links */}
                 <div className="bg-slate-50 border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-600">
-                    <span className="font-bold text-slate-900">مراجع إضافية للمختصين:</span>
+                    <span className="font-bold text-slate-900">أدوات التحليل المتقدمة:</span>
+                    <button
+                      type="button"
+                      onClick={() => openService('calculator', 'mode=engineer')}
+                      className="font-bold text-amber-800 hover:text-slate-900 cursor-pointer"
+                    >
+                      الحاسبة التحليلية (Voc البارد و IEC 60364)
+                    </button>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => onOpenMethodology('solar_data')}
@@ -514,9 +518,9 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenServices('engineer')}
-                    className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-amber-700 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-amber-700 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span>كل أدوات المهندسين</span>
+                    <span>كل تحليلات المهندسين</span>
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
@@ -524,52 +528,99 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
             )}
           </div>
 
-          {/* 3. Compact Jordan Market Snapshot + Direct Engineering Consultation */}
+          {/* 3. Track-Aligned Snapshot + Direct Engineering Consultation */}
           <div className="pt-8 border-t border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-bold text-amber-800">مؤشر السوق الأردني السريع</div>
-                  <h3 className="font-display text-lg font-extrabold text-slate-900 mt-0.5">
-                    متوسط الأسعار وفترة الاسترداد لأنظمة On-Grid
-                  </h3>
+            {activeTrack === 'visitor' ? (
+              <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-amber-800">مؤشر السوق الأردني السريع</div>
+                    <h3 className="font-display text-lg font-extrabold text-slate-900 mt-0.5">
+                      متوسط الأسعار وفترة الاسترداد للمنازل (On-Grid)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMethodology('clients')}
+                    className="text-xs font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                  >
+                    دليل الأسعار والجودة المبسط ←
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenMethodology('clients')}
-                  className="text-xs font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap"
-                >
-                  دليل الأسعار والجودة المبسط ←
-                </button>
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-white border border-slate-200 rounded-xl p-3">
-                  <div className="text-[11px] text-slate-500">سعر السوق (3–5 kW)</div>
-                  <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
-                    0.65–0.75 JOD/Wp
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">سعر السوق (3–5 kW)</div>
+                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
+                      0.65–0.75 JOD/Wp
+                    </div>
                   </div>
-                </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-3">
-                  <div className="text-[11px] text-slate-500">مثال نظام 5 كيلوواط</div>
-                  <div className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
-                    3,250–3,750 د.أ
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">مثال نظام 5 كيلوواط</div>
+                    <div className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
+                      3,250–3,750 د.أ
+                    </div>
                   </div>
-                </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-3">
-                  <div className="text-[11px] text-slate-500">فترة الاسترداد</div>
-                  <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
-                    4 – 6 سنوات
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">فترة الاسترداد</div>
+                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
+                      4 – 6 سنوات
+                    </div>
                   </div>
-                </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-3">
-                  <div className="text-[11px] text-slate-500">عمر الألواح</div>
-                  <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
-                    25+ سنة
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">عمر الألواح</div>
+                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
+                      25+ سنة
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-700">مرتكزات التحليل الهندسي المتقدم</div>
+                    <h3 className="font-display text-lg font-extrabold text-slate-900 mt-0.5">
+                      معايير المحاكاة والتحقق الكهربائي المعتمدة في المنصة
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMethodology('equations')}
+                    className="text-xs font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                  >
+                    استعراض المعادلات وجداول PVGIS ←
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">بيانات الإشعاع</div>
+                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
+                      PVGIS 5.3
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">نسبة الأداء المعيارية</div>
+                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
+                      PR 75%–85%
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">فحص الجهد البارد</div>
+                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
+                      Cold Voc (-2°C)
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">مخرجات الدراسة</div>
+                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
+                      BOQ + 7 ص A4
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-6 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">

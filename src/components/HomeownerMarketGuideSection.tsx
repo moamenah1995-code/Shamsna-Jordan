@@ -11,6 +11,9 @@ import { AccordionCard } from './AccordionCard';
 interface HomeownerMarketGuideSectionProps {
   onOpenCalculator?: () => void;
   compact?: boolean;
+  showPricing?: boolean;
+  showQualityIndicators?: boolean;
+  showLicensingSteps?: boolean;
 }
 
 const QUALITY_INDICATORS = [
@@ -67,10 +70,14 @@ const LEGAL_STEPS = [
 export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionProps> = ({
   onOpenCalculator,
   compact = false,
+  showPricing = true,
+  showQualityIndicators = true,
+  showLicensingSteps = true,
 }) => {
   return (
     <div className="space-y-4" dir="rtl">
       {/* 1. كم يكلف النظام الشمسي في الأردن؟ */}
+      {showPricing && (
       <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
@@ -135,10 +142,12 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
           </div>
         </div>
       </div>
+      )}
 
       {/* 2. دليل الجودة المبسط */}
+      {showQualityIndicators && (
       <AccordionCard
-        defaultOpen={false}
+        defaultOpen={!showPricing}
         icon={<ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
         title="دليل الجودة المبسط: 3 مؤشرات بسيطة لضمان جودة نظامك"
         subtitle="تأكد من تصنيف Tier 1، معامل الحرارة، وضمان الأداء الخطي في عرض السعر"
@@ -164,10 +173,12 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
           ))}
         </div>
       </AccordionCard>
+      )}
 
       {/* 3. خطوات الترخيص والربط (4 خطوات مبسطة) */}
+      {showLicensingSteps && (
       <AccordionCard
-        defaultOpen={false}
+        defaultOpen={!showPricing}
         icon={<ClipboardCheck className="w-4 h-4 text-amber-600" aria-hidden="true" />}
         title="خطوات الترخيص والربط المبسطة (كيف تحصل على نظام قانوني؟)"
         subtitle="من الاستشارة الميدانية وتقديم الطلب وحتى تركيب العداد الذكي ثنائي الاتجاه"
@@ -191,6 +202,7 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
           ))}
         </div>
       </AccordionCard>
+      )}
     </div>
   );
 };

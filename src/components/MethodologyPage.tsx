@@ -2,9 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Banknote,
   Calculator,
+  ClipboardCheck,
+  Coins,
   Compass,
+  Cpu,
   Gauge,
+  HardHat,
+  Home,
   Phone,
   ShieldCheck,
   Sun,
@@ -34,20 +40,34 @@ import { TemperatureCoefficientSummerChart } from './TemperatureCoefficientSumme
 import { HomeownerMarketGuideSection } from './HomeownerMarketGuideSection';
 import { AccordionCard } from './AccordionCard';
 
-type ReferenceTabId = 'equations' | 'solar_data' | 'equipment' | 'licensing' | 'clients';
+type ReferenceTabId =
+  | 'equations'
+  | 'solar_data'
+  | 'equipment'
+  | 'licensing'
+  | 'clients'
+  | 'visitor_equipment'
+  | 'visitor_licensing';
 
-const TAB_OPTIONS: Array<{ id: ReferenceTabId; label: string }> = [
-  { id: 'equations', label: '1. المنهجية والمعادلات' },
-  { id: 'solar_data', label: '2. الإشعاع والحرارة (PVGIS)' },
-  { id: 'equipment', label: '3. المعدات والسوق والجدوى' },
-  { id: 'licensing', label: '4. الربط والترخيص' },
-  { id: 'clients', label: '5. دليل العميل المبسط' },
+const VISITOR_TABS: Array<{ id: ReferenceTabId; label: string; icon: React.ReactNode }> = [
+  { id: 'clients', label: '1. الأسعار والجدوى الاقتصادية', icon: <Banknote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+  { id: 'visitor_equipment', label: '2. اختيار المعدات وجودة الألواح', icon: <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+  { id: 'visitor_licensing', label: '3. خطوات الترخيص والربط المبسطة', icon: <ClipboardCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
 ];
+
+const ENGINEER_TABS: Array<{ id: ReferenceTabId; label: string; icon: React.ReactNode }> = [
+  { id: 'equations', label: '1. المعادلات ومنهجية IEC 61724', icon: <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+  { id: 'solar_data', label: '2. الإشعاع والحرارة (PVGIS 5.3)', icon: <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+  { id: 'equipment', label: '3. المواصفات والحماية والحساسية', icon: <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+  { id: 'licensing', label: '4. قيود التوزيع والفحص الموقعي', icon: <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+];
+
+const ALL_TABS = [...VISITOR_TABS, ...ENGINEER_TABS];
 
 interface MethodologyPageProps {
   input: CalculatorInput;
   result: FullSolarFeasibilityResult;
-  onOpenCalculator: () => void;
+  onOpenCalculator: (mode?: 'simple' | 'engineer') => void;
 }
 
 export const MethodologyPage: React.FC<MethodologyPageProps> = ({
@@ -57,23 +77,67 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get('tab') as ReferenceTabId | null;
+  const initialTrackParam = searchParams.get('track');
   const isValidTab = (t: string | null): t is ReferenceTabId =>
-    Boolean(t && TAB_OPTIONS.some((opt) => opt.id === t));
+    Boolean(t && ALL_TABS.some((opt) => opt.id === t));
+  const isVisitorTab = (t: ReferenceTabId) =>
+    t === 'clients' || t === 'visitor_equipment' || t === 'visitor_licensing';
 
-  const [activeTab, setActiveTab] = useState<ReferenceTabId>(() =>
-    isValidTab(initialTabParam) ? initialTabParam : 'equations'
-  );
+  const resolveInitialTab = (): ReferenceTabId => {
+    if (isValidTab(initialTabParam)) return initialTabParam;
+    if (initialTrackParam === 'engineer') return 'equations';
+    return 'clients';
+  };
+
+  const [activeTab, setActiveTab] = useState<ReferenceTabId>(resolveInitialTab);
+  const [lastVisitorTab, setLastVisitorTab] = useState<ReferenceTabId>(() => {
+    const init = resolveInitialTab();
+    return isVisitorTab(init) ? init : 'clients';
+  });
+  const [lastEngineerTab, setLastEngineerTab] = useState<ReferenceTabId>(() => {
+    const init = resolveInitialTab();
+    return isVisitorTab(init) ? 'equations' : init;
+  });
+
+  const audienceMode: 'visitor' | 'engineer' = isVisitorTab(activeTab) ? 'visitor' : 'engineer';
 
   useEffect(() => {
-    const param = searchParams.get('tab');
-    if (isValidTab(param) && param !== activeTab) {
-      setActiveTab(param);
+    const tabParam = searchParams.get('tab');
+    const trackParam = searchParams.get('track');
+    if (isValidTab(tabParam)) {
+      if (tabParam !== activeTab) {
+        setActiveTab(tabParam);
+      }
+      if (isVisitorTab(tabParam)) {
+        setLastVisitorTab(tabParam);
+      } else {
+        setLastEngineerTab(tabParam);
+      }
+      return;
+    }
+    if (trackParam === 'engineer' && isVisitorTab(activeTab)) {
+      setActiveTab(lastEngineerTab);
+    } else if (trackParam === 'visitor' && !isVisitorTab(activeTab)) {
+      setActiveTab(lastVisitorTab);
     }
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectTab = (tabId: ReferenceTabId) => {
     setActiveTab(tabId);
-    setSearchParams({ tab: tabId }, { replace: true });
+    if (isVisitorTab(tabId)) {
+      setLastVisitorTab(tabId);
+    } else {
+      setLastEngineerTab(tabId);
+    }
+    setSearchParams(
+      { track: isVisitorTab(tabId) ? 'visitor' : 'engineer', tab: tabId },
+      { replace: true }
+    );
+  };
+
+  const handleSelectAudience = (mode: 'visitor' | 'engineer') => {
+    if (mode === audienceMode) return;
+    handleSelectTab(mode === 'visitor' ? lastVisitorTab : lastEngineerTab);
   };
 
   const annualBillWithoutSolar = Math.round(result.monthlyBillJod * 12);
@@ -90,88 +154,177 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
   return (
     <section dir="rtl" className="py-10 sm:py-14 bg-slate-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-        {/* Page Header */}
+        {/* Context-Aware Page Header */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-700">
-              <Calculator className="w-4 h-4" aria-hidden="true" />
-              <span>المرجع الهندسي ودليل السوق والتراخيص (IEC 61724)</span>
+              {audienceMode === 'visitor' ? (
+                <>
+                  <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>دليل العميل المبسط · الأسعار والمعدات والترخيص</span>
+                </>
+              ) : (
+                <>
+                  <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>المنهجية الهندسية المتقدمة · IEC 61724 &amp; PVGIS 5.3</span>
+                </>
+              )}
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              منهجية «شمسنا الأردن»، بيانات الإشعاع، واشتراطات الربط
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
+              {audienceMode === 'visitor'
+                ? 'دليل العميل المبسط للطاقة الشمسية في الأردن'
+                : 'المرجع الهندسي المتقدم للمختصين والمهندسين'}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              تصفّح الأقسام الخمسة المرتبة أدناه للاطلاع على المعادلات الفيزيائية، بيانات{' '}
-              <span dir="ltr" className="font-mono-num font-bold text-slate-800">
-                PVGIS 5.3
-              </span>{' '}
-              لمحافظة <strong className="text-slate-900">{result.governorate.nameAr}</strong>، مواصفات المعدات، إجراءات{' '}
-              <span dir="ltr" className="font-mono-num font-bold text-slate-800">
-                EMRC
-              </span>
-              ، ودليل الأسعار المبسط.
+              {audienceMode === 'visitor' ? (
+                <>
+                  مؤشر الأسعار الحالي، فترة الاسترداد، وكيفية التأكد من جودة الألواح وخطوات الترخيص في محافظة{' '}
+                  <strong className="text-slate-900">{result.governorate.nameAr}</strong> بلغة بسيطة بعيداً عن التعقيد الهندسي.
+                </>
+              ) : (
+                <>
+                  المعادلات الفيزيائية الحية، تفصيل معامل الأداء (<span dir="ltr" className="font-mono-num font-bold text-slate-800">PR</span>)، بيانات الإشعاع والحرارة{' '}
+                  <span dir="ltr" className="font-mono-num font-bold text-slate-800">PVGIS 5.3</span> لمحافظة{' '}
+                  <strong className="text-slate-900">{result.governorate.nameAr}</strong>، تحليل الحساسية، واشتراطات الربط.
+                </>
+              )}
             </p>
           </div>
 
           <button
             type="button"
-            onClick={onOpenCalculator}
+            onClick={() => onOpenCalculator(audienceMode === 'visitor' ? 'simple' : 'engineer')}
             className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>تعديل القيم في الحاسبة</span>
+            <span>
+              {audienceMode === 'visitor'
+                ? 'فتح الحاسبة المنزلية المبسطة'
+                : 'فتح الحاسبة الهندسية المتقدمة'}
+            </span>
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Clear Audience Switch Helper */}
-        <div className="bg-slate-900 text-white rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="text-slate-200">
-            {activeTab === 'clients' ? (
+        {/* Primary Level 1 Tabs + Scoped Level 2 Sub-tabs */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3">
+          <div
+            role="tablist"
+            aria-label="فصل التبويبات بين دليل العميل المبسط والمنهجية الهندسية المتقدمة"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={audienceMode === 'visitor'}
+              onClick={() => handleSelectAudience('visitor')}
+              className={`flex items-start gap-3 text-right px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
+                audienceMode === 'visitor'
+                  ? 'bg-amber-400 border-amber-500 text-slate-950'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Home className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                  دليل الزوار وأصحاب المنازل
+                </div>
+                <div
+                  className={`text-[11px] leading-snug ${
+                    audienceMode === 'visitor' ? 'text-slate-900/80' : 'text-slate-500'
+                  }`}
+                >
+                  تقدير التكلفة، جودة الألواح، وخطوات الترخيص بلغة مبسطة
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={audienceMode === 'engineer'}
+              onClick={() => handleSelectAudience('engineer')}
+              className={`flex items-start gap-3 text-right px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
+                audienceMode === 'engineer'
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <HardHat
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  audienceMode === 'engineer' ? 'text-amber-400' : 'text-slate-600'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                  المنهجية المتقدمة للمهندسين والمختصين
+                </div>
+                <div
+                  className={`text-[11px] leading-snug ${
+                    audienceMode === 'engineer' ? 'text-slate-300' : 'text-slate-500'
+                  }`}
+                >
+                  معادلات IEC 61724، بيانات PVGIS 5.3، تحليل الحساسية، وقيود الشبكة
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {/* Orientation line for active track */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 text-xs text-slate-500">
+            {audienceMode === 'visitor' ? (
               <span>
-                <strong className="text-amber-400">مسار أصحاب المنازل المبسط:</strong> تعرض هذه الصفحة مؤشر الأسعار الحالي وجودة الألواح بلغة واضحة بدون معادلات معقدة.
+                المسار النشط: <strong className="text-slate-800">دليل العميل المبسط</strong> — محتوى واضح خالٍ من التعقيد الهندسي
               </span>
             ) : (
               <span>
-                <strong className="text-amber-400">المرجع الهندسي للمختصين:</strong> تصفّح المعادلات، بيانات PVGIS، واشتراطات الربط. هل أنت صاحب منزل وتبحث عن دليل مبسط؟
+                المسار النشط: <strong className="text-slate-800">المرجع الهندسي</strong> — نماذج فيزيائية ومعايير تصميمية كاملة
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => handleSelectAudience(audienceMode === 'visitor' ? 'engineer' : 'visitor')}
+              className="font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {audienceMode === 'visitor'
+                ? 'التبديل إلى المنهجية المتقدمة للمهندسين ←'
+                : 'التبديل إلى دليل الزوار المبسط ←'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => handleSelectTab(activeTab === 'clients' ? 'equations' : 'clients')}
-            className="px-3.5 py-1.5 text-xs font-extrabold rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {activeTab === 'clients'
-              ? 'الانتقال إلى المرجع الهندسي للمختصين ←'
-              : 'افتح دليل الأسعار المبسط لأصحاب المنازل ←'}
-          </button>
-        </div>
 
-        {/* 5 Crisp Focused Tabs */}
-        <div
-          role="tablist"
-          aria-label="أقسام المرجع الهندسي ودليل السوق"
-          className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-2xl"
-        >
-          {TAB_OPTIONS.map((tab) => {
-            const isSelected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => handleSelectTab(tab.id)}
-                className={`flex-1 min-w-[165px] px-3.5 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                  isSelected
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          {/* Level 2 Sub-tabs strictly scoped to the selected audience */}
+          <div
+            role="tablist"
+            aria-label={
+              audienceMode === 'visitor'
+                ? 'أقسام دليل العميل المبسط'
+                : 'أقسام المنهجية الهندسية المتقدمة'
+            }
+            className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100"
+          >
+            {(audienceMode === 'visitor' ? VISITOR_TABS : ENGINEER_TABS).map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    isSelected
+                      ? audienceMode === 'visitor'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-amber-400 text-slate-950 font-extrabold'
+                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* TAB 1: Equations, PR Breakdown, Tilt Angles & Direct Comparison */}
@@ -470,17 +623,14 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               isElevatedMounting={input.mountingType === 'elevated'}
             />
 
-            {/* Direct Comparison Table */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-lg font-extrabold text-slate-900">
-                  مقارنة التكلفة: بدون نظام شمسي مقابل مع نظام شمسي
-                </h3>
-                <span className="font-mono-num text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
-                  توفير سنوي متوقع: {formatJod(year1NetSavings)} د.أ
-                </span>
-              </div>
-
+            {/* Direct Comparison Table (Collapsible) */}
+            <AccordionCard
+              defaultOpen={false}
+              icon={<Coins className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+              title="مقارنة التكلفة الشاملة: بدون نظام شمسي مقابل مع نظام شمسي"
+              subtitle="مقارنة الفاتورة الشهرية والسنوية وإجمالي الإنفاق التراكمي خلال 25 سنة"
+              meta={`توفير سنوي ${formatJod(year1NetSavings)} د.أ`}
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-right border-collapse">
                   <thead>
@@ -523,7 +673,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </AccordionCard>
           </div>
         )}
 
@@ -551,7 +701,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         )}
 
-        {/* TAB 3: Minimum Technical Specs, Market Guide, Tariffs & Sensitivity */}
+        {/* TAB 3: Minimum Technical Specs, Tariffs & Sensitivity (Pure Engineering) */}
         {activeTab === 'equipment' && (
           <div className="space-y-6">
             <EquipmentSpecsAndProtection
@@ -565,7 +715,6 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               architecture={result.systemArchitecture}
               shadingLossPct={result.shadingLossPct}
             />
-            <JordanMarketGuideSection />
             <TariffMethodologySection
               monthlyKwh={result.monthlyKwh}
               monthlyBillJod={result.monthlyBillJod}
@@ -588,10 +737,9 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         )}
 
-        {/* TAB 4: Grid-Connection Regulations & Site Checklist */}
+        {/* TAB 4: Grid-Connection Constraints, Site Inspection & EMRC Reference */}
         {activeTab === 'licensing' && (
           <div className="space-y-6">
-            <JordanLicensingProcedureSection selectedUtilityId={result.utility.id} />
             <UtilityConstraintsComparison
               selectedUtilityId={result.utility.id}
               systemSizeKwp={result.systemSizeKwp}
@@ -601,29 +749,126 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               panelCount={result.panelCount}
               shadingLossPct={result.shadingLossPct}
             />
+            <AccordionCard
+              defaultOpen={false}
+              icon={<ClipboardCheck className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+              title="مرجع إجراءات التراخيص والسعات الرسمية (EMRC / JEPCO / IDECO / EDCO)"
+              subtitle="حدود السعات المسموحة، مخطط خطوات الربط، قائمة المستندات الهندسية، والرسوم"
+              meta="6 مراحل · SLD"
+            >
+              <JordanLicensingProcedureSection selectedUtilityId={result.utility.id} />
+            </AccordionCard>
           </div>
         )}
 
-        {/* TAB 5: Simplified Homeowner Guide */}
+        {/* VISITOR TAB 1: Pricing & Financial Feasibility */}
         {activeTab === 'clients' && (
-          <div className="space-y-6">
-            <HomeownerMarketGuideSection onOpenCalculator={onOpenCalculator} />
-            <JordanMarketGuideSection />
+          <div className="space-y-5">
+            {/* Simple Homeowner Snapshot */}
+            <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-amber-400">
+                    ملخص التقدير الحالي لمنزلك ({result.governorate.nameAr})
+                  </div>
+                  <h2 className="font-display text-lg sm:text-xl font-extrabold">
+                    كم توفر تقريباً بعد تركيب الطاقة الشمسية؟
+                  </h2>
+                </div>
+                <span className="font-mono-num tabular-nums text-xs font-bold text-emerald-300">
+                  النظام المقترح: {formatNumber(result.systemSizeKwp, 1)} كيلوواط ({result.panelCount} لوح)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-4 space-y-1">
+                  <div className="text-slate-400">فاتورتك قبل التركيب</div>
+                  <div className="font-mono-num tabular-nums text-lg font-extrabold text-rose-300">
+                    {formatNumber(result.monthlyBillJod, 1)} د.أ/شهر
+                  </div>
+                </div>
+                <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-4 space-y-1">
+                  <div className="text-slate-400">فاتورتك بعد التركيب</div>
+                  <div className="font-mono-num tabular-nums text-lg font-extrabold text-emerald-400">
+                    {formatNumber(result.postSolarMonthlyBillJod, 1)} د.أ/شهر
+                  </div>
+                </div>
+                <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-4 space-y-1">
+                  <div className="text-slate-400">التوفير السنوي المتوقع</div>
+                  <div className="font-mono-num tabular-nums text-lg font-extrabold text-amber-400">
+                    {formatJod(year1NetSavings)} د.أ/سنة
+                  </div>
+                </div>
+                <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-4 space-y-1">
+                  <div className="text-slate-400">فترة استرداد التكلفة</div>
+                  <div className="font-mono-num tabular-nums text-lg font-extrabold text-white">
+                    {formatNumber(result.paybackYears, 1)} سنة
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <HomeownerMarketGuideSection
+              onOpenCalculator={() => onOpenCalculator('simple')}
+              showPricing={true}
+              showQualityIndicators={false}
+              showLicensingSteps={false}
+            />
+
+            <JordanMarketGuideSection showPricing={true} showEquipmentAndQuality={false} />
           </div>
         )}
 
-        {/* Compact Supervising Engineer & Disclaimer Footer */}
+        {/* VISITOR TAB 2: Equipment & Panel Quality Guide */}
+        {activeTab === 'visitor_equipment' && (
+          <div className="space-y-5">
+            <HomeownerMarketGuideSection
+              showPricing={false}
+              showQualityIndicators={true}
+              showLicensingSteps={false}
+            />
+            <JordanMarketGuideSection
+              showPricing={false}
+              showEquipmentAndQuality={true}
+              showDatasheetGuide={false}
+            />
+          </div>
+        )}
+
+        {/* VISITOR TAB 3: Simplified Licensing & Utility Steps */}
+        {activeTab === 'visitor_licensing' && (
+          <div className="space-y-5">
+            <HomeownerMarketGuideSection
+              showPricing={false}
+              showQualityIndicators={false}
+              showLicensingSteps={true}
+            />
+            <JordanLicensingProcedureSection
+              selectedUtilityId={result.utility.id}
+              audienceMode="visitor"
+              defaultOpenFirst={false}
+            />
+          </div>
+        )}
+
+        {/* Context-Aware Supervising Engineer & Support Footer */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>الإشراف الهندسي وإخلاء المسؤولية</span>
+              <span>
+                {audienceMode === 'visitor'
+                  ? 'مساعدة مجانية لأصحاب المنازل · إشراف هندسي موثوق'
+                  : 'الإشراف الهندسي وإخلاء المسؤولية الفنية'}
+              </span>
             </div>
             <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900">
               م. مؤمنة أحمد العليمات — بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
-              الحسابات هي دراسات جدوى أولية تعتمد على بيانات PVGIS 5.3 ولا تغني عن الكشف الميداني للمشاريع الكبيرة (&gt; 10 kW).
+              {audienceMode === 'visitor'
+                ? 'هل لديك عرض سعر من شركة تركيب وتريد التأكد من جودة الألواح أو السعر العادل قبل التوقيع؟ تواصل معنا لاستشارة سريعة.'
+                : 'الحسابات هي دراسات جدوى أولية تعتمد على بيانات PVGIS 5.3 ومعايير IEC 61724 ولا تغني عن الكشف الميداني للمشاريع الكبيرة (> 10 kW).'}
             </p>
           </div>
 

@@ -5,11 +5,11 @@ import {
   FileText,
   GraduationCap,
   Send,
-  Sun,
 } from 'lucide-react';
 import { GOVERNORATES_SEO } from '../data/governoratesSeoData';
 import { SYSTEM_COST_SEO_PAGES } from '../data/seoPages';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { BrandLogo } from './BrandLogo';
 
 export interface FooterProps {
   onOpenLeadModal?: () => void;
@@ -17,7 +17,7 @@ export interface FooterProps {
   onNavigateSeoPath?: (path: string) => void;
   onNavigateSections?: () => void;
   onNavigateServices?: (track?: AudienceTrack) => void;
-  onNavigateServiceSection?: (serviceId: SiteServiceId) => void;
+  onNavigateServiceSection?: (serviceId: SiteServiceId, query?: string) => void;
   isPremiumUnlocked?: boolean;
   compactHome?: boolean;
 }
@@ -51,8 +51,11 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Compact About & Direct Contact Bar */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-800 text-xs">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-300">
-              <span>
-                الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
+              <span className="inline-flex items-center gap-2">
+                <BrandLogo variant="icon" sizeClass="w-7 h-7" alt="شعار شمسنا الأردن" />
+                <span>
+                  الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
+                </span>
               </span>
               <span className="text-slate-600" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1.5">
@@ -128,10 +131,8 @@ export const Footer: React.FC<FooterProps> = ({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Column 1 (5 cols): Brand Identity & Engineering Supervision */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-amber-400 text-slate-950 shrink-0">
-              <Sun className="w-5 h-5" aria-hidden="true" />
-            </span>
+          <div className="flex items-center gap-3.5">
+            <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="شعار شمسنا الأردن" />
             <div>
               <Link
                 to="/"
@@ -277,11 +278,11 @@ export const Footer: React.FC<FooterProps> = ({
                   </Link>
                 ))}
                 <Link
-                  to="/calculator"
+                  to="/calculator?mode=simple"
                   onClick={(e) => {
                     if (onNavigateServiceSection) {
                       e.preventDefault();
-                      onNavigateServiceSection('calculator');
+                      onNavigateServiceSection('calculator', 'mode=simple');
                     } else {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
@@ -303,6 +304,20 @@ export const Footer: React.FC<FooterProps> = ({
                   className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
                 >
                   القطع المناسبة
+                </Link>
+                <Link
+                  to="/methodology?tab=clients"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('methodology', 'tab=clients');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  دليل الأسعار المبسط
                 </Link>
                 <Link
                   to="/install-guide"
@@ -362,11 +377,11 @@ export const Footer: React.FC<FooterProps> = ({
                   الحاسبة المتطورة
                 </Link>
                 <Link
-                  to="/methodology"
+                  to="/methodology?tab=equations"
                   onClick={(e) => {
                     if (onNavigateServiceSection) {
                       e.preventDefault();
-                      onNavigateServiceSection('methodology');
+                      onNavigateServiceSection('methodology', 'tab=equations');
                     } else {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }

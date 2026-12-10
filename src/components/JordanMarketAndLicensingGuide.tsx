@@ -14,12 +14,23 @@ import {
 import type { UtilityCompanyId } from '../data/jordanSolarData';
 import { AccordionCard } from './AccordionCard';
 
-export const JordanMarketGuideSection: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+export const JordanMarketGuideSection: React.FC<{
+  compact?: boolean;
+  showPricing?: boolean;
+  showEquipmentAndQuality?: boolean;
+  showDatasheetGuide?: boolean;
+}> = ({
+  compact = false,
+  showPricing = true,
+  showEquipmentAndQuality = true,
+  showDatasheetGuide = true,
+}) => {
   return (
     <div className="space-y-3" dir="rtl">
       {/* 1. مؤشر الأسعار التقريبي (Q4 2026) */}
+      {showPricing && (
       <AccordionCard
-        defaultOpen={true}
+        defaultOpen={false}
         icon={<Banknote className="w-4 h-4 text-amber-600" aria-hidden="true" />}
         title={
           <>
@@ -88,8 +99,11 @@ export const JordanMarketGuideSection: React.FC<{ compact?: boolean }> = ({ comp
           </table>
         </div>
       </AccordionCard>
+      )}
 
       {/* 2. قائمة المعدات المعتمدة والموصى بها (Tier 1 Brands) */}
+      {showEquipmentAndQuality && (
+      <>
       <AccordionCard
         defaultOpen={false}
         icon={<ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
@@ -209,6 +223,7 @@ export const JordanMarketGuideSection: React.FC<{ compact?: boolean }> = ({ comp
       </AccordionCard>
 
       {/* 3. دليل جودة الألواح (كيف تقرأ الـ Datasheet؟) */}
+      {showDatasheetGuide && (
       <AccordionCard
         defaultOpen={false}
         icon={<FileText className="w-4 h-4 text-amber-600" aria-hidden="true" />}
@@ -276,6 +291,9 @@ export const JordanMarketGuideSection: React.FC<{ compact?: boolean }> = ({ comp
           </div>
         </div>
       </AccordionCard>
+      )}
+      </>
+      )}
     </div>
   );
 };
@@ -323,55 +341,71 @@ const REQUIRED_DOCUMENTS = [
 
 export const JordanLicensingProcedureSection: React.FC<{
   selectedUtilityId?: UtilityCompanyId;
-}> = ({ selectedUtilityId }) => {
+  defaultOpenFirst?: boolean;
+  audienceMode?: 'visitor' | 'engineer';
+}> = ({ selectedUtilityId, defaultOpenFirst = false, audienceMode = 'engineer' }) => {
+  const isVisitor = audienceMode === 'visitor';
   return (
     <div className="space-y-3" dir="rtl">
       {/* 1. السعات المسموحة (Capacity Limits) */}
       <AccordionCard
-        defaultOpen={true}
+        defaultOpen={defaultOpenFirst}
         icon={<Gauge className="w-4 h-4 text-amber-600" aria-hidden="true" />}
         title={
-          <>
-            1. السعات المسموحة ونظام التعرفة (<span dir="ltr" className="font-mono-num">EMRC Capacity Limits</span>)
-          </>
+          isVisitor ? (
+            '1. القدرة المسموحة للمنازل ونظام احتساب الفائض'
+          ) : (
+            <>
+              1. السعات المسموحة ونظام التعرفة (<span dir="ltr" className="font-mono-num">EMRC Capacity Limits</span>)
+            </>
+          )
         }
-        subtitle={`أنظمة هيئة تنظيم قطاع الطاقة والمعادن${selectedUtilityId ? ` · نطاق شركة ${selectedUtilityId}` : ''}`}
-        meta="منزلي 10 kW · تجاري 1 MW · صناعي 5 MW"
+        subtitle={
+          isVisitor
+            ? `أنظمة الربط المنزلي المعتمدة${selectedUtilityId ? ` في نطاق ${selectedUtilityId}` : ''}`
+            : `أنظمة هيئة تنظيم قطاع الطاقة والمعادن${selectedUtilityId ? ` · نطاق شركة ${selectedUtilityId}` : ''}`
+        }
+        meta={isVisitor ? 'منزلي حتى 10 kW' : 'منزلي 10 kW · تجاري 1 MW · صناعي 5 MW'}
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {isVisitor ? (
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-            <div className="text-xs font-extrabold text-amber-800">القطاع المنزلي</div>
-            <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 10 كيلوواط</div>
-            <p className="text-xs text-slate-600">لكل عدادة منزلية (وفق استيعاب الشبكة).</p>
+            <div className="text-xs font-extrabold text-amber-800">للمنازل والشقق السكنية</div>
+            <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 10 كيلوواط لكل عداد</div>
+            <p className="text-xs text-slate-600">
+              يغطي هذا الحد أغلب المنازل والفلل في الأردن، ويُحتسب الفائض الشهري تلقائياً عبر العداد الذكي وفق تعليمات شركة الكهرباء.
+            </p>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
+              <div className="text-xs font-extrabold text-amber-800">القطاع المنزلي</div>
+              <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 10 كيلوواط</div>
+              <p className="text-xs text-slate-600">لكل عدادة منزلية (وفق استيعاب الشبكة).</p>
+            </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-            <div className="text-xs font-extrabold text-emerald-800">القطاع التجاري / الخدمي</div>
-            <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 1 ميجاواط</div>
-            <p className="text-xs text-slate-600">حسب حاجة الحمل الفعلي وسعة المحول المغذي.</p>
-          </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
+              <div className="text-xs font-extrabold text-emerald-800">القطاع التجاري / الخدمي</div>
+              <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 1 ميجاواط</div>
+              <p className="text-xs text-slate-600">حسب حاجة الحمل الفعلي وسعة المحول المغذي.</p>
+            </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-            <div className="text-xs font-extrabold text-slate-700">القطاع الصناعي</div>
-            <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 5 ميجاواط</div>
-            <p className="text-xs text-slate-600">أو أكثر بدراسات فنية وتوافقية خاصة على الشبكة.</p>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
+              <div className="text-xs font-extrabold text-slate-700">القطاع الصناعي</div>
+              <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 5 ميجاواط</div>
+              <p className="text-xs text-slate-600">أو أكثر بدراسات فنية وتوافقية خاصة على الشبكة.</p>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="bg-amber-50/60 border border-amber-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-700">
-          <strong className="text-slate-900">نظام التعرفة المعتمد:</strong> صافي القياس (
-          <span dir="ltr" className="font-mono-num font-semibold text-slate-900">
-            Net Metering
-          </span>
-          ) وصافي الفوترة (
-          <span dir="ltr" className="font-mono-num font-semibold text-slate-900">
-            Net Billing
-          </span>
-          ) حسب تاريخ الموافقة وتعرفة القطاع، مع تسوية دورية/سنوية للرصيد الفائض وفق تعليمات{' '}
-          <strong dir="ltr" className="font-mono-num text-slate-900">
-            EMRC
-          </strong>
-          .
+          <strong className="text-slate-900">نظام المحاسبة المعتمد:</strong>{' '}
+          {isVisitor
+            ? 'يتم خصم الكهرباء التي تنتجها ألواحك مباشرة من فاتورتك، ويُرحّل الفائض كرصيد شهري في فاتورة شركة الكهرباء وفق التعليمات المعتمدة.'
+            : (
+              <>
+                صافي القياس (<span dir="ltr" className="font-mono-num font-semibold text-slate-900">Net Metering</span>) وصافي الفوترة (<span dir="ltr" className="font-mono-num font-semibold text-slate-900">Net Billing</span>) حسب تاريخ الموافقة وتعرفة القطاع، مع تسوية دورية/سنوية للرصيد الفائض وفق تعليمات <strong dir="ltr" className="font-mono-num text-slate-900">EMRC</strong>.
+              </>
+            )}
         </div>
       </AccordionCard>
 
@@ -410,15 +444,23 @@ export const JordanLicensingProcedureSection: React.FC<{
         defaultOpen={false}
         icon={<FileCheck2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
         title={
-          <>
-            3. الوثائق المطلوبة (<span dir="ltr" className="font-mono-num">Required Checklist</span>)
-          </>
+          isVisitor ? (
+            '3. الأوراق المطلوبة من صاحب المنزل'
+          ) : (
+            <>
+              3. الوثائق المطلوبة (<span dir="ltr" className="font-mono-num">Required Checklist</span>)
+            </>
+          )
         }
-        subtitle="المستندات القانونية والفنية المطلوبة لملف الربط في JEPCO و IDECO و EDCO"
-        meta="5 وثائق أساسية"
+        subtitle={
+          isVisitor
+            ? 'المستندات الشخصية البسيطة التي تجهزها لشركة التركيب المعتمدة'
+            : 'المستندات القانونية والفنية المطلوبة لملف الربط في JEPCO و IDECO و EDCO'
+        }
+        meta={isVisitor ? '3 أوراق أساسية + ملف الشركة' : '5 وثائق أساسية'}
       >
         <ul className="space-y-2 text-xs sm:text-sm text-slate-700">
-          {REQUIRED_DOCUMENTS.map((doc) => (
+          {(isVisitor ? REQUIRED_DOCUMENTS.slice(0, 3) : REQUIRED_DOCUMENTS).map((doc) => (
             <li
               key={doc}
               className="flex items-start gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5"
@@ -427,6 +469,12 @@ export const JordanLicensingProcedureSection: React.FC<{
               <span>{doc}</span>
             </li>
           ))}
+          {isVisitor && (
+            <li className="flex items-start gap-2.5 bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5 text-slate-800">
+              <CheckCircle2 className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>تتولى شركة التركيب المعتمدة إعداد وتوقيع المخططات الهندسية وكتالوجات الألواح نيابةً عنك.</span>
+            </li>
+          )}
         </ul>
       </AccordionCard>
 

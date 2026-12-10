@@ -4,9 +4,9 @@ import {
   Download,
   Eye,
   EyeOff,
-  FileText,
   Loader2,
 } from 'lucide-react';
+import { BRAND_LOGO_SRC, BrandLogo } from './BrandLogo';
 import {
   CalculatorInput,
   FullSolarFeasibilityResult,
@@ -154,16 +154,32 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
         }}
         className="flex justify-between items-start gap-4"
       >
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#b45309', marginBottom: '4px' }}>
-            شمسنا الأردن — دراسة جدوى فنية ومالية
+        <div className="flex items-center gap-3.5">
+          <img
+            src={BRAND_LOGO_SRC}
+            alt="الشعار الرسمي لمنصة شمسنا الأردن"
+            style={{
+              width: '68px',
+              height: '68px',
+              objectFit: 'contain',
+              padding: '3px',
+              borderRadius: '12px',
+              border: '1.5px solid #f59e0b',
+              backgroundColor: '#ffffff',
+              flexShrink: 0,
+            }}
+          />
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: '#b45309', marginBottom: '4px' }}>
+              شمسنا الأردن — دراسة جدوى فنية ومالية
+            </div>
+            <h1 style={{ fontSize: '21px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+              تقرير دراسة الجدوى الهندسية والمالية
+            </h1>
+            <p style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+              أنظمة الطاقة الشمسية الكهروضوئية — المملكة الأردنية الهاشمية
+            </p>
           </div>
-          <h1 style={{ fontSize: '21px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-            تقرير دراسة الجدوى الهندسية والمالية
-          </h1>
-          <p style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
-            أنظمة الطاقة الشمسية الكهروضوئية — المملكة الأردنية الهاشمية
-          </p>
         </div>
         <div
           style={{
@@ -663,7 +679,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
         </div>
       </div>
 
-      {/* 5. تذييل هندسي */}
+      {/* 5. تذييل هندسي وختم المنصة الرسمي */}
       <div
         style={{
           paddingTop: '12px',
@@ -674,7 +690,48 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
-        <strong style={{ color: '#0f172a' }}>تنويه وإخلاء مسؤولية هندسية:</strong> التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ. تعتمد هذه الدراسة على {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode}) ومصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% بعد خصم ظلال {result.shadingLossPct}%، مع فقد حرارة صيف {result.thermalPrBreakdown.cellSummerMaxTempC}°C بنحو {result.thermalPrBreakdown.summerPeakThermalLossPct}%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 ({result.marketPriceIndex.year12InverterReservePerKwJod} د.أ/kW ضمن هامش أمان 110–120 د.أ/kW{hasBatteries ? ` + استبدال البطاريات في السنة ${result.batteryReplacementYear} بمعدل 140 د.أ/kWh (DoD ${result.batteryLifecycle.dodPct}%)` : ''})، وسعر تصدير الفائض التقديري وفق متوسط تعرفة صافي الفوترة المعتمد من EMRC؛ بإشراف المهندسة: م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · هاتف/واتساب: +962 77 079 5947 · البريد الإلكتروني: moamenah1995@gmail.com).
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            backgroundColor: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: '8px',
+            padding: '10px 12px',
+            marginBottom: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <img
+              src={BRAND_LOGO_SRC}
+              alt="ختم منصة شمسنا الأردن"
+              style={{
+                width: '44px',
+                height: '44px',
+                objectFit: 'contain',
+                padding: '2px',
+                borderRadius: '8px',
+                border: '1px solid #f59e0b',
+                backgroundColor: '#ffffff',
+                flexShrink: 0,
+              }}
+            />
+            <div>
+              <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '11.5px' }}>
+                وثيقة صادر ومعتمدة عبر منصة «شمسنا الأردن» لهندسة الطاقة الشمسية
+              </div>
+              <div style={{ color: '#475569', fontSize: '10.5px' }}>
+                إشراف: م. مؤمنة أحمد العليمات · بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
+              </div>
+            </div>
+          </div>
+          <div style={{ fontWeight: 700, color: '#065f46', fontSize: '10.5px', whiteSpace: 'nowrap' }}>
+            PVGIS 5.3 · IEC 61724
+          </div>
+        </div>
+        <strong style={{ color: '#0f172a' }}>تنويه وإخلاء مسؤولية هندسية:</strong> التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ. تعتمد هذه الدراسة على {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode}) ومصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% بعد خصم ظلال {result.shadingLossPct}%، مع فقد حرارة صيف {result.thermalPrBreakdown.cellSummerMaxTempC}°C بنحو {result.thermalPrBreakdown.summerPeakThermalLossPct}%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 ({result.marketPriceIndex.year12InverterReservePerKwJod} د.أ/kW ضمن هامش أمان 110–120 د.أ/kW{hasBatteries ? ` + استبدال البطاريات في السنة ${result.batteryReplacementYear} بمعدل 140 د.أ/kWh (DoD ${result.batteryLifecycle.dodPct}%)` : ''})، وسعر تصدير الفائض التقديري وفق متوسط تعرفة صافي الفوترة المعتمد من EMRC؛ بإشراف المهندسة: م. مؤمنة أحمد العليمات (هاتف/واتساب: +962 77 079 5947 · البريد الإلكتروني: moamenah1995@gmail.com).
         <div style={{ marginTop: '6px', color: '#065f46', fontWeight: 700 }}>
           هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
         </div>
@@ -687,9 +744,11 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
       {/* Status & Action Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4 text-amber-600" aria-hidden="true" />
-          </div>
+          <BrandLogo
+            variant="seal"
+            sizeClass="w-10 h-10"
+            alt="شعار شمسنا الأردن"
+          />
           <div>
             <h4 className="font-display font-extrabold text-slate-900 text-sm sm:text-base">
               التقرير الهندسي والمالي المفصل (A4 PDF)

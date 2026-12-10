@@ -131,8 +131,15 @@ export interface CalculatorInput {
   dcCableLengthM?: number; // PV array to Inverter one-way distance (m)
   acCableLengthM?: number; // Inverter to Main DB one-way distance (m)
   inverterMaxDcLimitOverrideV?: number; // e.g., 600V or 1000V
+  inverterBrandId?: string;
+  mpptMinVOverride?: number;
+  mpptMaxVOverride?: number;
+  pvModuleBrandId?: string;
   vocStcOverride?: number; // e.g., 51.8V
+  vmpStcOverride?: number; // e.g., 43.4V
   betaVocPctPerCOverride?: number; // e.g., -0.25 (%/°C)
+  betaVmpPctPerCOverride?: number; // e.g., -0.34 (%/°C)
+  tMinSiteCOverride?: number; // Optional override for minimum winter site temperature (°C)
   panelsPerStringOverride?: number; // Optional manual string sizing override to test String Voltage Limit
   panelTempCoeffPmaxPctPerC?: number; // e.g., -0.40%/°C standard (-0.29%/°C N-Type)
   cellSummerMaxTempC?: number; // e.g., 65°C
@@ -191,6 +198,22 @@ export interface OnGridVsHybridComparison {
   paybackDeltaYears: number;
 }
 
+export interface StringLengthOptionRow {
+  panelsPerString: number;
+  numberOfStrings: number;
+  hasUnevenRemainder: boolean;
+  remainderLabelAr: string;
+  vocMaxColdV: number;
+  safetyMarginV: number;
+  safetyMarginPct: number;
+  vmpHotV: number;
+  vmpStcV: number;
+  vocStatus: 'safe' | 'near_limit' | 'exceeded';
+  mpptStatus: 'within_window' | 'below_min' | 'above_max';
+  isRecommended: boolean;
+  isSelected: boolean;
+}
+
 export interface DynamicElectricalDesignResult {
   tMinSiteC: number;
   cellSummerMaxTempC: number;
@@ -206,7 +229,13 @@ export interface DynamicElectricalDesignResult {
   mpptMaxV: number;
   numberOfStrings: number;
   recommendedPanelsPerString: number;
+  autoRecommendedPanelsPerString: number;
+  minMpptPanelsPerString: number;
   maxSafePanelsPerString: number;
+  hasUnevenStringSplit: boolean;
+  stringDivisionLabelAr: string;
+  unevenStringWarningAr: string | null;
+  stringLengthOptions: StringLengthOptionRow[];
   totalStringVocColdV: number;
   stringVocMaxV: number;
   singleSeriesVocColdV: number;
@@ -1054,20 +1083,30 @@ export function calculateDynamicElectricalDesign(params: {
     (vmpStc * (1 + (betaVmpPctPerC / 100) * (cellSummerMaxTempC - 25))).toFixed(2)
   );
 
-  let numberOfStrings = Math.max(1, Math.ceil(panelCount / maxSafePanelsPerString));
-  let recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
+  const minMpptPanelsPerString = Math.max(
+    1,
+    Math.ceil(mpptMinV / Math.max(1, vmpHotPerPanel))
+  );
 
-  if (panelsPerStringOverride && panelsPerStringOverride > 0) {
-    recommendedPanelsPerString = Math.round(panelsPerStringOverride);
-    numberOfStrings = Math.max(1, Math.ceil(panelCount / recommendedPanelsPerString));
-  } else if (
-    recommendedPanelsPerString * vmpHotPerPanel < mpptMinV &&
-    numberOfStrings > 1 &&
-    Math.ceil(panelCount / (numberOfStrings - 1)) * vocColdPerPanel <= inverterMaxDcLimitV
+  let autoStrings = Math.max(1, Math.ceil(panelCount / maxSafePanelsPerString));
+  let autoRecommendedPanelsPerString = Math.ceil(panelCount / autoStrings);
+
+  if (
+    autoRecommendedPanelsPerString * vmpHotPerPanel < mpptMinV &&
+    autoStrings > 1 &&
+    Math.ceil(panelCount / (autoStrings - 1)) * vocColdPerPanel <= inverterMaxDcLimitV
   ) {
     // Ensure hot Vmp stays safely above mpptMinV if possible without exceeding String Voltage Limit
-    numberOfStrings -= 1;
-    recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
+    autoStrings -= 1;
+    autoRecommendedPanelsPerString = Math.ceil(panelCount / autoStrings);
+  }
+
+  let numberOfStrings = autoStrings;
+  let recommendedPanelsPerString = autoRecommendedPanelsPerString;
+
+  if (panelsPerStringOverride && panelsPerStringOverride > 0) {
+    recommendedPanelsPerString = Math.max(1, Math.min(panelCount, Math.round(panelsPerStringOverride)));
+    numberOfStrings = Math.max(1, Math.ceil(panelCount / recommendedPanelsPerString));
   }
 
   // Verify String Voltage Limit using the active string configuration
@@ -1166,6 +1205,94 @@ export function calculateDynamicElectricalDesign(params: {
   const dcBreakerAmp: 32 | 40 = dcStringCurrentA * 1.56 > 24 || panelWattage >= 650 ? 40 : 32;
   const dcBreakerSpecAr = `قاطع DC ثنائي القطب (2-Pole) بجهد 1000V DC وتيار ${dcBreakerAmp}A`;
 
+  const activeRemainder = panelCount % recommendedPanelsPerString;
+  const fullStringsCount = Math.floor(panelCount / recommendedPanelsPerString);
+  const hasUnevenStringSplit = activeRemainder !== 0 && numberOfStrings > 1;
+  const stringDivisionLabelAr =
+    numberOfStrings === 1
+      ? `سلسلة واحدة × ${panelCount} لوح`
+      : activeRemainder === 0
+        ? `${numberOfStrings} سلاسل × ${recommendedPanelsPerString} ألواح (توزيع متساوٍ 100%)`
+        : `${fullStringsCount} سلسلة × ${recommendedPanelsPerString} ألواح + سلسلة × ${activeRemainder} ألواح`;
+
+  const unevenStringWarningAr = hasUnevenStringSplit
+    ? `تنبيه موازنة السلاسل (String Balance): إجمالي الألواح (${panelCount}) لا ينقسم بالتساوي على ${recommendedPanelsPerString} لوح/سلسلة (${stringDivisionLabelAr}). يُمنع ربط سلاسل غير متساوية الجهد على التوازي في نفس مدخل MPPT؛ يلزم فصلها على مداخل MPPT مستقلة أو تعديل طول السلسلة.`
+    : null;
+
+  const candidateLow = Math.max(
+    1,
+    Math.min(minMpptPanelsPerString - 1, autoRecommendedPanelsPerString - 2, recommendedPanelsPerString - 1)
+  );
+  const candidateHigh = Math.min(
+    panelCount,
+    Math.max(maxSafePanelsPerString + 2, autoRecommendedPanelsPerString + 1, recommendedPanelsPerString + 1)
+  );
+  const candidateSet = new Set<number>();
+  if (candidateHigh - candidateLow + 1 <= 9) {
+    for (let n = candidateLow; n <= candidateHigh; n++) {
+      candidateSet.add(n);
+    }
+  } else {
+    for (let n = Math.max(2, minMpptPanelsPerString - 1); n <= Math.min(panelCount, maxSafePanelsPerString + 1); n++) {
+      if (panelCount % n === 0) candidateSet.add(n);
+    }
+    [
+      Math.max(1, minMpptPanelsPerString - 1),
+      minMpptPanelsPerString,
+      Math.round((minMpptPanelsPerString + maxSafePanelsPerString) / 2),
+      autoRecommendedPanelsPerString,
+      recommendedPanelsPerString,
+      Math.max(1, maxSafePanelsPerString - 1),
+      maxSafePanelsPerString,
+      Math.min(panelCount, maxSafePanelsPerString + 1),
+      Math.min(panelCount, maxSafePanelsPerString + 2),
+    ].forEach((n) => {
+      if (n >= 1 && n <= panelCount) candidateSet.add(n);
+    });
+  }
+
+  const stringLengthOptions: StringLengthOptionRow[] = Array.from(candidateSet)
+    .sort((a, b) => a - b)
+    .map((n) => {
+      const check = calculateDynamicVocMax({
+        vocStc,
+        tCoeffVocPctPerC: betaVocPctPerC,
+        tMinSiteC,
+        panelsPerString: n,
+        inverterMaxDcVoltageV: inverterMaxDcLimitV,
+      });
+      const vmpHotV = Number((n * vmpHotPerPanel).toFixed(1));
+      const vmpStcV = Number((n * vmpStc).toFixed(1));
+      const rowMpptStatus: StringLengthOptionRow['mpptStatus'] =
+        vmpHotV < mpptMinV ? 'below_min' : vmpHotV > mpptMaxV ? 'above_max' : 'within_window';
+      const rowStrings = Math.max(1, Math.ceil(panelCount / n));
+      const rowRem = panelCount % n;
+      const rowFull = Math.floor(panelCount / n);
+      const hasUnevenRemainder = rowRem !== 0 && rowStrings > 1;
+      const remainderLabelAr =
+        rowStrings === 1
+          ? `1 × ${panelCount}`
+          : hasUnevenRemainder
+            ? `${rowFull}×${n} + 1×${rowRem}`
+            : `${rowStrings} × ${n} متوازن`;
+
+      return {
+        panelsPerString: n,
+        numberOfStrings: rowStrings,
+        hasUnevenRemainder,
+        remainderLabelAr,
+        vocMaxColdV: check.stringVocMaxV,
+        safetyMarginV: check.safetyMarginV,
+        safetyMarginPct: check.safetyMarginPct,
+        vmpHotV,
+        vmpStcV,
+        vocStatus: check.limitStatus,
+        mpptStatus: rowMpptStatus,
+        isRecommended: n === autoRecommendedPanelsPerString,
+        isSelected: n === recommendedPanelsPerString,
+      };
+    });
+
   return {
     tMinSiteC,
     cellSummerMaxTempC,
@@ -1181,7 +1308,13 @@ export function calculateDynamicElectricalDesign(params: {
     mpptMaxV,
     numberOfStrings,
     recommendedPanelsPerString,
+    autoRecommendedPanelsPerString,
+    minMpptPanelsPerString,
     maxSafePanelsPerString,
+    hasUnevenStringSplit,
+    stringDivisionLabelAr,
+    unevenStringWarningAr,
+    stringLengthOptions,
     totalStringVocColdV,
     stringVocMaxV: totalStringVocColdV,
     singleSeriesVocColdV,
@@ -1601,11 +1734,14 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   };
 
   // Dynamic Electrical & Wind Structural Design
-  const tMinSiteC = resolveSiteWinterMinTempC(
-    governorate,
-    input.municipalityAr ?? input.siteLocation?.municipalityAr,
-    input.siteLocation?.weather?.winterDesignMinTempC
-  );
+  const tMinSiteC =
+    typeof input.tMinSiteCOverride === 'number' && Number.isFinite(input.tMinSiteCOverride)
+      ? input.tMinSiteCOverride
+      : resolveSiteWinterMinTempC(
+          governorate,
+          input.municipalityAr ?? input.siteLocation?.municipalityAr,
+          input.siteLocation?.weather?.winterDesignMinTempC
+        );
   const dcCableLengthM = Math.max(2, Math.round(input.dcCableLengthM ?? 25));
   const acCableLengthM = Math.max(2, Math.round(input.acCableLengthM ?? 20));
   const electricalDesign = calculateDynamicElectricalDesign({
@@ -1617,8 +1753,12 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     tMinSiteC,
     cellSummerMaxTempC,
     vocStc: input.vocStcOverride,
+    vmpStc: input.vmpStcOverride,
     betaVocPctPerC: input.betaVocPctPerCOverride,
+    betaVmpPctPerC: input.betaVmpPctPerCOverride,
     inverterMaxDcLimitOverrideV: input.inverterMaxDcLimitOverrideV,
+    mpptMinV: input.mpptMinVOverride,
+    mpptMaxV: input.mpptMaxVOverride,
     panelsPerStringOverride: input.panelsPerStringOverride,
     dcCableLengthM,
     acCableLengthM,

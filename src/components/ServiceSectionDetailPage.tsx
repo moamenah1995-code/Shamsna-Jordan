@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import {
   AudienceTrack,
@@ -33,7 +34,7 @@ const MethodologyPage = lazy(() =>
 
 interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
-  onSelectService: (id: SiteServiceId) => void;
+  onSelectService: (id: SiteServiceId, query?: string) => void;
   onBackToServices: (track?: AudienceTrack) => void;
   onBackToSections: () => void;
   onBackHome: () => void;
@@ -73,8 +74,35 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
   isReportUnlocked,
   reportClientName,
 }) => {
+  const location = useLocation();
   const activeMeta = SITE_SERVICES.find((s) => s.id === serviceId) ?? SITE_SERVICES[0];
   const [reportViewTab, setReportViewTab] = useState<'overview' | 'full_a4'>('overview');
+
+  const isVisitorMethodologyRoute =
+    serviceId === 'methodology' &&
+    !location.search.includes('track=engineer') &&
+    !location.search.includes('tab=equations') &&
+    !location.search.includes('tab=solar_data') &&
+    !location.search.includes('tab=equipment') &&
+    !location.search.includes('tab=licensing');
+
+  const isEngineerCalculatorRoute =
+    serviceId === 'calculator' && location.search.includes('mode=engineer');
+
+  const effectiveAudienceTrack: AudienceTrack = isVisitorMethodologyRoute
+    ? 'visitor'
+    : isEngineerCalculatorRoute
+      ? 'engineer'
+      : activeMeta.audienceTrack;
+  const effectiveAudienceLabelAr =
+    effectiveAudienceTrack === 'visitor'
+      ? 'الخدمات السريعة للزوار العاديين'
+      : 'التحليلات المتقدمة للمهندسين';
+  const effectiveShortLabelAr = isVisitorMethodologyRoute
+    ? 'دليل العميل والأسعار المبسط'
+    : isEngineerCalculatorRoute
+      ? 'الحاسبة التحليلية المتقدمة'
+      : activeMeta.shortLabelAr;
 
   const visitorItems = getServicesByAudience('visitor');
   const engineerItems = getServicesByAudience('engineer');
@@ -87,11 +115,11 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <button
               type="button"
-              onClick={() => onBackToServices(activeMeta.audienceTrack)}
+              onClick={() => onBackToServices(effectiveAudienceTrack)}
               className="inline-flex items-center gap-1.5 font-bold text-slate-900 hover:text-amber-700 transition-colors cursor-pointer"
             >
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{activeMeta.audienceLabelAr}</span>
+              <span>{effectiveAudienceLabelAr}</span>
             </button>
             <span aria-hidden="true" className="text-slate-300">
               ·
@@ -106,7 +134,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
-            <span className="font-bold text-amber-700">{activeMeta.shortLabelAr}</span>
+            <span className="font-bold text-amber-700">{effectiveShortLabelAr}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -116,17 +144,26 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             <select
               id="quick-service-switcher"
               value={serviceId}
-              onChange={(e) => onSelectService(e.target.value as SiteServiceId)}
+              onChange={(e) => {
+                const nextId = e.target.value as SiteServiceId;
+                const query =
+                  nextId === 'calculator'
+                    ? 'mode=simple'
+                    : nextId === 'methodology'
+                      ? 'track=engineer&tab=equations'
+                      : undefined;
+                onSelectService(nextId, query);
+              }}
               className="px-3 py-1.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
-              <optgroup label="للزوار وأصحاب المنازل">
+              <optgroup label="الخدمات السريعة للزوار العاديين">
                 {visitorItems.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.shortLabelAr}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="للمهندسين والمختصين">
+              <optgroup label="التحليلات المتقدمة للمهندسين">
                 {engineerItems.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.shortLabelAr}
@@ -149,7 +186,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             onTabChange={onTabChange}
             onOpenLeadModal={onOpenLeadModal}
             onOpenReportModal={onOpenReportModal}
-            onOpenMethodology={() => onSelectService('methodology')}
+            onOpenMethodology={() => onSelectService('methodology', 'tab=equations')}
             isReportUnlocked={isReportUnlocked}
             reportClientName={reportClientName}
           />
@@ -254,7 +291,9 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             <MethodologyPage
               input={input}
               result={result}
-              onOpenCalculator={() => onSelectService('calculator')}
+              onOpenCalculator={(mode) =>
+                onSelectService('calculator', mode ? `mode=${mode}` : undefined)
+              }
             />
           </Suspense>
         )}

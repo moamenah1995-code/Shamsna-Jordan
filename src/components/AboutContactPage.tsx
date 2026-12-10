@@ -11,9 +11,9 @@ import {
   Phone,
   PhoneCall,
   ShieldCheck,
-  Sun,
 } from 'lucide-react';
 import { AccordionCard } from './AccordionCard';
+import { BrandLogo } from './BrandLogo';
 
 interface AboutContactPageProps {
   onBackHome: () => void;
@@ -50,14 +50,21 @@ export const AboutContactPage: React.FC<AboutContactPageProps> = ({
           {/* About Platform */}
           <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-700">
-                <Sun className="w-4 h-4" aria-hidden="true" />
-                <span>عن منصة شمسنا الأردن</span>
+              <div className="flex items-center gap-4">
+                <BrandLogo
+                  variant="full"
+                  sizeClass="w-20 h-20"
+                  alt="شعار شمسنا الأردن الرسمي"
+                />
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-amber-700">
+                    عن منصة شمسنا الأردن
+                  </div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight text-balance">
+                    مرجع هندسي أردني مستقل لدراسات الجدوى الشمسية وتقييم الأنظمة
+                  </h1>
+                </div>
               </div>
-
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight text-balance">
-                مرجع هندسي أردني مستقل لدراسات الجدوى الشمسية وتقييم الأنظمة
-              </h1>
 
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
                 انطلقت منصة «شمسنا الأردن» لتمكين أصحاب المنازل والمنشآت التجارية والصناعية في جميع محافظات المملكة الـ 12 من الحصول على تقديرات هندسية ومالية واضحة ومجانية قبل اتخاذ قرار تركيب منظومة الطاقة الشمسية.

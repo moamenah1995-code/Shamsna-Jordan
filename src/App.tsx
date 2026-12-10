@@ -386,8 +386,8 @@ function AppContent() {
   }, [navigate]);
 
   const handleNavigateServiceSection = useCallback(
-    (serviceId: SiteServiceId) => {
-      navigate(`/${serviceId}`);
+    (serviceId: SiteServiceId, query?: string) => {
+      navigate(query ? `/${serviceId}?${query}` : `/${serviceId}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate]
@@ -454,7 +454,7 @@ function AppContent() {
               path="/"
               element={
                 <HomeOverviewPage
-                  onStartCalculator={() => handleNavigateServiceSection('calculator')}
+                  onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
                   onOpenInstallGuide={handleNavigateInstallGuide}
                   onOpenEngineer={() => handleNavigateServiceSection('engineer')}
                   onOpenMethodology={(tab) => {
@@ -474,7 +474,7 @@ function AppContent() {
               element={
                 <AboutContactPage
                   onBackHome={() => handleNavigateSeoPath('/')}
-                  onStartCalculator={() => handleNavigateServiceSection('calculator')}
+                  onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
                   onOpenQuotePage={handleNavigateQuote}
                 />
               }
@@ -485,7 +485,7 @@ function AppContent() {
               element={
                 <AboutContactPage
                   onBackHome={() => handleNavigateSeoPath('/')}
-                  onStartCalculator={() => handleNavigateServiceSection('calculator')}
+                  onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
                   onOpenQuotePage={handleNavigateQuote}
                 />
               }
@@ -529,7 +529,7 @@ function AppContent() {
                   mountingType={input.mountingType}
                   onBackToSections={handleNavigateSections}
                   onBackHome={() => handleNavigateSeoPath('/')}
-                  onOpenCalculator={() => handleNavigateServiceSection('calculator')}
+                  onOpenCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
                 />
               }
             />

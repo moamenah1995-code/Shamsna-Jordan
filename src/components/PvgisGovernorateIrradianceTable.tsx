@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Sun } from 'lucide-react';
 import { JORDAN_GOVERNORATES } from '../data/jordanSolarData';
 import { formatJod, formatNumber, getTieredOnGridPricingJod } from '../utils/calculatorEngine';
+import { AccordionCard } from './AccordionCard';
 
 interface PvgisGovernorateIrradianceTableProps {
   selectedGovernorateId?: string;
@@ -121,54 +122,50 @@ export const PvgisGovernorateIrradianceTable: React.FC<PvgisGovernorateIrradianc
       </div>
 
       {/* Important Engineering Note: 15-20% North vs South Irradiance Difference */}
-      <div className="bg-amber-50/75 border border-amber-200 rounded-xl p-4 space-y-2">
-        <div className="flex items-start gap-2.5">
-          <AlertTriangle
-            className="w-4 h-4 text-amber-700 shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <div className="space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed">
-            <div className="font-extrabold text-slate-950">
-              ملاحظة هندسية مهمة: فرق الإشعاع بين شمال وجنوب الأردن يصل إلى 15%–20%
-            </div>
-            <p className="text-xs text-slate-700">
-              يرتفع الإشعاع الشمسي السنوي من{' '}
-              <strong className="font-mono-num text-slate-900" dir="ltr">
-                1870 kWh/m²
-              </strong>{' '}
-              في الشمال ({northSouthComparison.north.nameAr}: 5.1 ساعة/يوم) إلى{' '}
-              <strong className="font-mono-num text-slate-900" dir="ltr">
-                2150 kWh/m²
-              </strong>{' '}
-              في الجنوب ({northSouthComparison.south.nameAr}: 5.9 ساعة/يوم) — أي بفارق{' '}
-              <strong className="font-mono-num text-amber-900">
-                +{northSouthComparison.irradianceDiffPct}%
-              </strong>{' '}
-              يؤثر مباشرةً على حجم النظام المطلوب والتكلفة الرأسمالية.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 text-[11px]">
-              <div className="bg-white border border-amber-200 rounded-lg px-3 py-2">
-                <span className="text-slate-500 block">شمال الأردن ({northSouthComparison.north.nameAr})</span>
-                <strong className="font-mono-num text-slate-900">
-                  {northSouthComparison.northKwp} kWp · ~{formatJod(northSouthComparison.northCost)} د.أ
-                </strong>
-              </div>
-              <div className="bg-white border border-amber-200 rounded-lg px-3 py-2">
-                <span className="text-slate-500 block">جنوب الأردن ({northSouthComparison.south.nameAr})</span>
-                <strong className="font-mono-num text-emerald-800">
-                  {northSouthComparison.southKwp} kWp · ~{formatJod(northSouthComparison.southCost)} د.أ
-                </strong>
-              </div>
-              <div className="bg-white border border-amber-200 rounded-lg px-3 py-2">
-                <span className="text-slate-500 block">تأثير الموقع على نفس الاستهلاك ({formatJod(monthlyKwh)} kWh)</span>
-                <strong className="font-mono-num text-amber-900">
-                  فرق {northSouthComparison.kwpDelta} kWp (~{formatJod(northSouthComparison.costDelta)} د.أ)
-                </strong>
-              </div>
-            </div>
+      <AccordionCard
+        defaultOpen={false}
+        icon={<AlertTriangle className="w-4 h-4 text-amber-700" aria-hidden="true" />}
+        title="ملاحظة هندسية مهمة: فرق الإشعاع بين شمال وجنوب الأردن (15%–20%)"
+        subtitle={`يرتفع الإشعاع من 1870 kWh/m² في ${northSouthComparison.north.nameAr} إلى 2150 kWh/m² في ${northSouthComparison.south.nameAr}`}
+        meta={`فارق +${northSouthComparison.irradianceDiffPct}% · ${northSouthComparison.kwpDelta} kWp`}
+        contentClassName="p-4 sm:p-5 space-y-3"
+      >
+        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+          يرتفع الإشعاع الشمسي السنوي من{' '}
+          <strong className="font-mono-num text-slate-900" dir="ltr">
+            1870 kWh/m²
+          </strong>{' '}
+          في الشمال ({northSouthComparison.north.nameAr}: 5.1 ساعة/يوم) إلى{' '}
+          <strong className="font-mono-num text-slate-900" dir="ltr">
+            2150 kWh/m²
+          </strong>{' '}
+          في الجنوب ({northSouthComparison.south.nameAr}: 5.9 ساعة/يوم) — أي بفارق{' '}
+          <strong className="font-mono-num text-amber-900">
+            +{northSouthComparison.irradianceDiffPct}%
+          </strong>{' '}
+          يؤثر مباشرةً على حجم النظام المطلوب والتكلفة الرأسمالية.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
+            <span className="text-slate-500 block">شمال الأردن ({northSouthComparison.north.nameAr})</span>
+            <strong className="font-mono-num text-slate-900">
+              {northSouthComparison.northKwp} kWp · ~{formatJod(northSouthComparison.northCost)} د.أ
+            </strong>
+          </div>
+          <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
+            <span className="text-slate-500 block">جنوب الأردن ({northSouthComparison.south.nameAr})</span>
+            <strong className="font-mono-num text-emerald-800">
+              {northSouthComparison.southKwp} kWp · ~{formatJod(northSouthComparison.southCost)} د.أ
+            </strong>
+          </div>
+          <div className="bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2.5">
+            <span className="text-slate-600 block">تأثير الموقع على نفس الاستهلاك ({formatJod(monthlyKwh)} kWh)</span>
+            <strong className="font-mono-num text-amber-900">
+              فرق {northSouthComparison.kwpDelta} kWp (~{formatJod(northSouthComparison.costDelta)} د.أ)
+            </strong>
           </div>
         </div>
-      </div>
+      </AccordionCard>
 
       {/* PVGIS 5.3 Table */}
       <div className="overflow-x-auto">

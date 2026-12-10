@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Factory,
   FileText,
+  HardHat,
   Home,
   Info,
   Leaf,
@@ -36,6 +37,10 @@ import {
   SECTOR_OPTIONS,
   SectorType,
 } from '../data/jordanSolarData';
+import {
+  JORDAN_INVERTERS_CATALOG,
+  JORDAN_PV_MODULES_CATALOG,
+} from '../data/jordanEquipmentCatalog';
 import {
   BillingScheme,
   CalculatorInput,
@@ -103,7 +108,28 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   isReportUnlocked = true,
   reportClientName,
 }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const modeParam = searchParams.get('mode');
+  const [calcMode, setCalcMode] = useState<'simple' | 'engineer'>(() =>
+    modeParam === 'engineer' ? 'engineer' : 'simple'
+  );
   const [showFullReportPreview, setShowFullReportPreview] = useState(false);
+
+  useEffect(() => {
+    if (modeParam === 'engineer' || modeParam === 'simple') {
+      setCalcMode(modeParam);
+    }
+  }, [modeParam]);
+
+  const handleCalcModeChange = (nextMode: 'simple' | 'engineer') => {
+    setCalcMode(nextMode);
+    if (nextMode === 'simple' && (activeTab === 'shading_sim' || activeTab === 'maintenance')) {
+      onTabChange('summary');
+    }
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('mode', nextMode);
+    setSearchParams(nextParams, { replace: true });
+  };
 
   useEffect(() => {
     if (initialGovernorate && input.governorateId !== initialGovernorate) {
@@ -289,22 +315,86 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
           </span>
         </div>
 
-        <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold text-amber-700 mb-1.5 flex items-center gap-2">
-              <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>حاسبة الجدوى الهندسية والمالية</span>
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              صمّم منظومتك الشمسية حسب فاتورتك ونظام المحاسبة
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              تقديرات هندسية عالية الدقة لمساعدتك على التخطيط قبل الكشف الميداني النهائي
-            </p>
+        {/* Audience Separation Tabs: Homeowner Simple Mode vs Specialist Engineer Mode */}
+        <div className="mb-6 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold text-amber-700 mb-1 flex items-center gap-1.5">
+                <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>تبويبات الفصل بين الحاسبة السريعة والتحليلات المتقدمة</span>
+              </p>
+              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                {calcMode === 'simple'
+                  ? 'الخدمات السريعة للزوار: حاسبة منزلية مبسطة'
+                  : 'التحليلات المتقدمة للمهندسين: معادلات وتحقق كهربائي'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                {calcMode === 'simple'
+                  ? 'نتائج مباشرة لحجم النظام والتكلفة والتوفير وعدد الألواح بدون مصطلحات هندسية معقدة.'
+                  : 'كامل الإعدادات والتحليلات المتقدمة: معامل الأداء PR، الجهد البارد Voc، نافذة MPPT، كوابل IEC 60364، وراسم الظلال.'}
+              </p>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="فصل الحاسبة بين الخدمات السريعة للزوار والتحليلات المتقدمة للمهندسين"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 bg-slate-100 border border-slate-200 rounded-2xl shrink-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={calcMode === 'simple'}
+                onClick={() => handleCalcModeChange('simple')}
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  calcMode === 'simple'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'text-slate-700 hover:bg-white hover:text-slate-900'
+                }`}
+              >
+                <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>الخدمات السريعة للزوار</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={calcMode === 'engineer'}
+                onClick={() => handleCalcModeChange('engineer')}
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  calcMode === 'engineer'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:bg-white hover:text-slate-900'
+                }`}
+              >
+                <HardHat className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>التحليلات المتقدمة للمهندسين</span>
+              </button>
+            </div>
           </div>
-          <p className="text-xs sm:text-sm text-slate-600 font-mono-num">
-            PR = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · PVGIS 5.3 / Global Solar Atlas
-          </p>
+
+          {calcMode === 'engineer' && (
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span className="font-mono-num">
+                PR = {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio} · قياسي 75%–85%) · PVGIS 5.3 / Global Solar Atlas
+              </span>
+              {onOpenMethodology ? (
+                <button
+                  type="button"
+                  onClick={onOpenMethodology}
+                  className="font-extrabold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
+                >
+                  فتح صفحة المنهجية العلمية والمعادلات ←
+                </button>
+              ) : (
+                <Link
+                  to="/methodology?track=engineer&tab=equations"
+                  className="font-extrabold text-amber-800 hover:text-slate-900 underline underline-offset-4"
+                >
+                  فتح صفحة المنهجية العلمية والمعادلات ←
+                </Link>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -524,7 +614,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               )}
             </div>
 
-            {/* 5. EMRC Net Billing vs Net Metering + Daytime Self-Consumption + Target Coverage */}
+            {/* 5. EMRC Net Billing vs Net Metering + Daytime Self-Consumption + Target Coverage (Engineer Mode Only) */}
+            {calcMode === 'engineer' && (
             <div className="pt-3 border-t border-slate-100 space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -893,11 +984,12 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 </div>
               </div>
             </div>
+            )}
 
             {/* 6. System Type: On-Grid vs Hybrid vs Off-Grid */}
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <label className="block text-sm font-bold text-slate-900">
-                5. نوع النظام (متصل بالشبكة، هجين، أو مستقل)
+                {calcMode === 'simple' ? '4' : '5'}. نوع النظام (متصل بالشبكة، هجين، أو مستقل)
               </label>
               <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
                 <button
@@ -977,58 +1069,68 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     })}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200/70">
-                    <span className="text-[11px] font-bold text-slate-800">
-                      عمق التفريغ الآمن (DoD) للبطارية:
-                    </span>
-                    <div className="grid grid-cols-2 gap-1 bg-white border border-amber-200 p-0.5 rounded-lg text-[11px]">
-                      {[80, 90].map((dodOpt) => {
-                        const activeDod = (input.batteryDodPct ?? 90) === dodOpt;
-                        return (
-                          <button
-                            key={dodOpt}
-                            type="button"
-                            onClick={() => handleBatterySelect(result.batteryKwh, dodOpt)}
-                            className={`px-2.5 py-1 rounded-md font-mono-num font-bold cursor-pointer transition-colors ${
-                              activeDod
-                                ? 'bg-slate-900 text-amber-300'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {dodOpt}% DoD
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  {calcMode === 'engineer' && (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200/70">
+                        <span className="text-[11px] font-bold text-slate-800">
+                          عمق التفريغ الآمن (DoD) للبطارية:
+                        </span>
+                        <div className="grid grid-cols-2 gap-1 bg-white border border-amber-200 p-0.5 rounded-lg text-[11px]">
+                          {[80, 90].map((dodOpt) => {
+                            const activeDod = (input.batteryDodPct ?? 90) === dodOpt;
+                            return (
+                              <button
+                                key={dodOpt}
+                                type="button"
+                                onClick={() => handleBatterySelect(result.batteryKwh, dodOpt)}
+                                className={`px-2.5 py-1 rounded-md font-mono-num font-bold cursor-pointer transition-colors ${
+                                  activeDod
+                                    ? 'bg-slate-900 text-amber-300'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                {dodOpt}% DoD
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 pt-1 border-t border-amber-200/70">
-                    <span>
-                      صافي مستفاد (DoD {result.batteryLifecycle.dodPct}% × 95%):{' '}
-                      <strong className="font-mono-num text-slate-900">
-                        {result.batteryUsableKwh} kWh
-                      </strong>{' '}
-                      · <span className="font-mono-num">{result.batteryLifecycle.cycleLife} دورة</span> (استبدال السنة{' '}
-                      <strong className="font-mono-num">{result.batteryReplacementYear}</strong>)
-                    </span>
-                    <span className="font-mono-num font-bold text-amber-900">
-                      بطارية {formatJod(result.batteryCostJod)} + {result.systemArchitecture === 'off_grid' ? 'عاكس Off-Grid' : 'إنفيرتر هجين'} {formatJod(result.hybridInverterExtraCostJod)} د.أ
-                    </span>
-                  </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 pt-1 border-t border-amber-200/70">
+                        <span>
+                          صافي مستفاد (DoD {result.batteryLifecycle.dodPct}% × 95%):{' '}
+                          <strong className="font-mono-num text-slate-900">
+                            {result.batteryUsableKwh} kWh
+                          </strong>{' '}
+                          · <span className="font-mono-num">{result.batteryLifecycle.cycleLife} دورة</span> (استبدال السنة{' '}
+                          <strong className="font-mono-num">{result.batteryReplacementYear}</strong>)
+                        </span>
+                        <span className="font-mono-num font-bold text-amber-900">
+                          بطارية {formatJod(result.batteryCostJod)} + {result.systemArchitecture === 'off_grid' ? 'عاكس Off-Grid' : 'إنفيرتر هجين'} {formatJod(result.hybridInverterExtraCostJod)} د.أ
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* 6 & 7. Collapsible Advanced Hardware & Cable Settings */}
-            <details className="pt-3 border-t border-slate-100 group">
-              <summary className="list-none cursor-pointer flex items-center justify-between gap-2 py-1 text-xs font-bold text-slate-900 hover:text-amber-700">
+            {/* 6 & 7. Collapsible Advanced Hardware & Cable Settings (Engineer Mode Only) */}
+            {calcMode === 'engineer' ? (
+            <details open className="pt-3 border-t border-slate-100 group">
+              <summary className="list-none cursor-pointer flex items-center justify-between gap-2 py-1 text-xs font-bold text-slate-900 hover:text-amber-700 transition-colors duration-200">
                 <div>
-                  <span>6. إعدادات هندسية متقدمة (اللوح، السطح، الكوابل)</span>
+                  <span>6. إعدادات هندسية متقدمة (العاكس، السلاسل، Voc_max، الكوابل)</span>
                   <span className="block text-[11px] font-normal text-slate-500 mt-0.5 font-mono-num">
-                    {input.panelWattage}W · {input.mountingType === 'elevated' ? 'مظلة' : 'على السطح'} · DC {result.dcCableLengthM}م / AC {result.acCableLengthM}م
+                    {input.panelWattage}W · سقف {result.electricalDesign.inverterMaxDcLimitV}V · {result.electricalDesign.numberOfStrings}×{result.electricalDesign.recommendedPanelsPerString} ألواح · DC {result.dcCableLengthM}م
                   </span>
                 </div>
-                <ChevronDown className="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform shrink-0" aria-hidden="true" />
+                <span
+                  className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 group-hover:bg-amber-100 group-hover:text-amber-800 group-open:bg-amber-400 group-open:text-slate-950 flex items-center justify-center transition-all duration-300 ease-out motion-reduce:transition-none shrink-0"
+                  aria-hidden="true"
+                >
+                  <ChevronDown className="w-4 h-4 group-open:rotate-180 transition-transform duration-300 ease-out motion-reduce:transition-none" />
+                </span>
               </summary>
 
               <div className="pt-3 space-y-4">
@@ -1085,7 +1187,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                 <div className="space-y-3 pt-2 border-t border-slate-100">
                   <div className="text-xs font-bold text-slate-900">
-                    مسارات الكوابل (IEC 60364)، نوع السطح، وحد جهد العاكس
+                    مسارات الكوابل (IEC 60364) ونوع السطح
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
@@ -1128,51 +1230,387 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
                   </div>
 
+                  <div>
+                    <label htmlFor="roof-struct-select" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      نوع السطح (لحمل الرياح والوزن)
+                    </label>
+                    <select
+                      id="roof-struct-select"
+                      value={input.roofStructureType ?? 'concrete'}
+                      onChange={(e) =>
+                        onChangeInput({ roofStructureType: e.target.value as RoofStructureType })
+                      }
+                      className="w-full px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
+                    >
+                      {ROOF_STRUCTURE_OPTIONS.map((rt) => (
+                        <option key={rt.id} value={rt.id}>
+                          {rt.labelAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Expanded Inverter, PV Voc_max & String Length Engineering Analysis Controls */}
+                <div className="space-y-3 pt-3 border-t border-slate-200">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900">
+                      تحليل العاكس، أطوال السلاسل (Strings)، وجهد Voc_max
+                    </span>
+                    {(input.inverterBrandId ||
+                      input.inverterMaxDcLimitOverrideV ||
+                      input.mpptMinVOverride ||
+                      input.pvModuleBrandId ||
+                      input.vocStcOverride ||
+                      input.tMinSiteCOverride !== undefined ||
+                      input.panelsPerStringOverride) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeInput({
+                            inverterBrandId: undefined,
+                            inverterMaxDcLimitOverrideV: undefined,
+                            mpptMinVOverride: undefined,
+                            mpptMaxVOverride: undefined,
+                            pvModuleBrandId: undefined,
+                            vocStcOverride: undefined,
+                            vmpStcOverride: undefined,
+                            betaVocPctPerCOverride: undefined,
+                            betaVmpPctPerCOverride: undefined,
+                            tMinSiteCOverride: undefined,
+                            panelsPerStringOverride: undefined,
+                          })
+                        }
+                        className="text-[11px] font-bold text-amber-800 hover:text-slate-900 underline underline-offset-2 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        إعادة ضبط تلقائي
+                      </button>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
-                      <label htmlFor="roof-struct-select" className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        نوع السطح (لحمل الرياح والوزن)
+                      <label htmlFor="inv-brand-select" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        طراز العاكس المرجعي (Inverter Spec)
                       </label>
                       <select
-                        id="roof-struct-select"
-                        value={input.roofStructureType ?? 'concrete'}
-                        onChange={(e) =>
-                          onChangeInput({ roofStructureType: e.target.value as RoofStructureType })
-                        }
+                        id="inv-brand-select"
+                        value={input.inverterBrandId ?? 'auto'}
+                        onChange={(e) => {
+                          const brandId = e.target.value;
+                          if (brandId === 'auto') {
+                            onChangeInput({
+                              inverterBrandId: undefined,
+                              inverterMaxDcLimitOverrideV: undefined,
+                              mpptMinVOverride: undefined,
+                              mpptMaxVOverride: undefined,
+                            });
+                            return;
+                          }
+                          if (brandId === 'custom') {
+                            onChangeInput({
+                              inverterBrandId: 'custom',
+                              inverterMaxDcLimitOverrideV:
+                                input.inverterMaxDcLimitOverrideV ??
+                                result.electricalDesign.inverterMaxDcLimitV,
+                              mpptMinVOverride:
+                                input.mpptMinVOverride ?? result.electricalDesign.mpptMinV,
+                              mpptMaxVOverride:
+                                input.mpptMaxVOverride ?? result.electricalDesign.mpptMaxV,
+                            });
+                            return;
+                          }
+                          const spec = JORDAN_INVERTERS_CATALOG.find((i) => i.id === brandId);
+                          if (spec) {
+                            const is3P = result.isThreePhaseSystem;
+                            onChangeInput({
+                              inverterBrandId: spec.id,
+                              inverterMaxDcLimitOverrideV: is3P
+                                ? spec.maxDcInputVoltageV
+                                : spec.maxDcInputVoltage1P_V,
+                              mpptMinVOverride: is3P ? spec.mpptMinV_3P : spec.mpptMinV_1P,
+                              mpptMaxVOverride: is3P ? spec.mpptMaxV_3P : spec.mpptMaxV_1P,
+                            });
+                          }
+                        }}
                         className="w-full px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
                       >
-                        {ROOF_STRUCTURE_OPTIONS.map((rt) => (
-                          <option key={rt.id} value={rt.id}>
-                            {rt.labelAr}
+                        <option value="auto">
+                          تلقائي ({result.isThreePhaseSystem ? '1000V — 3 فاز' : '600V — 1 فاز'})
+                        </option>
+                        {JORDAN_INVERTERS_CATALOG.map((inv) => (
+                          <option key={inv.id} value={inv.id}>
+                            {inv.brand} (
+                            {result.isThreePhaseSystem
+                              ? `${inv.maxDcInputVoltageV}V`
+                              : `${inv.maxDcInputVoltage1P_V}V`}
+                            )
                           </option>
                         ))}
+                        <option value="custom">مخصص (تعديل حدود الجهد يدوياً)</option>
                       </select>
                     </div>
+
                     <div>
                       <label htmlFor="inv-dc-limit-select" className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        سقف جهد العاكس الأقصى (Voc Test)
+                        سقف جهد العاكس الأقصى (V_dc,max)
                       </label>
                       <select
                         id="inv-dc-limit-select"
                         value={input.inverterMaxDcLimitOverrideV ?? 0}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          onChangeInput({ inverterMaxDcLimitOverrideV: val > 0 ? val : undefined });
+                          onChangeInput({
+                            inverterBrandId: val > 0 ? input.inverterBrandId ?? 'custom' : undefined,
+                            inverterMaxDcLimitOverrideV: val > 0 ? val : undefined,
+                          });
                         }}
                         className="w-full px-2.5 py-2 text-xs font-mono-num font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
                       >
                         <option value={0}>
                           تلقائي ({result.isThreePhaseSystem ? '1000V — 3 فاز' : '600V — 1 فاز'})
                         </option>
-                        <option value={600}>600V (عاكس 1 فاز)</option>
-                        <option value={1000}>1000V (عاكس 3 فاز)</option>
-                        <option value={1100}>1100V (Huawei / Sungrow)</option>
+                        <option value={500}>500V (Deye / هجين 1 فاز)</option>
+                        <option value={600}>600V (عاكس قياسي 1 فاز)</option>
+                        <option value={800}>800V (Deye LV 3 فاز)</option>
+                        <option value={1000}>1000V (SMA / قياسي 3 فاز)</option>
+                        <option value={1100}>1100V (Huawei / Sungrow / Solis)</option>
                       </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <label htmlFor="mppt-min-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                        أدنى MPPT (V)
+                      </label>
+                      <input
+                        id="mppt-min-input"
+                        type="number"
+                        min={60}
+                        max={400}
+                        step={5}
+                        value={result.electricalDesign.mpptMinV}
+                        onChange={(e) =>
+                          onChangeInput({
+                            inverterBrandId: input.inverterBrandId ?? 'custom',
+                            mpptMinVOverride: Math.max(60, Number(e.target.value) || 90),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="mppt-max-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                        أعلى MPPT (V)
+                      </label>
+                      <input
+                        id="mppt-max-input"
+                        type="number"
+                        min={300}
+                        max={1050}
+                        step={10}
+                        value={result.electricalDesign.mpptMaxV}
+                        onChange={(e) =>
+                          onChangeInput({
+                            inverterBrandId: input.inverterBrandId ?? 'custom',
+                            mpptMaxVOverride: Math.max(300, Number(e.target.value) || 550),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="tmin-site-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                        أبرد حرارة T_min (°C)
+                      </label>
+                      <input
+                        id="tmin-site-input"
+                        type="number"
+                        min={-15}
+                        max={15}
+                        step={1}
+                        value={result.electricalDesign.tMinSiteC}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            onChangeInput({ tMinSiteCOverride: Math.max(-15, Math.min(15, parsed)) });
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div className="sm:col-span-1">
+                      <label htmlFor="pv-spec-select" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                        مرجع اللوح (Voc/β)
+                      </label>
+                      <select
+                        id="pv-spec-select"
+                        value={input.pvModuleBrandId ?? 'default'}
+                        onChange={(e) => {
+                          const pvId = e.target.value;
+                          if (pvId === 'default') {
+                            onChangeInput({
+                              pvModuleBrandId: undefined,
+                              vocStcOverride: undefined,
+                              vmpStcOverride: undefined,
+                              betaVocPctPerCOverride: undefined,
+                              betaVmpPctPerCOverride: undefined,
+                            });
+                            return;
+                          }
+                          const mod = JORDAN_PV_MODULES_CATALOG.find((m) => m.id === pvId);
+                          if (mod) {
+                            onChangeInput({
+                              pvModuleBrandId: mod.id,
+                              vocStcOverride: mod.vocStc,
+                              vmpStcOverride: mod.vmpStc,
+                              betaVocPctPerCOverride: mod.betaVocPctPerC,
+                              betaVmpPctPerCOverride: mod.betaVmpPctPerC,
+                              panelWattage: mod.recommendedWattage,
+                            });
+                          }
+                        }}
+                        className="w-full px-2 py-1.5 text-[11px] font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
+                      >
+                        <option value="default">قياسي (51.8V / -0.25%)</option>
+                        {JORDAN_PV_MODULES_CATALOG.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.brand} ({m.vocStc}V)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="voc-stc-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                        Voc_stc للوح (V)
+                      </label>
+                      <input
+                        id="voc-stc-input"
+                        type="number"
+                        min={30}
+                        max={75}
+                        step={0.1}
+                        value={result.electricalDesign.vocStcPerPanel}
+                        onChange={(e) =>
+                          onChangeInput({
+                            vocStcOverride: Math.max(30, Number(e.target.value) || 51.8),
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="beta-voc-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                        معامل β_Voc (%/°C)
+                      </label>
+                      <input
+                        id="beta-voc-input"
+                        type="number"
+                        min={-0.6}
+                        max={-0.1}
+                        step={0.01}
+                        value={result.electricalDesign.betaVocPctPerC}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v)) {
+                            onChangeInput({
+                              betaVocPctPerCOverride: v > 0 ? -v : v,
+                            });
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="string-len-select" className="text-[11px] font-bold text-slate-900">
+                        طول السلسلة المختبر (String Length)
+                      </label>
+                      <span className="font-mono-num text-[11px] text-slate-600">
+                        المجال الآمن: {result.electricalDesign.minMpptPanelsPerString}–{result.electricalDesign.maxSafePanelsPerString} لوح
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        id="string-len-select"
+                        value={input.panelsPerStringOverride ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          onChangeInput({ panelsPerStringOverride: val > 0 ? val : undefined });
+                        }}
+                        className="flex-1 px-2.5 py-1.5 text-xs font-mono-num font-bold text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer"
+                      >
+                        <option value={0}>
+                          تلقائي آمن ({result.electricalDesign.autoRecommendedPanelsPerString} لوح ×{' '}
+                          {Math.max(
+                            1,
+                            Math.ceil(
+                              result.panelCount / result.electricalDesign.autoRecommendedPanelsPerString
+                            )
+                          )}{' '}
+                          سلسلة)
+                        </option>
+                        {Array.from({ length: result.panelCount }, (_, idx) => idx + 1).map((n) => (
+                          <option key={n} value={n}>
+                            {n} {n >= 3 && n <= 10 ? 'ألواح' : 'لوح'}/سلسلة ({Math.ceil(result.panelCount / n)} سلاسل)
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={result.electricalDesign.recommendedPanelsPerString <= 1}
+                        onClick={() =>
+                          onChangeInput({
+                            panelsPerStringOverride: Math.max(
+                              1,
+                              result.electricalDesign.recommendedPanelsPerString - 1
+                            ),
+                          })
+                        }
+                        aria-label="تقليل طول السلسلة"
+                        className="px-2.5 py-1.5 text-xs font-mono-num font-extrabold bg-white border border-slate-200 rounded-lg hover:border-slate-400 disabled:opacity-40 cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        disabled={result.electricalDesign.recommendedPanelsPerString >= result.panelCount}
+                        onClick={() =>
+                          onChangeInput({
+                            panelsPerStringOverride: Math.min(
+                              result.panelCount,
+                              result.electricalDesign.recommendedPanelsPerString + 1
+                            ),
+                          })
+                        }
+                        aria-label="زيادة طول السلسلة"
+                        className="px-2.5 py-1.5 text-xs font-mono-num font-extrabold bg-white border border-slate-200 rounded-lg hover:border-slate-400 disabled:opacity-40 cursor-pointer"
+                      >
+                        +
+                      </button>
                     </div>
                   </div>
                 </div>
               </div>
             </details>
+            ) : (
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-600">تريد ضبط زوايا السطح، الظلال، أو الكوابل؟</span>
+                <button
+                  type="button"
+                  onClick={() => handleCalcModeChange('engineer')}
+                  className="font-extrabold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
+                >
+                  افتح إعدادات المهندسين ←
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Results Dashboard Column (Progressive Disclosure Tabs) */}
@@ -1181,7 +1619,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             <div
               role="tablist"
               aria-label="أقسام نتائج التحليل الشمسي"
-              className="bg-white border border-slate-200 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5"
+              className={`bg-white border border-slate-200 rounded-2xl p-1.5 grid gap-1.5 ${
+                calcMode === 'simple'
+                  ? 'grid-cols-2 sm:grid-cols-4'
+                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+              }`}
             >
               <button
                 type="button"
@@ -1210,7 +1652,9 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 }`}
               >
                 <LineChartIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">التحليل المالي</span>
+                <span className="truncate">
+                  {calcMode === 'simple' ? 'التوفير المالي' : 'التحليل المالي'}
+                </span>
               </button>
 
               <button
@@ -1228,35 +1672,39 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 <span className="truncate">خريطة السطح</span>
               </button>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'shading_sim'}
-                onClick={() => onTabChange('shading_sim')}
-                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'shading_sim'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <span className="truncate">رسم وخريطة الظلال</span>
-              </button>
+              {calcMode === 'engineer' && (
+                <>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'shading_sim'}
+                    onClick={() => onTabChange('shading_sim')}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      activeTab === 'shading_sim'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+                    <span className="truncate">رسم وخريطة الظلال</span>
+                  </button>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'maintenance'}
-                onClick={() => onTabChange('maintenance')}
-                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'maintenance'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Wrench className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                <span className="truncate">جدول الصيانة</span>
-              </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'maintenance'}
+                    onClick={() => onTabChange('maintenance')}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      activeTab === 'maintenance'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Wrench className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                    <span className="truncate">جدول الصيانة</span>
+                  </button>
+                </>
+              )}
 
               <button
                 type="button"
@@ -1270,7 +1718,9 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 }`}
               >
                 <Cable className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <span className="truncate">مكونات النظام</span>
+                <span className="truncate">
+                  {calcMode === 'simple' ? 'القطع المناسبة' : 'مكونات النظام'}
+                </span>
               </button>
             </div>
 
@@ -1292,9 +1742,13 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       </h3>
                     </div>
                     <div className="text-xs font-semibold text-slate-600 tabular-nums">
-                      {result.billingScheme === 'net_billing'
-                        ? `صافي الفوترة (${result.selfConsumptionRatioPct}% نهاري)`
-                        : 'صافي القياس (1:1)'}
+                      {calcMode === 'simple'
+                        ? result.systemArchitecture === 'off_grid'
+                          ? 'تشغيل مستقل بالبطاريات'
+                          : 'ربط قانوني مع شركة الكهرباء'
+                        : result.billingScheme === 'net_billing'
+                          ? `صافي الفوترة (${result.selfConsumptionRatioPct}% نهاري)`
+                          : 'صافي القياس (1:1)'}
                     </div>
                   </div>
 
@@ -1382,162 +1836,357 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
                   </div>
 
-                  {/* Inverter DC/AC Ratio, Performance Ratio & Irradiance Source Strip */}
-                  <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2 text-[11px] text-slate-600">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        العاكس:{' '}
-                        <strong className="font-mono-num text-slate-900">
-                          {result.inverterCapacityKw} kW ({result.isThreePhaseSystem ? '3 فاز (3-Phase)' : '1 فاز'})
-                        </strong>{' '}
-                        · تحميل <strong className="font-mono-num text-slate-800">DC/AC = {result.dcAcRatio}</strong>
-                      </span>
-                      <span className="font-mono-num">
-                        التسعير المتدرج: <strong className="text-slate-900">{result.baseRatePerKwpJod} د.أ/kWp</strong>
-                        {result.gridConnectionFeeJod > 0 && (
-                          <> · رسوم معاملات وعدّاد: <strong className="text-slate-900">{result.gridConnectionFeeJod} د.أ</strong></>
-                        )}
-                      </span>
-                    </div>
+                  {/* Inverter DC/AC Ratio, Performance Ratio & Engineering Verification (Engineer Mode Only) */}
+                  {calcMode === 'engineer' && (
+                    <>
+                      <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2 text-[11px] text-slate-600">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            العاكس:{' '}
+                            <strong className="font-mono-num text-slate-900">
+                              {result.inverterCapacityKw} kW ({result.isThreePhaseSystem ? '3 فاز (3-Phase)' : '1 فاز'})
+                            </strong>{' '}
+                            · تحميل <strong className="font-mono-num text-slate-800">DC/AC = {result.dcAcRatio}</strong>
+                          </span>
+                          <span className="font-mono-num">
+                            التسعير المتدرج: <strong className="text-slate-900">{result.baseRatePerKwpJod} د.أ/kWp</strong>
+                            {result.gridConnectionFeeJod > 0 && (
+                              <> · رسوم معاملات وعدّاد: <strong className="text-slate-900">{result.gridConnectionFeeJod} د.أ</strong></>
+                            )}
+                          </span>
+                        </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100/80 text-slate-600">
-                      <span>
-                        معامل الأداء <strong className="text-slate-900">PR الفعال</strong>:{' '}
-                        <strong className="font-mono-num text-emerald-700">
-                          {result.thermalPrBreakdown.baseSystemPrPct}% أساسي − {result.shadingLossPct}% ظلال ={' '}
-                          {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
-                        </strong>
-                      </span>
-                      <span className="font-mono-num text-amber-800 font-semibold">
-                        فقدان الكفاءة بسبب الحرارة الصيفية ({result.thermalPrBreakdown.cellSummerMaxTempC}°C):{' '}
-                        {result.thermalPrBreakdown.summerPeakThermalLossPct}%
-                      </span>
-                    </div>
-                  </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100/80 text-slate-600">
+                          <span>
+                            معامل الأداء <strong className="text-slate-900">PR الفعال</strong>:{' '}
+                            <strong className="font-mono-num text-emerald-700">
+                              {result.thermalPrBreakdown.baseSystemPrPct}% أساسي − {result.shadingLossPct}% ظلال ={' '}
+                              {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                            </strong>
+                          </span>
+                          <span className="font-mono-num text-amber-800 font-semibold">
+                            فقدان الكفاءة بسبب الحرارة الصيفية ({result.thermalPrBreakdown.cellSummerMaxTempC}°C):{' '}
+                            {result.thermalPrBreakdown.summerPeakThermalLossPct}%
+                          </span>
+                        </div>
+                      </div>
 
-                  {/* Critical Electrical Safety (Cold Voc, MPPT 65C Window, IEC 60364 Cables) & Wind Ballast Verification */}
-                  <div className="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                        <span>التحقق الكهربائي (Voc البارد / MPPT / هبوط الجهد IEC) وحمل الرياح الإنشائي</span>
-                      </span>
-                      <span className="font-mono-num text-[11px] text-slate-600">
-                        T_min = {result.electricalDesign.tMinSiteC}°C · {result.electricalDesign.numberOfStrings} سلسلة ×{' '}
-                        {result.electricalDesign.recommendedPanelsPerString} ألواح
-                      </span>
-                    </div>
+                      {/* Critical Electrical Safety (Cold Voc, String Lengths Matrix, MPPT 65C Window, IEC 60364 Cables) & Wind Ballast Verification */}
+                      <div className="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                            <span>تحليل العاكس: أطوال السلاسل (String Lengths) والتحقق من Voc_max و MPPT</span>
+                          </span>
+                          <span className="font-mono-num text-[11px] text-slate-700 font-semibold">
+                            T_min = {result.electricalDesign.tMinSiteC}°C · {result.electricalDesign.stringDivisionLabelAr}
+                          </span>
+                        </div>
 
-                    {(!result.electricalDesign.isWithinInverterVocLimit || result.electricalDesign.vocAlertAr) && (
-                      <div className="bg-rose-50 border-2 border-rose-500 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
-                        <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
-                        <div>
-                          <div className="font-extrabold text-rose-900">
-                            تحذير حرج: تجاوز حد جهد السلسلة الشتوي للعاكس (Cold Voc Alert)
+                        {(!result.electricalDesign.isWithinInverterVocLimit || result.electricalDesign.vocAlertAr) && (
+                          <div className="bg-rose-50 border-2 border-rose-500 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+                            <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div>
+                              <div className="font-extrabold text-rose-900">
+                                تحذير حرج: تجاوز حد جهد السلسلة الشتوي للعاكس (Cold Voc Alert)
+                              </div>
+                              <p className="mt-0.5 leading-relaxed">
+                                {result.electricalDesign.vocAlertAr}
+                              </p>
+                            </div>
                           </div>
-                          <p className="mt-0.5 leading-relaxed">
-                            {result.electricalDesign.vocAlertAr}
-                          </p>
+                        )}
+
+                        {result.electricalDesign.unevenStringWarningAr && (
+                          <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+                            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div>
+                              <div className="font-extrabold text-amber-900">
+                                تنبيه توازن السلاسل على مداخل MPPT
+                              </div>
+                              <p className="mt-0.5 leading-relaxed">
+                                {result.electricalDesign.unevenStringWarningAr}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                          <div
+                            className={`rounded-lg border p-3 ${
+                              result.electricalDesign.isWithinInverterVocLimit
+                                ? 'bg-white border-slate-200'
+                                : 'bg-rose-50 border-rose-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                              <span>
+                                جهد الدائرة المفتوحة الشتوي Voc_max ({result.electricalDesign.tMinSiteC}°C)
+                              </span>
+                              <span
+                                className={`font-bold px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap shrink-0 ${
+                                  result.electricalDesign.stringVoltageLimitStatus === 'exceeded'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : result.electricalDesign.stringVoltageLimitStatus === 'near_limit'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {result.electricalDesign.stringVoltageLimitStatus === 'exceeded'
+                                  ? 'تجاوز الحد'
+                                  : result.electricalDesign.stringVoltageLimitStatus === 'near_limit'
+                                    ? 'هامش ضيق'
+                                    : 'ضمن الحد الآمن'}
+                              </span>
+                            </div>
+                            <div
+                              className={`font-mono-num font-extrabold text-sm mt-0.5 ${
+                                result.electricalDesign.isWithinInverterVocLimit
+                                  ? 'text-emerald-700'
+                                  : 'text-rose-700'
+                              }`}
+                            >
+                              {result.electricalDesign.totalStringVocColdV}V / {result.electricalDesign.inverterMaxDcLimitV}V
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5">
+                              Voc للوح شتاءً: <strong className="font-mono-num">{result.electricalDesign.vocMaxPerPanelV}V</strong> · الحد الأقصى الآمن:{' '}
+                              <strong className="font-mono-num">
+                                {result.electricalDesign.maxSafePanelsPerString} ألواح/سلسلة
+                              </strong>{' '}
+                              · هامش أمان <strong className="font-mono-num">{result.electricalDesign.vocSafetyMarginPct}%</strong>
+                            </div>
+                            <div dir="ltr" className="font-mono-num text-[10px] text-slate-500 mt-1 text-right">
+                              Voc_max = {result.electricalDesign.vocColdFormulaBreakdownAr}
+                            </div>
+                          </div>
+
+                          <div
+                            className={`rounded-lg border p-3 ${
+                              result.electricalDesign.isWithinMpptWindow
+                                ? 'bg-white border-slate-200'
+                                : 'bg-amber-50 border-amber-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                              <span>
+                                مطابقة نافذة جهد MPPT صيفاً ({result.electricalDesign.cellSummerMaxTempC}°C)
+                              </span>
+                              <span
+                                className={`font-bold px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap shrink-0 ${
+                                  result.electricalDesign.isWithinMpptWindow
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-900'
+                                }`}
+                              >
+                                {result.electricalDesign.mpptStatus === 'within_window'
+                                  ? 'داخل نافذة MPPT'
+                                  : result.electricalDesign.mpptStatus === 'below_min'
+                                    ? 'أدنى من MPPT'
+                                    : 'أعلى من MPPT'}
+                              </span>
+                            </div>
+                            <div
+                              className={`font-mono-num font-extrabold text-sm mt-0.5 ${
+                                result.electricalDesign.isWithinMpptWindow
+                                  ? 'text-emerald-700'
+                                  : 'text-amber-800'
+                              }`}
+                            >
+                              {result.electricalDesign.totalStringVmpHotV}V (النطاق {result.electricalDesign.mpptMinV}–{result.electricalDesign.mpptMaxV}V)
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5">
+                              الحد الأدنى لتشغيل MPPT صيفاً:{' '}
+                              <strong className="font-mono-num">
+                                {result.electricalDesign.minMpptPanelsPerString} ألواح/سلسلة
+                              </strong>{' '}
+                              · {result.electricalDesign.mpptAlertAr}
+                            </div>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-lg p-3">
+                            <div className="text-[11px] text-slate-500">
+                              هبوط الجهد ومقاطع الكوابل (IEC 60364)
+                            </div>
+                            <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-0.5">
+                              DC {result.electricalDesign.dcCableMm2}mm² ({result.electricalDesign.dcVoltageDropPct}% &lt; 1%) · AC {result.electricalDesign.acCableMm2}mm² ({result.electricalDesign.acVoltageDropPct}% &lt; 2%)
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5">
+                              كابل PV1-F / H1Z2Z2-K (TÜV) · قاطع {result.electricalDesign.dcBreakerSpecAr}
+                            </div>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-lg p-3">
+                            <div className="text-[11px] text-slate-500">
+                              التصميم الإنشائي وحمل الرياح ({result.windStructural.designWindKmh} كم/س)
+                            </div>
+                            <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-0.5">
+                              ثقل خرساني {result.windStructural.ballastKgPerLeg} كغم/رجل · {result.windStructural.steelGrade}
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5">
+                              تثبيت: {result.windStructural.anchorBoltSpecAr} + {result.windStructural.chemicalAdhesiveAr}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Interactive String Lengths & Voc_max Verification Matrix */}
+                        <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <div className="text-xs font-extrabold text-slate-900">
+                                مصفوفة أطوال السلاسل المحتملة والتحقق من جهد Voc_max
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                اضغط على أي صف لاختبار طول السلسلة مباشرة (النطاق المعتمد: {result.electricalDesign.minMpptPanelsPerString}–{result.electricalDesign.maxSafePanelsPerString} لوح/سلسلة · إجمالي {result.panelCount} لوح)
+                              </div>
+                            </div>
+                            {input.panelsPerStringOverride && (
+                              <button
+                                type="button"
+                                onClick={() => onChangeInput({ panelsPerStringOverride: undefined })}
+                                className="px-2.5 py-1 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                              >
+                                العودة للطول الموصى ({result.electricalDesign.autoRecommendedPanelsPerString} ألواح)
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-right border-collapse text-[11px]">
+                              <thead>
+                                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                                  <th className="py-2 px-2 whitespace-nowrap">طول السلسلة</th>
+                                  <th className="py-2 px-2 whitespace-nowrap">التوزيع</th>
+                                  <th className="py-2 px-2 whitespace-nowrap">Voc البارد ({result.electricalDesign.tMinSiteC}°C)</th>
+                                  <th className="py-2 px-2 whitespace-nowrap">هامش Voc</th>
+                                  <th className="py-2 px-2 whitespace-nowrap">Vmp صيفاً ({result.electricalDesign.cellSummerMaxTempC}°C)</th>
+                                  <th className="py-2 px-2 whitespace-nowrap">المطابقة الهندسية</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {result.electricalDesign.stringLengthOptions.map((row) => {
+                                  const isValidOverall =
+                                    row.vocStatus !== 'exceeded' && row.mpptStatus === 'within_window';
+                                  return (
+                                    <tr
+                                      key={row.panelsPerString}
+                                      onClick={() =>
+                                        onChangeInput({
+                                          panelsPerStringOverride:
+                                            row.isRecommended && !input.panelsPerStringOverride
+                                              ? undefined
+                                              : row.panelsPerString,
+                                        })
+                                      }
+                                      className={`cursor-pointer transition-colors ${
+                                        row.isSelected
+                                          ? 'bg-amber-50/90 font-semibold'
+                                          : 'hover:bg-slate-50'
+                                      }`}
+                                    >
+                                      <td className="py-2 px-2 font-mono-num whitespace-nowrap">
+                                        <span className="font-bold text-slate-900">
+                                          {row.panelsPerString} لوح
+                                        </span>
+                                        {row.isSelected && (
+                                          <span className="mr-1.5 inline-block px-1.5 py-0.5 text-[10px] font-bold bg-slate-900 text-white rounded">
+                                            المُختار
+                                          </span>
+                                        )}
+                                        {row.isRecommended && !row.isSelected && (
+                                          <span className="mr-1.5 inline-block px-1.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded">
+                                            موصى به
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2 px-2 font-mono-num text-slate-700 whitespace-nowrap">
+                                        <span>{row.remainderLabelAr}</span>
+                                        {row.hasUnevenRemainder && (
+                                          <span className="mr-1 text-[10px] text-amber-700 font-bold">
+                                            (غير متساوٍ)
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td
+                                        className={`py-2 px-2 font-mono-num font-bold whitespace-nowrap ${
+                                          row.vocStatus === 'exceeded'
+                                            ? 'text-rose-700'
+                                            : row.vocStatus === 'near_limit'
+                                              ? 'text-amber-700'
+                                              : 'text-slate-900'
+                                        }`}
+                                      >
+                                        {row.vocMaxColdV}V
+                                      </td>
+                                      <td
+                                        className={`py-2 px-2 font-mono-num whitespace-nowrap ${
+                                          row.vocStatus === 'exceeded'
+                                            ? 'text-rose-700 font-bold'
+                                            : row.vocStatus === 'near_limit'
+                                              ? 'text-amber-700'
+                                              : 'text-emerald-700'
+                                        }`}
+                                      >
+                                        {row.safetyMarginV >= 0 ? `+${row.safetyMarginV}V` : `${row.safetyMarginV}V`} ({row.safetyMarginPct}%)
+                                      </td>
+                                      <td
+                                        className={`py-2 px-2 font-mono-num whitespace-nowrap ${
+                                          row.mpptStatus === 'within_window'
+                                            ? 'text-slate-800'
+                                            : 'text-amber-800 font-bold'
+                                        }`}
+                                      >
+                                        {row.vmpHotV}V
+                                      </td>
+                                      <td className="py-2 px-2 whitespace-nowrap">
+                                        {row.vocStatus === 'exceeded' ? (
+                                          <span className="inline-flex items-center gap-1 font-bold text-rose-700">
+                                            <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                            <span>تجاوز Voc_max</span>
+                                          </span>
+                                        ) : row.mpptStatus !== 'within_window' ? (
+                                          <span className="inline-flex items-center gap-1 font-bold text-amber-800">
+                                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                            <span>
+                                              {row.mpptStatus === 'below_min' ? 'أدنى من MPPT' : 'أعلى من MPPT'}
+                                            </span>
+                                          </span>
+                                        ) : row.vocStatus === 'near_limit' ? (
+                                          <span className="inline-flex items-center gap-1 font-bold text-amber-800">
+                                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                            <span>آمن بهامش ضيق</span>
+                                          </span>
+                                        ) : isValidOverall ? (
+                                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                            <span>آمن ومطابق</span>
+                                          </span>
+                                        ) : null}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
                       </div>
-                    )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      <div
-                        className={`rounded-lg border p-3 ${
-                          result.electricalDesign.isWithinInverterVocLimit
-                            ? 'bg-white border-slate-200'
-                            : 'bg-rose-50 border-rose-300'
-                        }`}
-                      >
-                        <div className="text-[11px] text-slate-500">
-                          حاسبة الجهد البارد الديناميكية ({result.electricalDesign.tMinSiteC}°C)
-                        </div>
-                        <div
-                          className={`font-mono-num font-extrabold text-sm mt-0.5 ${
-                            result.electricalDesign.isWithinInverterVocLimit
-                              ? 'text-emerald-700'
-                              : 'text-rose-700'
-                          }`}
-                        >
-                          {result.electricalDesign.totalStringVocColdV}V / {result.electricalDesign.inverterMaxDcLimitV}V
-                        </div>
-                        <div className="text-[11px] text-slate-600 mt-0.5">
-                          Voc للوح شتاءً: {result.electricalDesign.vocMaxPerPanelV}V · الحد الأقصى الآمن:{' '}
-                          <strong className="font-mono-num">
-                            {result.electricalDesign.maxSafePanelsPerString} ألواح/سلسلة
-                          </strong>{' '}
-                          · هامش أمان {result.electricalDesign.vocSafetyMarginPct}%
-                        </div>
-                        <div dir="ltr" className="font-mono-num text-[10px] text-slate-500 mt-1 text-right">
-                          Voc_max = {result.electricalDesign.vocColdFormulaBreakdownAr}
-                        </div>
+                      {/* Prominent Industrial & Workshops Power Factor (PFC) Warning + Interactive Sub-Calculator */}
+                      <div className="mt-4">
+                        <PowerFactorSubCalculator
+                          defaultLoadKw={Math.max(
+                            15,
+                            Math.round(Math.max(result.systemSizeKwp * 1.25, result.monthlyKwh / 250))
+                          )}
+                          monthlyBillJod={result.monthlyBillJod}
+                          isIndustrialOrCommercial={
+                            isIndustrial || input.sector === 'commercial' || result.systemSizeKwp >= 10
+                          }
+                          systemSizeKwp={result.systemSizeKwp}
+                        />
                       </div>
-
-                      <div
-                        className={`rounded-lg border p-3 ${
-                          result.electricalDesign.isWithinMpptWindow
-                            ? 'bg-white border-slate-200'
-                            : 'bg-amber-50 border-amber-300'
-                        }`}
-                      >
-                        <div className="text-[11px] text-slate-500">
-                          مطابقة نافذة جهد MPPT صيفاً ({result.electricalDesign.cellSummerMaxTempC}°C)
-                        </div>
-                        <div
-                          className={`font-mono-num font-extrabold text-sm mt-0.5 ${
-                            result.electricalDesign.isWithinMpptWindow
-                              ? 'text-emerald-700'
-                              : 'text-amber-800'
-                          }`}
-                        >
-                          {result.electricalDesign.totalStringVmpHotV}V (النطاق {result.electricalDesign.mpptMinV}–{result.electricalDesign.mpptMaxV}V)
-                        </div>
-                        <div className="text-[11px] text-slate-600 mt-0.5">
-                          {result.electricalDesign.mpptAlertAr}
-                        </div>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-lg p-3">
-                        <div className="text-[11px] text-slate-500">
-                          هبوط الجهد ومقاطع الكوابل (IEC 60364)
-                        </div>
-                        <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-0.5">
-                          DC {result.electricalDesign.dcCableMm2}mm² ({result.electricalDesign.dcVoltageDropPct}% &lt; 1%) · AC {result.electricalDesign.acCableMm2}mm² ({result.electricalDesign.acVoltageDropPct}% &lt; 2%)
-                        </div>
-                        <div className="text-[11px] text-slate-600 mt-0.5">
-                          كابل PV1-F / H1Z2Z2-K (TÜV) · قاطع {result.electricalDesign.dcBreakerSpecAr}
-                        </div>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-lg p-3">
-                        <div className="text-[11px] text-slate-500">
-                          التصميم الإنشائي وحمل الرياح ({result.windStructural.designWindKmh} كم/س)
-                        </div>
-                        <div className="font-mono-num font-extrabold text-sm text-slate-900 mt-0.5">
-                          ثقل خرساني {result.windStructural.ballastKgPerLeg} كغم/رجل · {result.windStructural.steelGrade}
-                        </div>
-                        <div className="text-[11px] text-slate-600 mt-0.5">
-                          تثبيت: {result.windStructural.anchorBoltSpecAr} + {result.windStructural.chemicalAdhesiveAr}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Prominent Industrial & Workshops Power Factor (PFC) Warning + Interactive Sub-Calculator */}
-                  <div className="mt-4">
-                    <PowerFactorSubCalculator
-                      defaultLoadKw={Math.max(
-                        15,
-                        Math.round(Math.max(result.systemSizeKwp * 1.25, result.monthlyKwh / 250))
-                      )}
-                      monthlyBillJod={result.monthlyBillJod}
-                      isIndustrialOrCommercial={
-                        isIndustrial || input.sector === 'commercial' || result.systemSizeKwp >= 10
-                      }
-                      systemSizeKwp={result.systemSizeKwp}
-                    />
-                  </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Concise Energy Formula + Quick Comparison Table + Direct Reference Link */}
@@ -1545,62 +2194,79 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-                        معادلة الإنتاج والمقارنة المباشرة للفاتورة
+                        {calcMode === 'engineer'
+                          ? 'معادلة الإنتاج والمقارنة المباشرة للفاتورة'
+                          : 'مقارنة فاتورتك قبل وبعد تركيب النظام'}
                       </h4>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        للتحقق من كامل الفرضيات وجداول PVGIS 5.3 واختبار الحساسية راجع صفحة المرجع الهندسي
+                        {calcMode === 'engineer'
+                          ? 'للتحقق من كامل الفرضيات وجداول PVGIS 5.3 واختبار الحساسية راجع صفحة المرجع الهندسي'
+                          : `تقدير مبني على مناخ ${result.governorate.nameAr} · لمتابعة تفاصيل المعادلات انتقل إلى تبويب المهندسين`}
                       </p>
                     </div>
-                    {onOpenMethodology ? (
+                    {calcMode === 'engineer' ? (
+                      onOpenMethodology ? (
+                        <button
+                          type="button"
+                          onClick={onOpenMethodology}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
+                        >
+                          <span>المرجع الهندسي الكامل والمعادلات</span>
+                          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <Link
+                          to="/methodology?tab=equations"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 hover:bg-amber-100 whitespace-nowrap"
+                        >
+                          <span>المرجع الهندسي الكامل والمعادلات</span>
+                          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        </Link>
+                      )
+                    ) : (
                       <button
                         type="button"
-                        onClick={onOpenMethodology}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
+                        onClick={() => handleCalcModeChange('engineer')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 hover:bg-slate-200 cursor-pointer whitespace-nowrap"
                       >
-                        <span>المرجع الهندسي الكامل والمعادلات</span>
+                        <span>عرض المعادلات والبيانات الهندسية</span>
                         <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
-                    ) : (
-                      <Link
-                        to="/methodology"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 hover:bg-amber-100 whitespace-nowrap"
-                      >
-                        <span>المرجع الهندسي الكامل والمعادلات</span>
-                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                      </Link>
                     )}
                   </div>
 
-                  {/* Annual Energy Equation Box */}
-                  <div className="bg-slate-900 text-white rounded-xl p-4 space-y-2.5">
-                    <div
-                      dir="ltr"
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-700/80"
-                    >
-                      <div className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-400">
-                        Energy = kWp × PSH × 365 × PR
+                  {/* Annual Energy Equation Box (Engineer Mode Only) */}
+                  {calcMode === 'engineer' && (
+                    <div className="bg-slate-900 text-white rounded-xl p-4 space-y-2.5">
+                      <div
+                        dir="ltr"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-700/80"
+                      >
+                        <div className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-400">
+                          Energy = kWp × PSH × 365 × PR
+                        </div>
+                        <div className="font-mono-num text-xs text-slate-200">
+                          {formatNumber(result.systemSizeKwp, 1)} × {formatNumber(result.governorate.psh, 1)} × 365 × {result.performanceRatio} ={' '}
+                          <strong className="text-emerald-400">{formatJod(result.annualGenerationKwh)} kWh/yr</strong>
+                        </div>
                       </div>
-                      <div className="font-mono-num text-xs text-slate-200">
-                        {formatNumber(result.systemSizeKwp, 1)} × {formatNumber(result.governorate.psh, 1)} × 365 × {result.performanceRatio} ={' '}
-                        <strong className="text-emerald-400">{formatJod(result.annualGenerationKwh)} kWh/yr</strong>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] text-slate-300">
-                      <div>
-                        <strong className="font-mono-num text-amber-300">PSH:</strong> {formatNumber(result.governorate.psh, 1)} س/يوم
-                      </div>
-                      <div>
-                        <strong className="font-mono-num text-amber-300">PR:</strong> {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
-                      </div>
-                      <div>
-                        <strong className="font-mono-num text-amber-300">تدهور:</strong> {formatNumber(result.annualDegradationRatePct, 1)}%/سنة
-                      </div>
-                      <div>
-                        <strong className="font-mono-num text-amber-300">التعرفة:</strong> {Math.round(result.effectiveTariffJodPerKwh * 1000)} فلس/kWh
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] text-slate-300">
+                        <div>
+                          <strong className="font-mono-num text-amber-300">PSH:</strong> {formatNumber(result.governorate.psh, 1)} س/يوم
+                        </div>
+                        <div>
+                          <strong className="font-mono-num text-amber-300">PR:</strong> {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                        </div>
+                        <div>
+                          <strong className="font-mono-num text-amber-300">تدهور:</strong> {formatNumber(result.annualDegradationRatePct, 1)}%/سنة
+                        </div>
+                        <div>
+                          <strong className="font-mono-num text-amber-300">التعرفة:</strong> {Math.round(result.effectiveTariffJodPerKwh * 1000)} فلس/kWh
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Comparison Table: بدون شمسي vs مع شمسي */}
                   <div className="overflow-x-auto">
@@ -1680,61 +2346,66 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
                   </div>
 
-                  {/* BOS Protection (SPD Type 2 + RCCB) & Inductive Loads Power Factor Notice */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-2.5 text-xs text-slate-700 leading-relaxed">
-                    <div className="flex items-start gap-2.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                      <div>
-                        <strong className="text-slate-900">مكونات الحماية والتوازن المشمولة (BOS):</strong>{' '}
-                        يشمل العرض التقديري لوحات حماية <span className="font-mono-num font-semibold">DC</span> و <span className="font-mono-num font-semibold">AC</span> مزودة بمانعات صواعق (<span className="font-mono-num font-semibold">SPD Type 2</span>) وقواطع تيار تسربي (<span className="font-mono-num font-semibold">RCCB</span>)، وهو شرط إلزامي لموافقة شركات التوزيع (<span className="font-mono-num">JEPCO / IDECO / EDCO</span>).
+                  {/* BOS Protection (SPD Type 2 + RCCB) & Coastal / Net Billing Details (Engineer Mode) */}
+                  {calcMode === 'engineer' && (
+                    <>
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-2.5 text-xs text-slate-700 leading-relaxed">
+                        <div className="flex items-start gap-2.5">
+                          <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                          <div>
+                            <strong className="text-slate-900">مكونات الحماية والتوازن المشمولة (BOS):</strong>{' '}
+                            يشمل العرض التقديري لوحات حماية <span className="font-mono-num font-semibold">DC</span> و <span className="font-mono-num font-semibold">AC</span> مزودة بمانعات صواعق (<span className="font-mono-num font-semibold">SPD Type 2</span>) وقواطع تيار تسربي (<span className="font-mono-num font-semibold">RCCB</span>)، وهو شرط إلزامي لموافقة شركات التوزيع (<span className="font-mono-num">JEPCO / IDECO / EDCO</span>).
+                          </div>
+                        </div>
+                        <div
+                          className={`pt-2 border-t flex items-start gap-2.5 ${
+                            isIndustrial
+                              ? 'bg-amber-50/80 border-amber-300 rounded-xl p-3'
+                              : 'border-slate-100'
+                          }`}
+                        >
+                          <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                          <div>
+                            <strong className="text-slate-900">
+                              تحذير الأحمال الحثية وتصحيح معامل القدرة (للعملاء الصناعيين والورش والمضخات والمكيفات المركزية):
+                            </strong>{' '}
+                            في حال وجود أحمال حثية عالية (مضخات، مكيفات مركزية، محركات)، يجب أخذ عامل القدرة في الاعتبار وتركيب <strong className="text-slate-900">بنوك المكثفات (Power Factor Correction — PFC)</strong> لتجنب غرامات معامل القدرة وهبوط الجهد.
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div
-                      className={`pt-2 border-t flex items-start gap-2.5 ${
-                        isIndustrial
-                          ? 'bg-amber-50/80 border-amber-300 rounded-xl p-3'
-                          : 'border-slate-100'
-                      }`}
-                    >
-                      <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                      <div>
-                        <strong className="text-slate-900">
-                          تحذير الأحمال الحثية وتصحيح معامل القدرة (للعملاء الصناعيين والورش والمضخات والمكيفات المركزية):
-                        </strong>{' '}
-                        في حال وجود أحمال حثية عالية (مضخات، مكيفات مركزية، محركات)، يجب أخذ عامل القدرة في الاعتبار وتركيب <strong className="text-slate-900">بنوك المكثفات (Power Factor Correction — PFC)</strong> لتجنب غرامات معامل القدرة وهبوط الجهد.
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Aqaba Marine Corrosion Alert (SS316 vs SS304) */}
-                  <div
-                    className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
-                      input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
-                        ? 'bg-amber-50 border-amber-300 text-amber-950'
-                        : 'bg-white border-slate-200 text-slate-900'
-                    }`}
-                  >
-                    {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine ? (
-                      <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    ) : (
-                      <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    )}
-                    <div className="text-xs sm:text-sm space-y-1 leading-relaxed">
-                      <div className="font-display font-bold">
-                        {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
-                          ? `تنبيه العقبة الساحلي (${result.governorate.nameAr}): استخدام براغي SS316 المقاومة للملوحة إلزامي`
-                          : `مواصفات المثبتات والهيكل المعدني لمحافظة ${result.governorate.nameAr}: قياسي SS304`}
+                      {/* Aqaba Marine Corrosion Alert (SS316 vs SS304) */}
+                      <div
+                        className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
+                          input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
+                            ? 'bg-amber-50 border-amber-300 text-amber-950'
+                            : 'bg-white border-slate-200 text-slate-900'
+                        }`}
+                      >
+                        {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine ? (
+                          <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                        ) : (
+                          <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                        )}
+                        <div className="text-xs sm:text-sm space-y-1 leading-relaxed">
+                          <div className="font-display font-bold">
+                            {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
+                              ? `تنبيه العقبة الساحلي (${result.governorate.nameAr}): استخدام براغي SS316 المقاومة للملوحة إلزامي`
+                              : `مواصفات المثبتات والهيكل المعدني لمحافظة ${result.governorate.nameAr}: قياسي SS304`}
+                          </div>
+                          <p className="text-xs text-slate-700">
+                            {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
+                              ? 'بسبب الأجواء البحرية والرطوبة المالحة في العقبة، يجب ترقية كافة البراغي والمرابط المعدنية من SS304 إلى ستانلس ستيل بحري SS316 (A4-80) المقاوم للتآكل، مع هيكل ألمنيوم مؤكسد 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85 ميكرون ومراقبة تهوية العاكس عند 46°C.'
+                              : `توصي المواصفات الأردنية لهذه المحافظة باستخدام براغي ستانلس ستيل SS304 مع مقاطع ألمنيوم مؤكسد 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85 ميكرون ومقاومة سرعة رياح ${result.governorate.designWindKmh} كم/ساعة.`}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-700">
-                        {input.governorateId === 'aqaba' || result.governorate.isCoastalMarine
-                          ? 'بسبب الأجواء البحرية والرطوبة المالحة في العقبة، يجب ترقية كافة البراغي والمرابط المعدنية من SS304 إلى ستانلس ستيل بحري SS316 (A4-80) المقاوم للتآكل، مع هيكل ألمنيوم مؤكسد 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85 ميكرون ومراقبة تهوية العاكس عند 46°C.'
-                          : `توصي المواصفات الأردنية لهذه المحافظة باستخدام براغي ستانلس ستيل SS304 مع مقاطع ألمنيوم مؤكسد 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85 ميكرون ومقاومة سرعة رياح ${result.governorate.designWindKmh} كم/ساعة.`}
-                      </p>
-                    </div>
-                  </div>
+                    </>
+                  )}
                 </div>
 
-                {/* Net Billing / Off-Grid Energy Flow Card */}
+                {/* Net Billing / Off-Grid Energy Flow Card (Engineer Mode Only) */}
+                {calcMode === 'engineer' && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -1853,6 +2524,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Always-Visible Side-by-Side Comparison: On-Grid vs Hybrid */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -2015,40 +2687,72 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               </div>
             )}
 
-            {/* TAB 2: 25-Year Financial Analysis & Projections */}
+            {/* TAB 2: Financial Projections (Homeowner Savings vs Engineer NPV/IRR) */}
             {activeTab === 'financial' && (
               <div className="space-y-5">
-                {/* Key Engineering & Valuation Metrics Strip */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">صافي القيمة الحالية (NPV)</div>
-                    <div className="font-mono-num text-xl font-extrabold text-emerald-700">
-                      {formatJod(result.npv25YearsJod)} د.أ
+                {calcMode === 'simple' ? (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">صافي التوفير خلال 25 سنة</div>
+                      <div className="font-mono-num text-xl font-extrabold text-emerald-700">
+                        {formatJod(result.twentyFiveYearNetProfitJod)} د.أ
+                      </div>
+                      <div className="text-[11px] text-slate-400">بعد خصم تكلفة النظام</div>
                     </div>
-                    <div className="text-[11px] text-slate-400">بمعدل خصم 6%</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">معدل العائد الداخلي (IRR)</div>
-                    <div className="font-mono-num text-xl font-extrabold text-slate-900">
-                      {formatNumber(result.irrPercent, 1)}%
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">التوفير السنوي الحالي</div>
+                      <div className="font-mono-num text-xl font-extrabold text-slate-900">
+                        {formatJod(result.annualSavingsJod)} د.أ
+                      </div>
+                      <div className="text-[11px] text-slate-400">توفير مباشر بالفاتورة</div>
                     </div>
-                    <div className="text-[11px] text-slate-400">عائد سنوي مركب</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">كفاءة الألواح في السنة 25</div>
-                    <div className="font-mono-num text-xl font-extrabold text-amber-600">
-                      {formatNumber(result.year25EfficiencyPct, 1)}%
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">فترة الاسترداد</div>
+                      <div className="font-mono-num text-xl font-extrabold text-amber-600">
+                        {formatNumber(result.paybackYears, 1)} سنة
+                      </div>
+                      <div className="text-[11px] text-slate-400">تعادل الاستثمار</div>
                     </div>
-                    <div className="text-[11px] text-slate-400">تدهور سنوي 0.5%</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500 mb-1">أثر التدهور الكلي (25 سنة)</div>
-                    <div className="font-mono-num text-xl font-extrabold text-slate-900">
-                      -{formatJod(result.totalDegradationImpactJod)} د.أ
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">نسبة العائد الإجمالية</div>
+                      <div className="font-mono-num text-xl font-extrabold text-slate-900">
+                        {formatNumber(result.roi25YearsPercentage, 0)}%
+                      </div>
+                      <div className="text-[11px] text-slate-400">خلال عمر الألواح</div>
                     </div>
-                    <div className="text-[11px] text-slate-400">مقارنة بالإنتاج النظري</div>
                   </div>
-                </div>
+                ) : (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">صافي القيمة الحالية (NPV)</div>
+                      <div className="font-mono-num text-xl font-extrabold text-emerald-700">
+                        {formatJod(result.npv25YearsJod)} د.أ
+                      </div>
+                      <div className="text-[11px] text-slate-400">بمعدل خصم 6%</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">معدل العائد الداخلي (IRR)</div>
+                      <div className="font-mono-num text-xl font-extrabold text-slate-900">
+                        {formatNumber(result.irrPercent, 1)}%
+                      </div>
+                      <div className="text-[11px] text-slate-400">عائد سنوي مركب</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">كفاءة الألواح في السنة 25</div>
+                      <div className="font-mono-num text-xl font-extrabold text-amber-600">
+                        {formatNumber(result.year25EfficiencyPct, 1)}%
+                      </div>
+                      <div className="text-[11px] text-slate-400">تدهور سنوي 0.5%</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500 mb-1">أثر التدهور الكلي (25 سنة)</div>
+                      <div className="font-mono-num text-xl font-extrabold text-slate-900">
+                        -{formatJod(result.totalDegradationImpactJod)} د.أ
+                      </div>
+                      <div className="text-[11px] text-slate-400">مقارنة بالإنتاج النظري</div>
+                    </div>
+                  </div>
+                )}
 
                 <Suspense
                   fallback={
@@ -2146,48 +2850,68 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               </div>
             )}
 
-            {/* Collapsible Inline A4 PDF Report Preview */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Collapsible Inline A4 PDF Report Preview (Engineer Analytics Mode) or Quick Switch Card (Simple Visitor Mode) */}
+            {calcMode === 'engineer' ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="font-display text-sm sm:text-base font-extrabold text-slate-900">
+                      معاينة التقرير الهندسي الكامل (7 صفحات A4)
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      يتضمن تحليل الظلال، المواصفات، والتدفقات النقدية لـ 25 عاماً جاهزاً للطباعة
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowFullReportPreview((prev) => !prev)}
+                      className="px-4 py-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      {showFullReportPreview ? 'إخفاء معاينة التقرير' : 'عرض معاينة التقرير هنا'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenReportModal}
+                      className="px-4 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      تحميل PDF مجاني
+                    </button>
+                  </div>
+                </div>
+
+                {showFullReportPreview && (
+                  <div className="pt-3 border-t border-slate-200">
+                    <SolarPdfReport
+                      input={input}
+                      result={result}
+                      clientName={reportClientName}
+                      governorateLabel={result.governorate.nameAr}
+                      isUnlocked={isReportUnlocked}
+                      onRequestUnlock={onOpenReportModal}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <div className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-                    معاينة التقرير الهندسي الكامل (7 صفحات A4)
+                  <div className="font-display text-sm font-extrabold text-slate-900">
+                    هل تحتاج إلى التحليل الهندسي المتقدم أو التقرير التفصيلي A4؟
                   </div>
                   <p className="text-xs text-slate-500">
-                    يتضمن تحليل الظلال، المواصفات، والتدفقات النقدية لـ 25 عاماً جاهزاً للطباعة
+                    انتقل إلى تبويب «التحليلات المتقدمة للمهندسين» لعرض فحص الجهد البارد Voc، راسم الظلال، والتقرير الكامل من 7 صفحات.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowFullReportPreview((prev) => !prev)}
-                    className="px-4 py-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    {showFullReportPreview ? 'إخفاء معاينة التقرير' : 'عرض معاينة التقرير هنا'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenReportModal}
-                    className="px-4 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    تحميل PDF مجاني
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCalcModeChange('engineer')}
+                  className="px-4 py-2 text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  الانتقال لتحليلات المهندسين
+                </button>
               </div>
-
-              {showFullReportPreview && (
-                <div className="pt-3 border-t border-slate-200">
-                  <SolarPdfReport
-                    input={input}
-                    result={result}
-                    clientName={reportClientName}
-                    governorateLabel={result.governorate.nameAr}
-                    isUnlocked={isReportUnlocked}
-                    onRequestUnlock={onOpenReportModal}
-                  />
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </div>
       </div>

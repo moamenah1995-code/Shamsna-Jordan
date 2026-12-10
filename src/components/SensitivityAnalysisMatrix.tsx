@@ -335,82 +335,91 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
       )}
 
       {/* 3 & 4: Real IRR (3% escalation) + NPV (8% discount, 25 yrs) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 3. حساب معدل العائد الداخلي (IRR) */}
-        <div className="bg-slate-900 text-white rounded-xl p-4 sm:p-5 space-y-3 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-extrabold text-amber-300">
-              3. معدل العائد الداخلي (IRR) — مع زيادة التعرفة 3% سنوياً
-            </span>
-            <span className="font-mono-num text-base font-extrabold text-emerald-400">
-              {irrNpvStats.irrPct}%
-            </span>
+      <AccordionCard
+        defaultOpen={false}
+        icon={<TrendingUp className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
+        title="3 & 4. تفصيل معدل العائد الداخلي (IRR) وصافي القيمة الحالية (NPV)"
+        subtitle="افتراض زيادة التعرفة +3% سنوياً، معدل خصم 8%، وتدهور أداء 0.5% خلال 25 سنة"
+        meta={`IRR ${irrNpvStats.irrPct}% · NPV ${irrNpvStats.npv8Jod >= 0 ? '+' : ''}${formatJod(irrNpvStats.npv8Jod)} د.أ`}
+        contentClassName="p-4 sm:p-5"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* 3. حساب معدل العائد الداخلي (IRR) */}
+          <div className="bg-slate-900 text-white rounded-xl p-4 sm:p-5 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-extrabold text-amber-300">
+                3. معدل العائد الداخلي (IRR) — مع زيادة التعرفة 3% سنوياً
+              </span>
+              <span className="font-mono-num text-base font-extrabold text-emerald-400">
+                {irrNpvStats.irrPct}%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center font-mono-num">
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-2">
+                <div className="text-[11px] text-slate-400">السنة 1</div>
+                <div className="font-bold text-white">{formatJod(irrNpvStats.yr1Savings)} د.أ</div>
+                {!compact && <div className="text-[10px] text-slate-400">(مرجع: 690 د.أ)</div>}
+              </div>
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-2">
+                <div className="text-[11px] text-slate-400">السنة 2 (+3%)</div>
+                <div className="font-bold text-white">{formatJod(irrNpvStats.yr2Savings)} د.أ</div>
+                {!compact && <div className="text-[10px] text-slate-400">(مرجع: 711 د.أ)</div>}
+              </div>
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-2">
+                <div className="text-[11px] text-slate-400">السنة 3 (+3%)</div>
+                <div className="font-bold text-white">{formatJod(irrNpvStats.yr3Savings)} د.أ</div>
+                {!compact && <div className="text-[10px] text-slate-400">(مرجع: 732 د.أ)</div>}
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              النطاق المرجعي في الأردن للأنظمة المنزلية والتجارية:{' '}
+              <strong className="font-mono-num text-amber-300">IRR المتوقع: 15%–18%+</strong>{' '}
+              (يتفوق على عائد الودائع البنكية بفارق ملموس).
+            </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center font-mono-num">
-            <div className="bg-slate-800 border border-slate-700 rounded-lg p-2">
-              <div className="text-[11px] text-slate-400">السنة 1</div>
-              <div className="font-bold text-white">{formatJod(irrNpvStats.yr1Savings)} د.أ</div>
-              {!compact && <div className="text-[10px] text-slate-400">(مرجع: 690 د.أ)</div>}
+          {/* 4. صافي القيمة الحالية (NPV) */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-extrabold text-slate-900">
+                4. صافي القيمة الحالية (NPV) — معدل خصم 8% وعمر 25 سنة
+              </span>
+              <span
+                className={`font-mono-num text-base font-extrabold ${
+                  irrNpvStats.npv8Jod >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                {irrNpvStats.npv8Jod >= 0 ? '+' : ''}
+                {formatJod(irrNpvStats.npv8Jod)} د.أ
+              </span>
             </div>
-            <div className="bg-slate-800 border border-slate-700 rounded-lg p-2">
-              <div className="text-[11px] text-slate-400">السنة 2 (+3%)</div>
-              <div className="font-bold text-white">{formatJod(irrNpvStats.yr2Savings)} د.أ</div>
-              {!compact && <div className="text-[10px] text-slate-400">(مرجع: 711 د.أ)</div>}
-            </div>
-            <div className="bg-slate-800 border border-slate-700 rounded-lg p-2">
-              <div className="text-[11px] text-slate-400">السنة 3 (+3%)</div>
-              <div className="font-bold text-white">{formatJod(irrNpvStats.yr3Savings)} د.أ</div>
-              {!compact && <div className="text-[10px] text-slate-400">(مرجع: 732 د.أ)</div>}
-            </div>
-          </div>
 
-          <p className="text-[11px] text-slate-300 leading-relaxed">
-            النطاق المرجعي في الأردن للأنظمة المنزلية والتجارية:{' '}
-            <strong className="font-mono-num text-amber-300">IRR المتوقع: 15%–18%+</strong>{' '}
-            (يتفوق على عائد الودائع البنكية بفارق ملموس).
-          </p>
-        </div>
-
-        {/* 4. صافي القيمة الحالية (NPV) */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-extrabold text-slate-900">
-              4. صافي القيمة الحالية (NPV) — معدل خصم 8% وعمر 25 سنة
-            </span>
-            <span
-              className={`font-mono-num text-base font-extrabold ${
-                irrNpvStats.npv8Jod >= 0 ? 'text-emerald-700' : 'text-rose-700'
-              }`}
+            <div
+              dir="ltr"
+              className="bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono-num text-[11px] text-slate-800 text-center"
             >
-              {irrNpvStats.npv8Jod >= 0 ? '+' : ''}
-              {formatJod(irrNpvStats.npv8Jod)} د.أ
-            </span>
-          </div>
+              NPV = Σ [ Net_CashFlow_t / (1 + 0.08)^t ] − Total_Cost (t = 1..25)
+            </div>
 
-          <div
-            dir="ltr"
-            className="bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono-num text-[11px] text-slate-800 text-center"
-          >
-            NPV = Σ [ Net_CashFlow_t / (1 + 0.08)^t ] − Total_Cost (t = 1..25)
-          </div>
-
-          <div className="flex items-start gap-2 text-slate-700 leading-relaxed">
-            <CheckCircle2
-              className={`w-4 h-4 shrink-0 mt-0.5 ${
-                irrNpvStats.npv8Jod >= 0 ? 'text-emerald-700' : 'text-amber-700'
-              }`}
-              aria-hidden="true"
-            />
-            <span>
-              <strong>تفسير القرار الاستثماري:</strong>{' '}
-              {irrNpvStats.npv8Jod >= 0
-                ? 'NPV الإيجابي يشير مباشرة إلى جدوى المشروع وخلق قيمة مالية حقيقية صافية بعد تغطية تكلفة رأس المال (8%).'
-                : 'القيمة الحالية قريبة من التعادل؛ تحقق من استهلاكك أو تكلفة التركيب لرفع صافي القيمة.'}
-            </span>
+            <div className="flex items-start gap-2 text-slate-700 leading-relaxed">
+              <CheckCircle2
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  irrNpvStats.npv8Jod >= 0 ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                <strong>تفسير القرار الاستثماري:</strong>{' '}
+                {irrNpvStats.npv8Jod >= 0
+                  ? 'NPV الإيجابي يشير مباشرة إلى جدوى المشروع وخلق قيمة مالية حقيقية صافية بعد تغطية تكلفة رأس المال (8%).'
+                  : 'القيمة الحالية قريبة من التعادل؛ تحقق من استهلاكك أو تكلفة التركيب لرفع صافي القيمة.'}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      </AccordionCard>
 
       {/* 5. جدول تحليل الحساسية (Collapsible) */}
       <AccordionCard

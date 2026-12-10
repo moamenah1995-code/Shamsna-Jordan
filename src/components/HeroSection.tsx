@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowDownLeft, CheckCircle2, RotateCcw, Sun, Wrench } from 'lucide-react';
 import heroJordanSolarImg from '../assets/images/hero_jordan_solar_1795740565162.jpg';
 import type { SeoPageConfig } from '../data/seoPages';
+import { BrandLogo } from './BrandLogo';
 
 interface HeroSectionProps {
   onScrollToCalculator: () => void;
@@ -212,6 +213,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent pointer-events-none" />
+              <div className="absolute top-4 left-4 pointer-events-none">
+                <BrandLogo
+                  variant="seal"
+                  sizeClass="w-20 h-20"
+                  className="shadow-md border-white/80"
+                  alt="شعار شمسنا الأردن"
+                />
+              </div>
               <div className="absolute bottom-0 inset-x-0 p-5 text-white">
                 <p className="text-xs text-amber-300 font-medium mb-1">
                   معدل سطوع يتجاوز 300 يوم مشمس سنوياً

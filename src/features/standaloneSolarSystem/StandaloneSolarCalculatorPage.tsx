@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
+import { BrandLogo } from '../../components/BrandLogo';
 import {
   Area,
   AreaChart,
@@ -44,6 +45,7 @@ import {
   calculateStandaloneSolarFeasibility,
 } from './standaloneEngine';
 import { StandaloneEngineeringCard } from './StandaloneEngineeringCard';
+import { InverterStringAnalysisPanel } from '../../components/InverterStringAnalysisPanel';
 import { PowerFactorSubCalculator } from '../../components/PowerFactorSubCalculator';
 import { ShadingMapper } from '../../components/ShadingMapper';
 import { EngineeringEquationsBreakdown } from '../../components/EngineeringEquationsBreakdown';
@@ -1175,6 +1177,18 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               />
             )}
 
+            {/* Inverter String Lengths & Cold-Weather Voc_max Analysis Panel */}
+            <InverterStringAnalysisPanel
+              panelCount={result.panelCount}
+              panelWattage={input.panelWattage}
+              systemSizeKwp={result.systemSizeKwp}
+              inverterCapacityKw={result.inverterKw}
+              isThreePhaseSystem={result.systemSizeKwp > 5.0}
+              governorateId={result.governorate.id}
+              governorateNameAr={result.governorate.nameAr}
+              cellSummerMaxTempC={65}
+            />
+
             {/* Dynamic Jordanian Engineering Specs & Field Guidelines Card */}
             <StandaloneEngineeringCard result={result} />
 
@@ -1250,13 +1264,16 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
         {showReportPreview && (
           <div className="bg-white border border-slate-300 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-              <div>
-                <h3 className="font-display font-extrabold text-lg text-slate-900">
-                  التقرير الهندسي والمالي المستقل (جاهز للتصدير PDF)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  يتضمن ملخص الحسابات، نقطة التعادل (السنة {result.breakEvenYear})، وبطاقة المواصفات الهندسية الديناميكية.
-                </p>
+              <div className="flex items-center gap-3">
+                <BrandLogo variant="seal" sizeClass="w-10 h-10" alt="شعار شمسنا الأردن" />
+                <div>
+                  <h3 className="font-display font-extrabold text-lg text-slate-900">
+                    التقرير الهندسي والمالي المستقل (جاهز للتصدير PDF)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    يتضمن ملخص الحسابات، نقطة التعادل (السنة {result.breakEvenYear})، وبطاقة المواصفات الهندسية الديناميكية.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -1289,14 +1306,21 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               dir="rtl"
               className="bg-white p-5 sm:p-8 border border-slate-200 rounded-xl space-y-5"
             >
-              <div className="flex items-center justify-between border-b-2 border-slate-900 pb-4">
-                <div>
-                  <div className="text-xs font-bold text-amber-700">شمسنا الأردن — القسم الحسابي المستقل</div>
-                  <h4 className="font-display text-xl font-extrabold text-slate-900">
-                    تقرير الجدوى والمواصفات الهندسية للطاقة الشمسية
-                  </h4>
+              <div className="flex items-center justify-between gap-4 border-b-2 border-slate-900 pb-4">
+                <div className="flex items-center gap-3.5">
+                  <BrandLogo
+                    variant="seal"
+                    sizeClass="w-16 h-16"
+                    alt="الشعار الرسمي لمنصة شمسنا الأردن"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-amber-700">شمسنا الأردن — القسم الحسابي المستقل</div>
+                    <h4 className="font-display text-xl font-extrabold text-slate-900">
+                      تقرير الجدوى والمواصفات الهندسية للطاقة الشمسية
+                    </h4>
+                  </div>
                 </div>
-                <div className="text-left text-xs font-mono-num text-slate-600">
+                <div className="text-left text-xs font-mono-num text-slate-600 shrink-0">
                   <div>{result.governorate.nameAr} ({result.governorate.utilityId})</div>
                   <div>{result.sectorConfig.labelAr}</div>
                 </div>
@@ -1469,7 +1493,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 </table>
               </div>
 
-              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-[11px] text-slate-700 leading-relaxed space-y-1.5">
+              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-[11px] text-slate-700 leading-relaxed space-y-2">
                 <div>
                   <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
                   التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.{' '}
@@ -1477,13 +1501,18 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     للمشاريع الكبيرة (&gt; 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس مختص قبل التنفيذ.
                   </strong>
                 </div>
-                <div className="text-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span>
-                    <strong>الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
-                  </span>
-                  <span dir="ltr" className="font-mono-num font-bold">+962 77 079 5947</span>
-                  <span dir="ltr" className="font-mono-num">moamenah1995@gmail.com</span>
-                  <span className="text-slate-600 font-semibold">· تاريخ آخر تحديث للبيانات: ديسمبر 2026</span>
+                <div className="pt-2 border-t border-amber-200/80 text-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <BrandLogo variant="icon" sizeClass="w-7 h-7" alt="ختم منصة شمسنا الأردن" />
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                      <span>
+                        <strong>الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                      </span>
+                      <span dir="ltr" className="font-mono-num font-bold">+962 77 079 5947</span>
+                      <span dir="ltr" className="font-mono-num">moamenah1995@gmail.com</span>
+                    </div>
+                  </div>
+                  <span className="text-slate-600 font-semibold">تاريخ التحديث: ديسمبر 2026</span>
                 </div>
               </div>
             </div>

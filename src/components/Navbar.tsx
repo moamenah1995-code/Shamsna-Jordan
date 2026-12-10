@@ -1,12 +1,13 @@
 import React from 'react';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   onOpenQuotePage: () => void;
   onNavigateHome: () => void;
   onNavigateInstallGuide: () => void;
   onNavigateServices: (track?: AudienceTrack) => void;
-  onNavigateServiceSection: (serviceId: SiteServiceId) => void;
+  onNavigateServiceSection: (serviceId: SiteServiceId, query?: string) => void;
   currentPath?: string;
   currentSearch?: string;
   activeServiceId?: SiteServiceId | null;
@@ -26,15 +27,28 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const isInstallGuideRoot = currentPath === '/install-guide';
   const isEngineerTrackQuery = currentPath === '/services' && currentSearch.includes('track=engineer');
+  const isVisitorTrackQuery =
+    currentPath === '/services' && !currentSearch.includes('track=engineer');
+  const isEngineerCalculatorQuery =
+    activeServiceId === 'calculator' && currentSearch.includes('mode=engineer');
+  const isSimpleCalculatorActive =
+    activeServiceId === 'calculator' && !currentSearch.includes('mode=engineer');
+  const isEngineerMethodologyQuery =
+    activeServiceId === 'methodology' &&
+    (currentSearch.includes('track=engineer') ||
+      currentSearch.includes('tab=equations') ||
+      currentSearch.includes('tab=solar_data') ||
+      currentSearch.includes('tab=equipment') ||
+      currentSearch.includes('tab=licensing'));
   const isEngineerPortalActive =
     isEngineerRoute ||
     activeServiceId === 'pro-calculator' ||
-    activeServiceId === 'methodology' ||
+    isEngineerCalculatorQuery ||
+    isEngineerMethodologyQuery ||
     activeServiceId === 'report' ||
     activeServiceId === 'news' ||
     isEngineerTrackQuery;
-  const isServicesRoot =
-    (currentPath === '/services' && !isEngineerTrackQuery) || currentPath === '/sections';
+  const isVisitorServicesRoot = isVisitorTrackQuery || currentPath === '/sections';
   const isQuoteRoute = currentPath === '/quote';
 
   const navLinkClass = (active: boolean) =>
@@ -50,30 +64,48 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single text element wordmark */}
+        {/* Zone 1: Official platform logo + single-line brand wordmark */}
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             onNavigateHome();
           }}
-          className="font-display text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-600 rounded-sm"
+          className="inline-flex items-center gap-2.5 text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-600 rounded-sm group"
         >
-          شمسنا الأردن
+          <BrandLogo
+            variant="icon"
+            sizeClass="w-9 h-9 sm:w-10 sm:h-10"
+            className="shadow-xs group-hover:border-amber-400 transition-colors"
+            alt="الشعار الرسمي لمنصة شمسنا الأردن"
+          />
+          <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
+            شمسنا الأردن
+          </span>
         </a>
 
-        {/* Zone 2: 5 crisp, non-overlapping single-line nav links separated by user intent */}
+        {/* Zone 2: 5 crisp single-line nav links separating visitor tools & engineer analytics */}
         <nav
           aria-label="التنقل الرئيسي"
           className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600"
         >
           <a
-            href="/calculator"
+            href="/services?track=visitor"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateServiceSection('calculator');
+              onNavigateServices('visitor');
             }}
-            className={navLinkClass(activeServiceId === 'calculator')}
+            className={navLinkClass(isVisitorServicesRoot)}
+          >
+            خدمات الزوار
+          </a>
+          <a
+            href="/calculator?mode=simple"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('calculator', 'mode=simple');
+            }}
+            className={navLinkClass(isSimpleCalculatorActive)}
           >
             احسب نظامك
           </a>
@@ -105,17 +137,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className={navLinkClass(isEngineerPortalActive)}
           >
-            بوابة المهندسين
-          </a>
-          <a
-            href="/services"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServices();
-            }}
-            className={navLinkClass(isServicesRoot)}
-          >
-            جميع الخدمات
+            تحليلات المهندسين
           </a>
         </nav>
 
@@ -141,12 +163,22 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="md:hidden border-t border-slate-100 px-4 py-1.5 flex items-center gap-4 overflow-x-auto text-xs font-medium text-slate-600"
       >
         <a
-          href="/calculator"
+          href="/services?track=visitor"
           onClick={(e) => {
             e.preventDefault();
-            onNavigateServiceSection('calculator');
+            onNavigateServices('visitor');
           }}
-          className={mobileLinkClass(activeServiceId === 'calculator')}
+          className={mobileLinkClass(isVisitorServicesRoot)}
+        >
+          خدمات الزوار
+        </a>
+        <a
+          href="/calculator?mode=simple"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('calculator', 'mode=simple');
+          }}
+          className={mobileLinkClass(isSimpleCalculatorActive)}
         >
           احسب نظامك
         </a>
@@ -178,17 +210,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className={mobileLinkClass(isEngineerPortalActive)}
         >
-          بوابة المهندسين
-        </a>
-        <a
-          href="/services"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServices();
-          }}
-          className={mobileLinkClass(isServicesRoot)}
-        >
-          جميع الخدمات
+          تحليلات المهندسين
         </a>
       </nav>
     </header>

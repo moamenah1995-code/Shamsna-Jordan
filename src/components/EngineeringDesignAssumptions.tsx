@@ -67,19 +67,16 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
         </span>
       </div>
 
-      <div className={`grid grid-cols-1 ${compact ? 'lg:grid-cols-2' : 'md:grid-cols-2'} gap-4`}>
+      <div className="space-y-3">
         {/* 1. زاوية الميل المثلى (Tilt Angle) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>1. زاوية الميل المثلى (Tilt Angle)</span>
-            </span>
-            <span dir="ltr" className="font-mono-num text-xs font-extrabold text-amber-800">
-              {assumptions.activeTiltDeg}° (أمثل {assumptions.optimalAnnualTiltDeg}°)
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={interactive}
+          icon={<Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="1. زاوية الميل المثلى (Tilt Angle)"
+          subtitle={`القاعدة للأردن Latitude ± 10° · خط عرض ${governorateNameAr} ${assumptions.latitudeDeg}°N (نطاق ${assumptions.optimalRangeMinDeg}°–${assumptions.optimalRangeMaxDeg}°)`}
+          meta={`${assumptions.activeTiltDeg}° (أمثل ${assumptions.optimalAnnualTiltDeg}°)`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1.5 leading-relaxed">
             <div>
               <strong className="text-slate-900">القاعدة للأردن:</strong>{' '}
@@ -104,7 +101,8 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
               (شتوي {assumptions.winterOptimalTiltDeg}° / صيفي {assumptions.summerOptimalTiltDeg}°).
             </div>
             <div className="text-[11px] text-slate-500 leading-relaxed">
-              ملاحظة هندسية: لتعظيم الإنتاج الشتوي يُفضّل زيادة الزاوية بمقدار <strong className="font-mono-num text-slate-700">10°–15°</strong> إذا كان هناك حاجة ومجال، ويمكنك تعديل الزاوية أدناه:
+              ملاحظة هندسية: لتعظيم الإنتاج الشتوي يُفضّل زيادة الزاوية بمقدار{' '}
+              <strong className="font-mono-num text-slate-700">10°–15°</strong> إذا كان هناك حاجة ومجال.
             </div>
           </div>
 
@@ -161,20 +159,17 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
               {assumptions.tiltLossPct === 0 ? '0.0% (مثلى)' : `-${assumptions.tiltLossPct}%`}
             </strong>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 2. اتجاه الألواح (Azimuth) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Compass className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>2. اتجاه الألواح (Azimuth)</span>
-            </span>
-            <span dir="ltr" className="font-mono-num text-xs font-extrabold text-slate-900">
-              {assumptions.activeAzimuthDeg}° ({assumptions.orientationEfficiencyPct}%)
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={interactive}
+          icon={<Compass className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="2. اتجاه الألواح (Azimuth)"
+          subtitle="الجنوب الحقيقي (180°) يحقق 100% من الإشعاع · انحراف ±45° يقلل الإنتاج 4%–5%"
+          meta={`${assumptions.activeAzimuthDeg}° (${assumptions.orientationEfficiencyPct}%)`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1.5 leading-relaxed">
             <div>
               <strong className="text-slate-900">الاتجاه الأمثل في الأردن:</strong>{' '}
@@ -257,20 +252,17 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
                 : `-${assumptions.orientationLossPct}% إجمالي التوجيه`}
             </strong>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 3. نسبة الأداء (PR) ومعامل درجة الحرارة */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Thermometer className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>3 &amp; 4. نسبة الأداء (PR) ومعامل الحرارة</span>
-            </span>
-            <span dir="ltr" className="font-mono-num text-xs font-extrabold text-emerald-700">
-              PR = {assumptions.effectivePr} ({assumptions.effectivePrPct}%)
-            </span>
-          </div>
-
+        <AccordionCard
+          defaultOpen={interactive}
+          icon={<Thermometer className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="3 & 4. نسبة الأداء (PR) ومعامل درجة الحرارة"
+          subtitle={`النطاق الافتراضي 0.75–0.80 · الفقد الحراري السنوي -${assumptions.annualThermalLossPct}% · ذروة الصيف -${assumptions.summerPeakThermalLossPct}%`}
+          meta={`PR = ${assumptions.effectivePr} (${assumptions.effectivePrPct}%)`}
+          contentClassName="p-4 sm:p-5 space-y-3"
+        >
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1.5 leading-relaxed">
             <div>
               <strong className="text-slate-900">القيمة الافتراضية لـ PR:</strong>{' '}
@@ -345,140 +337,135 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
               </strong>
             </div>
           </div>
-        </div>
+        </AccordionCard>
 
         {/* 5. الفقد في النظام (System Losses) */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Gauge className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>5. تفصيل الفقد في النظام (System Losses)</span>
-            </span>
-            <span className="font-mono-num text-[11px] text-slate-500">
-              تؤثر مباشرة على PR
-            </span>
-          </div>
-
-          <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-              <div>
-                <span className="font-bold text-slate-800">فقد في الكابلات (2–3%):</span>
-                <span className="text-[11px] text-slate-500 block">هبوط جهد DC + AC</span>
-              </div>
-              {interactive ? (
-                <select
-                  aria-label="فقد الكابلات"
-                  value={assumptions.cableLossPct}
-                  onChange={(e) =>
-                    onChangeAssumptions?.({ cableLossPct: Number(e.target.value) })
-                  }
-                  className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900"
-                >
-                  <option value={2.0}>2.0%</option>
-                  <option value={2.5}>2.5%</option>
-                  <option value={3.0}>3.0%</option>
-                </select>
-              ) : (
-                <strong dir="ltr" className="font-mono-num text-slate-900">
-                  -{assumptions.cableLossPct}%
-                </strong>
-              )}
+        <AccordionCard
+          defaultOpen={interactive}
+          icon={<Gauge className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="5. تفصيل الفقد في النظام (System Losses)"
+          subtitle={`الكابلات -${assumptions.cableLossPct}% · العاكس -${assumptions.inverterLossPct}% · الغبار -${assumptions.dustLossPct}% · عدم التطابق -${assumptions.mismatchLossPct}%`}
+          meta="تؤثر مباشرة على PR"
+          contentClassName="p-4 sm:p-5 space-y-2 text-xs"
+        >
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div>
+              <span className="font-bold text-slate-800">فقد في الكابلات (2–3%):</span>
+              <span className="text-[11px] text-slate-500 block">هبوط جهد DC + AC</span>
             </div>
-
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-              <div>
-                <span className="font-bold text-slate-800">فقد في العاكس (3–5%):</span>
-                <span className="text-[11px] text-slate-500 block">
-                  كفاءة تحويل عملية ({assumptions.inverterEfficiencyPct}%)
-                </span>
-              </div>
-              {interactive ? (
-                <select
-                  aria-label="فقد العاكس"
-                  value={assumptions.inverterLossPct}
-                  onChange={(e) =>
-                    onChangeAssumptions?.({ inverterLossPct: Number(e.target.value) })
-                  }
-                  className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900"
-                >
-                  <option value={3.0}>3.0% (كفاءة 97%)</option>
-                  <option value={3.5}>3.5% (كفاءة 96.5%)</option>
-                  <option value={4.0}>4.0% (كفاءة 96%)</option>
-                  <option value={5.0}>5.0% (كفاءة 95%)</option>
-                </select>
-              ) : (
-                <strong dir="ltr" className="font-mono-num text-slate-900">
-                  -{assumptions.inverterLossPct}%
-                </strong>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 gap-2">
-              <div>
-                <span className="font-bold text-slate-800 flex items-center gap-1">
-                  <Wind className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
-                  <span>فقد بسبب الغبار (5–10%):</span>
-                </span>
-                <span className="text-[11px] text-slate-500 block">
-                  يعتمد على منطقة التنظيف وتكراره
-                </span>
-              </div>
-              {interactive ? (
-                <select
-                  aria-label="فقد الغبار ومنطقة التنظيف"
-                  value={assumptions.dustLossPct}
-                  onChange={(e) =>
-                    onChangeAssumptions?.({ dustLossPct: Number(e.target.value) })
-                  }
-                  className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900 max-w-[175px]"
-                >
-                  {DUST_ZONE_PRESETS.map((z) => (
-                    <option key={z.id} value={z.lossPct}>
-                      {z.labelAr}
-                    </option>
-                  ))}
-                  <option value={10.0}>تنظيف نادر / غبار شديد (10%)</option>
-                </select>
-              ) : (
-                <strong dir="ltr" className="font-mono-num text-slate-900">
-                  -{assumptions.dustLossPct}%
-                </strong>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-              <div>
-                <span className="font-bold text-slate-800">فقد عدم التطابق بين الألواح (2–3%):</span>
-                <span className="text-[11px] text-slate-500 block">تفاوت المصفوفات + LID</span>
-              </div>
-              {interactive ? (
-                <select
-                  aria-label="فقد عدم التطابق"
-                  value={assumptions.mismatchLossPct}
-                  onChange={(e) =>
-                    onChangeAssumptions?.({ mismatchLossPct: Number(e.target.value) })
-                  }
-                  className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900"
-                >
-                  <option value={2.0}>2.0%</option>
-                  <option value={2.5}>2.5%</option>
-                  <option value={3.0}>3.0%</option>
-                </select>
-              ) : (
-                <strong dir="ltr" className="font-mono-num text-slate-900">
-                  -{assumptions.mismatchLossPct}%
-                </strong>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-              <span className="font-bold text-slate-800">فقد الظلال والتوجيه الحالي:</span>
-              <strong dir="ltr" className="font-mono-num text-amber-800">
-                ظل -{assumptions.shadingLossPct}% · توجيه -{assumptions.orientationLossPct}%
+            {interactive ? (
+              <select
+                aria-label="فقد الكابلات"
+                value={assumptions.cableLossPct}
+                onChange={(e) =>
+                  onChangeAssumptions?.({ cableLossPct: Number(e.target.value) })
+                }
+                className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900"
+              >
+                <option value={2.0}>2.0%</option>
+                <option value={2.5}>2.5%</option>
+                <option value={3.0}>3.0%</option>
+              </select>
+            ) : (
+              <strong dir="ltr" className="font-mono-num text-slate-900">
+                -{assumptions.cableLossPct}%
               </strong>
-            </div>
+            )}
           </div>
-        </div>
+
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div>
+              <span className="font-bold text-slate-800">فقد في العاكس (3–5%):</span>
+              <span className="text-[11px] text-slate-500 block">
+                كفاءة تحويل عملية ({assumptions.inverterEfficiencyPct}%)
+              </span>
+            </div>
+            {interactive ? (
+              <select
+                aria-label="فقد العاكس"
+                value={assumptions.inverterLossPct}
+                onChange={(e) =>
+                  onChangeAssumptions?.({ inverterLossPct: Number(e.target.value) })
+                }
+                className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900"
+              >
+                <option value={3.0}>3.0% (كفاءة 97%)</option>
+                <option value={3.5}>3.5% (كفاءة 96.5%)</option>
+                <option value={4.0}>4.0% (كفاءة 96%)</option>
+                <option value={5.0}>5.0% (كفاءة 95%)</option>
+              </select>
+            ) : (
+              <strong dir="ltr" className="font-mono-num text-slate-900">
+                -{assumptions.inverterLossPct}%
+              </strong>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 gap-2">
+            <div>
+              <span className="font-bold text-slate-800 flex items-center gap-1">
+                <Wind className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                <span>فقد بسبب الغبار (5–10%):</span>
+              </span>
+              <span className="text-[11px] text-slate-500 block">
+                يعتمد على منطقة التنظيف وتكراره
+              </span>
+            </div>
+            {interactive ? (
+              <select
+                aria-label="فقد الغبار ومنطقة التنظيف"
+                value={assumptions.dustLossPct}
+                onChange={(e) =>
+                  onChangeAssumptions?.({ dustLossPct: Number(e.target.value) })
+                }
+                className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900 max-w-[175px]"
+              >
+                {DUST_ZONE_PRESETS.map((z) => (
+                  <option key={z.id} value={z.lossPct}>
+                    {z.labelAr}
+                  </option>
+                ))}
+                <option value={10.0}>تنظيف نادر / غبار شديد (10%)</option>
+              </select>
+            ) : (
+              <strong dir="ltr" className="font-mono-num text-slate-900">
+                -{assumptions.dustLossPct}%
+              </strong>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div>
+              <span className="font-bold text-slate-800">فقد عدم التطابق بين الألواح (2–3%):</span>
+              <span className="text-[11px] text-slate-500 block">تفاوت المصفوفات + LID</span>
+            </div>
+            {interactive ? (
+              <select
+                aria-label="فقد عدم التطابق"
+                value={assumptions.mismatchLossPct}
+                onChange={(e) =>
+                  onChangeAssumptions?.({ mismatchLossPct: Number(e.target.value) })
+                }
+                className="bg-white border border-slate-300 rounded-md px-2 py-1 font-mono-num font-bold text-slate-900"
+              >
+                <option value={2.0}>2.0%</option>
+                <option value={2.5}>2.5%</option>
+                <option value={3.0}>3.0%</option>
+              </select>
+            ) : (
+              <strong dir="ltr" className="font-mono-num text-slate-900">
+                -{assumptions.mismatchLossPct}%
+              </strong>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <span className="font-bold text-slate-800">فقد الظلال والتوجيه الحالي:</span>
+            <strong dir="ltr" className="font-mono-num text-amber-800">
+              ظل -{assumptions.shadingLossPct}% · توجيه -{assumptions.orientationLossPct}%
+            </strong>
+          </div>
+        </AccordionCard>
       </div>
 
       {showGovernoratesClimateTable && (
