@@ -294,7 +294,7 @@ const REQUIRED_DOCUMENTS = [
   'سند ملكية العقار أو عقد إيجار موثق.',
   'فاتورة كهرباء حديثة.',
   'مخطط تمديدات كهربائية واحد خط (Single Line Diagram) موقع من مهندس مختص.',
-  'شهادة مطابقة للمعدات (Datasheets) معتمدة.',
+  'شهادات مطابقة للمعدات (Datasheets) معتمدة للألواح والعاكس، ودراسة ظل مبسطة.',
 ];
 
 export const JordanLicensingProcedureSection: React.FC<{
@@ -341,6 +341,13 @@ export const JordanLicensingProcedureSection: React.FC<{
             <div className="font-mono-num text-xl font-extrabold text-slate-900">حتى 5 ميجاواط</div>
             <p className="text-xs text-slate-600">أو أكثر بدراسات فنية وتوافقية خاصة على الشبكة.</p>
           </div>
+        </div>
+
+        <div className="bg-amber-50/60 border border-amber-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-700">
+          <strong className="text-slate-900">نظام التعرفة المعتمد:</strong> صافي القياس (
+          <span dir="ltr" className="font-mono-num font-semibold text-slate-900">Net Metering</span>
+          ) وصافي الفوترة (<span dir="ltr" className="font-mono-num font-semibold text-slate-900">Net Billing</span>) حسب تاريخ الموافقة وتعرفة القطاع، مع تسوية دورية/سنوية للرصيد الفائض وفق تعليمات{' '}
+          <strong dir="ltr" className="font-mono-num text-slate-900">EMRC</strong>.
         </div>
       </div>
 

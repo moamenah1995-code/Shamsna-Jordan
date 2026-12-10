@@ -9,6 +9,7 @@ import {
   Sun,
 } from 'lucide-react';
 import onGridRooftopImg from '../assets/images/jordan_ongrid_rooftop_1796558217323.jpg';
+import { HomeownerMarketGuideSection } from './HomeownerMarketGuideSection';
 
 interface HomeOverviewPageProps {
   onStartCalculator: () => void;
@@ -208,6 +209,11 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Client & Market Guide (Pricing & ROI · 3 Quality Indicators · 4 Legal Steps) */}
+          <div className="pt-8 border-t border-slate-200">
+            <HomeownerMarketGuideSection onOpenCalculator={onStartCalculator} compact />
           </div>
         </div>
       </section>

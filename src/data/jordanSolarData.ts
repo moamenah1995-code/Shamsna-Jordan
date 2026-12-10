@@ -573,6 +573,12 @@ export const ROOF_OBSTACLE_OPTIONS: RoofObstacleInfo[] = [
 
 export const JORDAN_SOLAR_FAQS: FaqItem[] = [
   {
+    id: 'free-accurate-estimates',
+    question: 'هل التقديرات التي أحصل عليها مجانية ودقيقة؟',
+    answer:
+      'نعم، الخدمة مجانية 100%. الدقة الهندسية للتقدير الأولي تتراوح بين ±10% إلى 15%، لأنها تعتمد على بيانات إشعاع حقيقية (PVGIS 5.3) ومعادلات تأخذ بعين الاعتبار فقدان الحرارة والغبار في الأردن. وللحصول على دقة نهائية 100%، نوصي بزيارة ميدانية لقياس الظل وزاوية السقف.',
+  },
+  {
     id: 'estimates-vs-commercial-offers',
     question: 'لماذا تختلف تقديراتكم عن عروض بعض الشركات التجارية؟',
     answer:

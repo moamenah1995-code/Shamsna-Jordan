@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   Calculator,
@@ -34,6 +34,9 @@ import {
   JordanMarketGuideSection,
 } from './JordanMarketAndLicensingGuide';
 import { GovernorateGhiPshComparisonChart } from './GovernorateGhiPshComparisonChart';
+import { HomeownerMarketGuideSection } from './HomeownerMarketGuideSection';
+
+type ReferenceTabId = 'engineers' | 'licensing' | 'clients';
 
 interface MethodologyPageProps {
   input: CalculatorInput;
@@ -46,6 +49,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
   result,
   onOpenCalculator,
 }) => {
+  const [activeTab, setActiveTab] = useState<ReferenceTabId>('engineers');
   const tariffBreakdown = getTariffBracketBreakdown(result.monthlyKwh, input.sector);
   const sectorLabel =
     SECTOR_OPTIONS.find((s) => s.id === input.sector)?.labelAr ?? 'القطاع السكني';
@@ -69,14 +73,15 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-700">
               <Calculator className="w-4 h-4" aria-hidden="true" />
-              <span>الشفافية الهندسية والمعادلات المعتمدة</span>
+              <span>المرجع الهندسي · الشفافية الفنية ومنهجية الحساب (IEC 61724)</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              كيف نحسب النتائج؟ شرح المعادلات والافتراضات
+              الأسس الهندسية لمنظومة «شمسنا الأردن» ومنهجية الحساب
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              لا نعرض أرقاماً مبهمة: توضح هذه الصفحة المعادلات الفيزيائية والمالية المستخدمة في منصة
-              «شمسنا الأردن»، مع ربطها مباشرة بقيم منظومتك الحالية لمحافظة{' '}
+              تعتمد تقديرات منصتنا على نماذج فيزيائية دقيقة ومعايير دولية (
+              <span dir="ltr" className="font-mono-num font-bold text-slate-800">IEC 61724</span>
+              )، مع تكييفها للظروف المناخية الأردنية وربطها مباشرة بقيم منظومتك الحالية لمحافظة{' '}
               <strong className="text-slate-900">{result.governorate.nameAr}</strong>.
             </p>
           </div>
@@ -91,6 +96,50 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </button>
         </div>
 
+        {/* Interactive Role-Based Tabs (Engineers · Licensing · Clients) */}
+        <div
+          role="tablist"
+          aria-label="أقسام المرجع الهندسي ودليل السوق"
+          className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-2xl"
+        >
+          {(
+            [
+              {
+                id: 'engineers',
+                label: '1. للمهندسين: المنهجية والبيانات الفنية',
+              },
+              {
+                id: 'licensing',
+                label: '2. إجراءات الربط والترخيص والشركات',
+              },
+              {
+                id: 'clients',
+                label: '3. للعملاء: دليل الأسعار والجودة المبسط',
+              },
+            ] as Array<{ id: ReferenceTabId; label: string }>
+          ).map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex-1 min-w-[200px] px-4 py-3 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === 'engineers' && (
+          <div className="space-y-8">
         {/* Section 1 Heading */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
@@ -508,13 +557,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               <div className="flex items-center gap-2 text-slate-900">
                 <Sun className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
                 <h3 className="font-display text-base sm:text-lg font-extrabold">
-                  4. بيانات الإشعاع الشمسي (<span dir="ltr" className="font-mono-num">Solar Irradiance Data</span>)
+                  4. متوسطات الإشعاع الشمسي (<span dir="ltr" className="font-mono-num">PVGIS 5.3 · GHI &amp; PSH</span>)
                 </h3>
               </div>
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                 متوسط الإشعاع الأفقي العالمي (<span dir="ltr" className="font-mono-num font-bold">GHI</span>) ومتوسط ساعات الذروة (
                 <span dir="ltr" className="font-mono-num font-bold">PSH</span>) المستندة إلى{' '}
-                <strong dir="ltr" className="font-mono-num text-slate-900">PVGIS 5.3</strong> (متوسط 10 سنوات):
+                <strong dir="ltr" className="font-mono-num text-slate-900">PVGIS 5.3</strong> (متوسط 10 سنوات) مع الملاحظات التصميمية لكل منطقة:
               </p>
             </div>
             <div className="text-xs text-slate-600 font-mono-num tabular-nums">
@@ -531,10 +580,11 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
                   <th className="py-3 px-4 font-extrabold">المحافظة</th>
                   <th className="py-3 px-4 font-extrabold whitespace-nowrap">
-                    الإشعاع السنوي (<span dir="ltr" className="font-mono-num">kWh/m²/year</span>)
+                    الإشعاع الأفقي العالمي <span dir="ltr" className="font-mono-num">GHI</span> (<span dir="ltr" className="font-mono-num">kWh/m²/سنوياً</span>)
                   </th>
-                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">متوسط PSH (ساعات/يوم)</th>
+                  <th className="py-3 px-4 font-extrabold whitespace-nowrap">متوسط ساعات الذروة PSH (ساعة/يوم)</th>
                   <th className="py-3 px-4 font-extrabold whitespace-nowrap">التصنيف الإشعاعي</th>
+                  <th className="py-3 px-4 font-extrabold">ملاحظات تصميمية</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-slate-700">
@@ -546,6 +596,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                     pshRange: '5.9 - 6.0',
                     ratingAr: 'ممتاز جداً',
                     ratingTone: 'text-emerald-800',
+                    designNoteAr: 'أعلى إشعاع، يتطلب مراعاة التآكل بسبب الرطوبة.',
                   },
                   {
                     id: 'maan',
@@ -554,6 +605,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                     pshRange: '5.6 - 5.7',
                     ratingAr: 'ممتاز',
                     ratingTone: 'text-emerald-700',
+                    designNoteAr: 'إشعاع ممتاز، درجات حرارة صيفية عالية (تأثير على PR).',
                   },
                   {
                     id: 'tafilah',
@@ -562,6 +614,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                     pshRange: '5.5',
                     ratingAr: 'جيد جداً',
                     ratingTone: 'text-amber-800',
+                    designNoteAr: 'ظروف مثالية للأنظمة الكبيرة.',
                   },
                   {
                     id: 'amman',
@@ -570,6 +623,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                     pshRange: '5.2 - 5.3',
                     ratingAr: 'جيد',
                     ratingTone: 'text-slate-800',
+                    designNoteAr: 'غبار متوسط، يتطلب جدولة تنظيف دورية.',
                   },
                   {
                     id: 'irbid',
@@ -578,6 +632,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                     pshRange: '5.1 - 5.2',
                     ratingAr: 'جيد',
                     ratingTone: 'text-slate-800',
+                    designNoteAr: 'أمطار شتوية أعلى (تنظيف طبيعي)، إشعاع أقل قليلاً.',
                   },
                 ].map((row) => {
                   const isActiveRow = result.governorate.id === row.id;
@@ -604,6 +659,9 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                       </td>
                       <td className={`py-3 px-4 font-extrabold whitespace-nowrap ${row.ratingTone}`}>
                         {row.ratingAr}
+                      </td>
+                      <td className="py-3 px-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        {row.designNoteAr}
                       </td>
                     </tr>
                   );
@@ -671,10 +729,9 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           <div className="border-b border-slate-200 pb-2">
             <span className="text-xs font-extrabold text-amber-700">القسم الثالث · مرجع تقني وتجاري</span>
             <h2 className="font-display text-xl font-extrabold text-slate-900">
-              دليل السوق الأردني والمعدات المعتمدة (مؤشر Q4 2026 · Tier 1 · Datasheet)
+              3. مواصفات المعدات المعتمدة والحد الأدنى للمواصفات الفنية (Minimum Technical Specs)
             </h2>
           </div>
-          <JordanMarketGuideSection />
           <EquipmentSpecsAndProtection
             systemSizeKwp={result.systemSizeKwp}
             panelCount={result.panelCount}
@@ -686,27 +743,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
             architecture={result.systemArchitecture}
             shadingLossPct={result.shadingLossPct}
           />
-        </div>
-
-        {/* إجراءات الربط والترخيص في الأردن (دليل إجرائي) */}
-        <div className="pt-2 space-y-4">
-          <div className="border-b border-slate-200 pb-2">
-            <span className="text-xs font-extrabold text-amber-700">القسم الرابع · دليل إجرائي</span>
-            <h2 className="font-display text-xl font-extrabold text-slate-900">
-              إجراءات الربط والترخيص في الأردن واشتراطات الشركات الثلاث (JEPCO · IDECO · EDCO)
-            </h2>
-          </div>
-          <JordanLicensingProcedureSection selectedUtilityId={result.utility.id} />
-          <UtilityConstraintsComparison
-            selectedUtilityId={result.utility.id}
-            systemSizeKwp={result.systemSizeKwp}
-          />
+          <JordanMarketGuideSection />
         </div>
 
         {/* القسم الخامس: تحليل الجدوى الاقتصادية المتقدم */}
         <div className="pt-2 space-y-4">
           <div className="border-b border-slate-200 pb-2">
-            <span className="text-xs font-extrabold text-amber-700">القسم الخامس</span>
+            <span className="text-xs font-extrabold text-amber-700">القسم الرابع · الجدوى والحساسية</span>
             <h2 className="font-display text-xl font-extrabold text-slate-900">
               منهجية وتحليل الجدوى الاقتصادية المتقدم (EMRC · IRR · NPV · الحساسية)
             </h2>
@@ -731,21 +774,49 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
             performanceRatio={result.performanceRatio}
           />
         </div>
-
-        {/* القسم السادس: الاعتبارات البيئية والموقعية */}
-        <div className="pt-2 space-y-4">
-          <div className="border-b border-slate-200 pb-2">
-            <span className="text-xs font-extrabold text-amber-700">القسم السادس</span>
-            <h2 className="font-display text-xl font-extrabold text-slate-900">
-              الاعتبارات البيئية والموقعية والدراسات المطلوبة
-            </h2>
           </div>
-          <SiteEnvironmentalChecklist
-            requiredAreaM2={result.requiredAreaM2}
-            panelCount={result.panelCount}
-            shadingLossPct={result.shadingLossPct}
-          />
-        </div>
+        )}
+
+        {activeTab === 'licensing' && (
+          <div className="space-y-8">
+            {/* إجراءات الربط والترخيص في الأردن */}
+            <div className="space-y-4">
+              <div className="border-b border-slate-200 pb-2">
+                <span className="text-xs font-extrabold text-amber-700">دليل إجرائي وتنظيمي · EMRC</span>
+                <h2 className="font-display text-xl font-extrabold text-slate-900">
+                  4. اشتراطات ودليل الربط على الشبكة مع (JEPCO · IDECO · EDCO)
+                </h2>
+              </div>
+              <JordanLicensingProcedureSection selectedUtilityId={result.utility.id} />
+              <UtilityConstraintsComparison
+                selectedUtilityId={result.utility.id}
+                systemSizeKwp={result.systemSizeKwp}
+              />
+            </div>
+
+            {/* الاعتبارات البيئية والموقعية */}
+            <div className="space-y-4">
+              <div className="border-b border-slate-200 pb-2">
+                <span className="text-xs font-extrabold text-amber-700">الدراسة الموقعية والصيانة</span>
+                <h2 className="font-display text-xl font-extrabold text-slate-900">
+                  الاعتبارات البيئية والموقعية وخطة الصيانة الدورية
+                </h2>
+              </div>
+              <SiteEnvironmentalChecklist
+                requiredAreaM2={result.requiredAreaM2}
+                panelCount={result.panelCount}
+                shadingLossPct={result.shadingLossPct}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'clients' && (
+          <div className="space-y-8">
+            <HomeownerMarketGuideSection onOpenCalculator={onOpenCalculator} />
+            <JordanMarketGuideSection />
+          </div>
+        )}
 
         {/* 2. Comparison Table: بدون شمسي vs مع شمسي */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">

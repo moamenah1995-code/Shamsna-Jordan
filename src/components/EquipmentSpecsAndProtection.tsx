@@ -43,7 +43,7 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
         <div className="flex items-center gap-2">
           <Wrench className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
           <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-            المواصفات الفنية للمعدات المقترحة وأنظمة الحماية والسلامة
+            الحد الأدنى للمواصفات الفنية (Minimum Technical Specs) وأنظمة الحماية والسلامة
           </h3>
         </div>
         <span className="font-mono-num text-xs font-bold text-slate-600">
@@ -68,13 +68,13 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">النوع والتقنية:</span>
               <strong className="text-slate-900 text-left">
-                Mono-crystalline PERC Half-cut Cell / N-Type TOPCon
+                Mono-crystalline PERC Half-Cell / N-Type TOPCon
               </strong>
             </li>
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">القدرة والكفاءة:</span>
               <strong dir="ltr" className="font-mono-num text-emerald-700">
-                450W – 600W+ · 20% – 22% (مختار {panelWattage}W)
+                450W – 600W+ · ≥ 20.5% (مختار {panelWattage}W)
               </strong>
             </li>
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
