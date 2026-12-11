@@ -35,8 +35,7 @@ import {
   JordanLicensingProcedureSection,
   JordanMarketGuideSection,
 } from './JordanMarketAndLicensingGuide';
-import { GovernorateGhiPshComparisonChart } from './GovernorateGhiPshComparisonChart';
-import { TemperatureCoefficientSummerChart } from './TemperatureCoefficientSummerChart';
+import { JordanGovernoratesClimateCharts } from './JordanGovernoratesClimateCharts';
 import { HomeownerMarketGuideSection } from './HomeownerMarketGuideSection';
 import { AccordionCard } from './AccordionCard';
 
@@ -680,9 +679,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
         {/* TAB 2: Solar Irradiance, Thermal Charts & 12-Governorate PVGIS Table */}
         {activeTab === 'solar_data' && (
           <div className="space-y-6">
-            <GovernorateGhiPshComparisonChart selectedGovernorateId={result.governorate.id} />
-
-            <TemperatureCoefficientSummerChart
+            <JordanGovernoratesClimateCharts
               selectedGovernorateId={result.governorate.id}
               activeTempCoeffPctPerC={result.engineeringAssumptions.panelTempCoeffPmaxPctPerC}
             />

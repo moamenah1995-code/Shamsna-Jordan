@@ -139,10 +139,10 @@ export const Footer: React.FC<FooterProps> = ({
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="font-display text-xl font-extrabold text-white hover:text-amber-400 transition-colors"
               >
-                شمسنا الأردن — منصة الجدوى الشمسية
+                شمسنا الأردن
               </Link>
               <p className="text-xs text-amber-400 font-semibold">
-                تقديرات هندسية ومالية عالية الدقة لأنظمة الطاقة المتجددة
+                هندسة وحسابات الطاقة الشمسية في الأردن
               </p>
             </div>
           </div>

@@ -164,7 +164,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     شمسنا الأردن
                   </h1>
                   <p className="text-xs sm:text-sm font-semibold text-amber-700 mt-0.5">
-                    منصة هندسة الطاقة الشمسية ودراسات الجدوى في الأردن
+                    هندسة وحسابات الطاقة الشمسية في الأردن
                   </p>
                 </div>
               </div>

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Sun } from 'lucide-react';
 
-export const BRAND_LOGO_SRC = '/assets/aistudio/image_dc92092b.png';
+export const BRAND_LOGO_SRC =
+  '/assets/aistudio/4dd510bb-ec2c-45f9-9607-e979d8dc583b_e3e71a70.webp';
 
 interface BrandLogoProps {
   /**
-   * - `icon`: Crops cleanly onto the 7-pointed Jordanian solar star for compact UI slots (e.g. Navbar).
+   * - `icon`: Crops cleanly onto the Jordanian solar map emblem for compact UI slots (e.g. Navbar).
    * - `seal`: Shows the full square emblem with subtle light framing (e.g. Footer, PDF reports, Hero badge).
-   * - `full`: High-clarity full showcase emblem with clean white card framing.
+   * - `full`: High-clarity full showcase emblem with clean card framing.
    */
   variant?: 'icon' | 'seal' | 'full';
   sizeClass?: string;
@@ -19,7 +20,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'icon',
   sizeClass = 'w-9 h-9',
   className = '',
-  alt = 'شعار شمسنا الأردن — منصة هندسة الطاقة الشمسية',
+  alt = 'شعار شمسنا الأردن — هندسة وحسابات الطاقة الشمسية في الأردن',
 }) => {
   const [hasError, setHasError] = useState(false);
 
@@ -36,15 +37,15 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const imageClasses =
     variant === 'icon'
-      ? 'w-full h-full object-cover object-[50%_35%] scale-[1.38]'
+      ? 'w-full h-full object-cover object-[50%_36%] scale-[1.58]'
       : 'w-full h-full object-contain';
 
   const frameClasses =
     variant === 'full'
-      ? 'bg-white border border-slate-200 rounded-2xl p-1.5'
+      ? 'bg-[#fafaf8] border border-slate-200 rounded-2xl p-1.5'
       : variant === 'seal'
-        ? 'bg-white border border-amber-300/80 rounded-xl p-1'
-        : 'bg-white border border-amber-300/70 rounded-xl';
+        ? 'bg-[#fafaf8] border border-amber-300/80 rounded-xl p-1'
+        : 'bg-[#fafaf8] border border-amber-300/70 rounded-xl';
 
   return (
     <span

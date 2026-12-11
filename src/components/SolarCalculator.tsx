@@ -69,6 +69,12 @@ const SolarMaintenanceSchedule = lazy(() =>
 const SolarBosComponentsGuide = lazy(() =>
   import('./SolarBosComponentsGuide').then((m) => ({ default: m.SolarBosComponentsGuide }))
 );
+const JordanGovernoratesClimateCharts = lazy(() =>
+  import('./JordanGovernoratesClimateCharts').then((m) => ({
+    default: m.JordanGovernoratesClimateCharts,
+  }))
+);
+import { AccordionCard } from './AccordionCard';
 import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart';
 import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
 import { SolarPdfReport } from './SolarPdfReport';
@@ -2524,6 +2530,31 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     </div>
                   )}
                 </div>
+                )}
+
+                {calcMode === 'engineer' && (
+                  <AccordionCard
+                    defaultOpen={false}
+                    icon={<Sun className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+                    title="مقارنة الإشعاع (GHI)، ساعات الذروة (PSH)، ومعامل الحرارة للمحافظات الـ 12"
+                    subtitle="رسوم بيانية تفاعلية لمقارنة المحافظة المختارة بباقي محافظات المملكة وتأثير حرارة الصيف"
+                    meta={`${result.governorate.nameAr} · ${formatNumber(result.governorate.psh, 1)} PSH`}
+                    contentClassName="p-4 sm:p-5"
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="py-10 text-center text-xs text-slate-500">
+                          جاري تحميل الرسوم البيانية التفاعلية...
+                        </div>
+                      }
+                    >
+                      <JordanGovernoratesClimateCharts
+                        selectedGovernorateId={input.governorateId}
+                        activeTempCoeffPctPerC={result.engineeringAssumptions.panelTempCoeffPmaxPctPerC}
+                        onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
+                      />
+                    </Suspense>
+                  </AccordionCard>
                 )}
 
                 {/* Always-Visible Side-by-Side Comparison: On-Grid vs Hybrid */}

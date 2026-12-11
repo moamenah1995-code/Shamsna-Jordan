@@ -8,7 +8,7 @@ import {
 import { PvgisGovernorateIrradianceTable } from './PvgisGovernorateIrradianceTable';
 import { UtilityConstraintsComparison } from './UtilityConstraintsComparison';
 import { JordanLicensingProcedureSection } from './JordanMarketAndLicensingGuide';
-import { GovernorateGhiPshComparisonChart } from './GovernorateGhiPshComparisonChart';
+import { JordanGovernoratesClimateCharts } from './JordanGovernoratesClimateCharts';
 
 type DistributionTabId = 'utilities' | 'licensing' | 'governorates';
 
@@ -199,7 +199,16 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
               </div>
             </div>
 
-            <GovernorateGhiPshComparisonChart selectedGovernorateId={selectedGovernorateId} />
+            <JordanGovernoratesClimateCharts
+              selectedGovernorateId={selectedGovernorateId}
+              onSelectGovernorate={(govId) => {
+                if (onNavigateSeoPath) {
+                  onNavigateSeoPath(`/solar/${govId}`);
+                } else {
+                  onSelectGovernorate(govId);
+                }
+              }}
+            />
 
             <PvgisGovernorateIrradianceTable
               selectedGovernorateId={selectedGovernorateId}

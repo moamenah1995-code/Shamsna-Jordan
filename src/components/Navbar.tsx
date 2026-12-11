@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, CheckCircle2, FileText } from 'lucide-react';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
 import { BrandLogo } from './BrandLogo';
 
@@ -50,6 +51,18 @@ export const Navbar: React.FC<NavbarProps> = ({
     isEngineerTrackQuery;
   const isVisitorServicesRoot = isVisitorTrackQuery || currentPath === '/sections';
   const isQuoteRoute = currentPath === '/quote';
+  const [clickBurst, setClickBurst] = useState(false);
+
+  useEffect(() => {
+    if (!clickBurst) return;
+    const timer = window.setTimeout(() => setClickBurst(false), 320);
+    return () => window.clearTimeout(timer);
+  }, [clickBurst]);
+
+  const handleQuoteCtaClick = () => {
+    setClickBurst(true);
+    onOpenQuotePage();
+  };
 
   const navLinkClass = (active: boolean) =>
     `hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
@@ -141,18 +154,67 @@ export const Navbar: React.FC<NavbarProps> = ({
           </a>
         </nav>
 
-        {/* Zone 3: 1 primary action */}
-        <div className="flex items-center shrink-0">
+        {/* Zone 3: 1 primary action with high-conversion kinetic micro-interactions */}
+        <div className="relative inline-flex items-center shrink-0 group/cta">
+          {!isQuoteRoute && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-1 rounded-xl bg-gradient-to-l from-amber-400/40 via-amber-500/20 to-amber-300/40 blur-md cta-halo-layer group-hover/cta:opacity-90 transition-opacity duration-200"
+            />
+          )}
           <button
             type="button"
-            onClick={onOpenQuotePage}
-            className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+            onClick={handleQuoteCtaClick}
+            className={`relative inline-flex items-center justify-center gap-2 min-h-[40px] px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold rounded-xl overflow-hidden whitespace-nowrap shrink-0 cursor-pointer border transition-[transform,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
               isQuoteRoute
-                ? 'bg-amber-400 text-slate-950 font-extrabold'
-                : 'text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.98]'
-            }`}
+                ? 'bg-amber-400 text-slate-950 font-extrabold border-amber-500 shadow-[0_6px_18px_-3px_rgba(245,158,11,0.48)] hover:bg-amber-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]'
+                : 'text-white bg-slate-900 border-amber-400/45 shadow-[0_4px_14px_-3px_rgba(15,23,42,0.45),0_2px_10px_-2px_rgba(245,158,11,0.28)] hover:bg-slate-950 hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-4px_rgba(245,158,11,0.44)] active:translate-y-0 active:scale-[0.97]'
+            } ${clickBurst ? 'ring-2 ring-amber-400/75 ring-offset-2 ring-offset-white' : ''}`}
           >
-            طلب عروض أسعار
+            {/* Ambient hover solar glow */}
+            {!isQuoteRoute && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-l from-amber-400/20 via-amber-300/5 to-transparent opacity-0 group-hover/cta:opacity-100 transition-opacity duration-200"
+              />
+            )}
+
+            {/* Periodic automatic solar sheen sweep */}
+            {!isQuoteRoute && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-amber-200/35 to-transparent cta-sheen-layer group-hover/cta:opacity-0"
+              />
+            )}
+
+            {/* Immediate interactive hover beam sweep */}
+            {!isQuoteRoute && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-12 -translate-x-[180%] skew-x-[-22deg] bg-gradient-to-r from-transparent via-amber-100/30 to-transparent group-hover/cta:translate-x-[280%] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              />
+            )}
+
+            {isQuoteRoute ? (
+              <CheckCircle2
+                className="relative z-10 w-4 h-4 text-slate-950 shrink-0 transition-transform duration-200 group-hover/cta:scale-110"
+                aria-hidden="true"
+              />
+            ) : (
+              <FileText
+                className="relative z-10 w-4 h-4 text-amber-400 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/cta:-rotate-6 group-hover/cta:scale-110"
+                aria-hidden="true"
+              />
+            )}
+
+            <span className="relative z-10">طلب عروض أسعار</span>
+
+            {!isQuoteRoute && (
+              <ArrowLeft
+                className="relative z-10 w-3.5 h-3.5 text-amber-300 opacity-85 shrink-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/cta:-translate-x-1 group-hover/cta:opacity-100 group-hover/cta:text-amber-200"
+                aria-hidden="true"
+              />
+            )}
           </button>
         </div>
       </div>

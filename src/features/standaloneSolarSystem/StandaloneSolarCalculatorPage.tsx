@@ -51,6 +51,7 @@ import { ShadingMapper } from '../../components/ShadingMapper';
 import { EngineeringEquationsBreakdown } from '../../components/EngineeringEquationsBreakdown';
 import { EngineeringDesignAssumptions } from '../../components/EngineeringDesignAssumptions';
 import { PvgisGovernorateIrradianceTable } from '../../components/PvgisGovernorateIrradianceTable';
+import { JordanGovernoratesClimateCharts } from '../../components/JordanGovernoratesClimateCharts';
 import { TariffMethodologySection } from '../../components/TariffMethodologySection';
 import { EquipmentSpecsAndProtection } from '../../components/EquipmentSpecsAndProtection';
 import { SensitivityAnalysisMatrix } from '../../components/SensitivityAnalysisMatrix';
@@ -1071,6 +1072,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   governorateNameAr={result.governorate.nameAr}
                   assumptions={result.engineeringAssumptions}
                   onChangeAssumptions={(patch) => updateInput(patch)}
+                />
+
+                <JordanGovernoratesClimateCharts
+                  selectedGovernorateId={result.governorate.id}
+                  activeTempCoeffPctPerC={result.engineeringAssumptions.panelTempCoeffPmaxPctPerC}
+                  onSelectGovernorate={(govId) => updateInput({ governorateId: govId })}
                 />
 
                 <PvgisGovernorateIrradianceTable
