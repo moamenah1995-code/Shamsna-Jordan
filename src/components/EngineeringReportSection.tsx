@@ -173,7 +173,7 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent pointer-events-none" />
               <div className="absolute bottom-3 right-4 left-4 flex items-center justify-between text-white text-xs">
                 <span>نموذج تقرير {result.governorate.nameAr} — {result.utility.shortName}</span>
-                <span className="font-mono-num">7 صفحات هندسية A4</span>
+                <span className="font-mono-num">8 صفحات هندسية A4</span>
               </div>
             </div>
 

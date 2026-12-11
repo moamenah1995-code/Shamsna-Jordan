@@ -12,7 +12,10 @@ import {
   SolarMarketPriceIndex,
   getActiveSolarMarketIndex,
 } from '../../data/marketPriceIndex';
-import type { RoofGridBlock } from '../../utils/solarShadingSimulation';
+import type {
+  RoofGridBlock,
+  ShadingSimulationUserState,
+} from '../../utils/solarShadingSimulation';
 import {
   EngineeringAssumptionsResult,
   computeEngineeringAssumptions,
@@ -43,6 +46,7 @@ export interface StandaloneCalculatorInput {
   hasPartialShading?: boolean;
   shadingLossPct?: number;
   gridBlocks?: RoofGridBlock[];
+  shadingSimConfig?: ShadingSimulationUserState;
   daytimeHeaterOrPump?: boolean;
   waterHeaterType?: 'solar_heater' | 'electric_heater';
 }

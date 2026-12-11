@@ -14,6 +14,8 @@ import {
   formatNumber,
 } from '../utils/calculatorEngine';
 import { generateSolarMaintenancePlan } from '../utils/maintenanceSchedule';
+import { buildShadingReportData } from '../utils/shadingReportExport';
+import { ShadingAnalysisReportSection } from './ShadingAnalysisReportSection';
 
 export interface SolarPdfReportProps {
   input?: CalculatorInput;
@@ -88,6 +90,17 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
     batteryKwh: result.batteryKwh,
   };
   const maintenancePlan = generateSolarMaintenancePlan(resolvedInput, result, 'standard');
+  const shadingData = buildShadingReportData({
+    latitudeDeg: result.governorate.lat,
+    optimalTiltDeg: result.governorate.optimalTiltDeg,
+    mountingType: resolvedInput.mountingType,
+    requiredAreaM2: result.requiredAreaM2,
+    panelCount: result.panelCount,
+    panelWattage: result.panelWattage,
+    azimuthDeg: result.azimuthDeg,
+    tiltDeg: result.tiltDeg,
+    shadingSimConfig: resolvedInput.shadingSimConfig,
+  });
 
   const handleDownloadPdf = async () => {
     if (!reportRef.current || isGenerating) return;
@@ -678,6 +691,19 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           الالتزام بهذا الجدول يحمي نحو {maintenancePlan.protectedYieldPct}% من الإنتاج السنوي (~{formatJod(maintenancePlan.protectedKwhPerYear)} kWh / {formatJod(maintenancePlan.protectedJodPerYear)} د.أ سنوياً).
         </div>
       </div>
+
+      {/* 4.5 ملحق تحليل الظلال ثلاثي الأبعاد والفواقد الفصلية */}
+      <ShadingAnalysisReportSection
+        mode="compact_inline"
+        governorateNameAr={resolvedGovLabel}
+        systemSizeKwp={result.systemSizeKwp}
+        annualGenerationKwh={result.annualGenerationKwh}
+        effectiveTariffJod={result.effectiveTariffJodPerKwh}
+        config={shadingData.config}
+        snapshot={shadingData.snapshot}
+        season={shadingData.season}
+        solarHour={shadingData.solarHour}
+      />
 
       {/* 5. تذييل هندسي وختم المنصة الرسمي */}
       <div

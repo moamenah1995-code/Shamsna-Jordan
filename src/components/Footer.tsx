@@ -377,6 +377,20 @@ export const Footer: React.FC<FooterProps> = ({
                   الحاسبة المتطورة
                 </Link>
                 <Link
+                  to="/battery-calculator"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('battery-calculator');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  حاسبة بطاريات الليثيوم
+                </Link>
+                <Link
                   to="/methodology?tab=equations"
                   onClick={(e) => {
                     if (onNavigateServiceSection) {
@@ -434,7 +448,7 @@ export const Footer: React.FC<FooterProps> = ({
         <div className="lg:col-span-3 space-y-3">
           <div className="bg-slate-800/80 border border-emerald-500/35 rounded-2xl p-5 space-y-3.5">
             <div className="text-[11px] font-bold text-emerald-400">
-              تقرير هندسي مجاني 100% (7 صفحات)
+              تقرير هندسي مجاني 100% (8 صفحات)
             </div>
             <h3 className="font-display text-base font-extrabold text-white leading-snug">
               احصل على دراسة الجدوى الكاملة PDF

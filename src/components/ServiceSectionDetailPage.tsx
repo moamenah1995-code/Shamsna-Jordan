@@ -31,6 +31,11 @@ const SolarBosComponentsGuide = lazy(() =>
 const MethodologyPage = lazy(() =>
   import('./MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
 );
+const BatterySizingCalculatorPage = lazy(() =>
+  import('./BatterySizingCalculatorPage').then((m) => ({
+    default: m.BatterySizingCalculatorPage,
+  }))
+);
 
 interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
@@ -195,6 +200,17 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         {serviceId === 'pro-calculator' && (
           <Suspense fallback={<SectionFallback />}>
             <StandaloneSolarCalculatorPage onBackHome={() => onBackToServices('engineer')} />
+          </Suspense>
+        )}
+
+        {serviceId === 'battery-calculator' && (
+          <Suspense fallback={<SectionFallback />}>
+            <BatterySizingCalculatorPage
+              initialGovernorateId={input.governorateId}
+              onBackHome={() => onBackToServices('engineer')}
+              onOpenProCalculator={() => onSelectService('pro-calculator')}
+              onOpenQuotePage={() => onNavigateSeoPath('/quote')}
+            />
           </Suspense>
         )}
 

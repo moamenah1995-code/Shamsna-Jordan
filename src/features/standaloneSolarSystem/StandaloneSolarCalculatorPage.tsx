@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
@@ -16,6 +16,7 @@ import {
 import {
   ArrowRight,
   BatteryCharging,
+  Box,
   Building2,
   Calculator,
   CheckCircle2,
@@ -57,6 +58,14 @@ import { EquipmentSpecsAndProtection } from '../../components/EquipmentSpecsAndP
 import { SensitivityAnalysisMatrix } from '../../components/SensitivityAnalysisMatrix';
 import { UtilityConstraintsComparison } from '../../components/UtilityConstraintsComparison';
 import { SiteEnvironmentalChecklist } from '../../components/SiteEnvironmentalChecklist';
+import { ShadingAnalysisReportSection } from '../../components/ShadingAnalysisReportSection';
+import { buildShadingReportData } from '../../utils/shadingReportExport';
+
+const RoofShadingSimulator = lazy(() =>
+  import('../../components/RoofShadingSimulator').then((m) => ({
+    default: m.RoofShadingSimulator,
+  }))
+);
 
 interface StandaloneSolarCalculatorPageProps {
   onBackHome?: () => void;
@@ -93,6 +102,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
     waterHeaterType: 'solar_heater',
   });
   const [showGridMapper, setShowGridMapper] = useState(false);
+  const [show3dSimulator, setShow3dSimulator] = useState(false);
   const [gridRoofSize, setGridRoofSize] = useState({ widthM: 14, depthM: 12 });
 
   const [showReportPreview, setShowReportPreview] = useState(false);
@@ -101,6 +111,32 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
   const reportContainerRef = useRef<HTMLDivElement | null>(null);
 
   const result = useMemo(() => calculateStandaloneSolarFeasibility(input), [input]);
+
+  const shadingReportData = useMemo(
+    () =>
+      buildShadingReportData({
+        latitudeDeg: result.governorate.lat,
+        optimalTiltDeg: result.governorate.optimalTiltDeg,
+        mountingType: input.mountingType === 'elevated_canopy' ? 'elevated' : 'rooftop',
+        requiredAreaM2: result.requiredAreaM2,
+        panelCount: result.panelCount,
+        panelWattage: input.panelWattage,
+        azimuthDeg: input.azimuthDeg,
+        tiltDeg: input.tiltDeg,
+        shadingSimConfig: input.shadingSimConfig,
+      }),
+    [
+      result.governorate.lat,
+      result.governorate.optimalTiltDeg,
+      input.mountingType,
+      result.requiredAreaM2,
+      result.panelCount,
+      input.panelWattage,
+      input.azimuthDeg,
+      input.tiltDeg,
+      input.shadingSimConfig,
+    ]
+  );
 
   const updateInput = (patch: Partial<StandaloneCalculatorInput>) => {
     setInput((prev) => ({ ...prev, ...patch }));
@@ -190,6 +226,14 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              to="/battery-calculator"
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <BatteryCharging className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+              <span>حاسبة البطاريات المستقلة (LiFePO4)</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setShowReportPreview((p) => !p)}
@@ -704,18 +748,34 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowGridMapper((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-800 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
-                    >
-                      <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        {showGridMapper
-                          ? 'إخفاء راسم الظلال الشبكي'
-                          : 'فتح راسم الظلال (خزانات، درج، أبنية مجاورة)'}
-                      </span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShow3dSimulator((prev) => !prev)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors cursor-pointer ${
+                          show3dSimulator
+                            ? 'bg-slate-900 text-amber-300 border-slate-900'
+                            : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                        }`}
+                      >
+                        <Box className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {show3dSimulator ? 'إخفاء محاكي الظلال 3D' : 'محاكي الظلال 3D وقبة الشمس'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowGridMapper((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-800 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {showGridMapper
+                            ? 'إخفاء الراسم الشبكي'
+                            : 'راسم الشبكة السريع'}
+                        </span>
+                      </button>
+                    </div>
                     {result.shadingLossPct > 0 && (
                       <span className="font-mono-num text-[11px] font-bold text-amber-800">
                         فاقد مرجّح: {result.shadingLossPct}%
@@ -1145,6 +1205,69 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               </div>
             </div>
 
+            {/* Advanced 3D Sun-Path & Shading Simulator */}
+            {show3dSimulator && (
+              <Suspense
+                fallback={
+                  <div className="bg-slate-950 text-white rounded-2xl p-8 flex items-center justify-center gap-3 border border-slate-800">
+                    <Loader2 className="w-5 h-5 animate-spin text-amber-400" aria-hidden="true" />
+                    <span className="text-sm font-bold">
+                      جاري تشغيل محاكي الظلال ثلاثي الأبعاد وقبة الشمس...
+                    </span>
+                  </div>
+                }
+              >
+                <RoofShadingSimulator
+                  compactHeader
+                  input={{
+                    mountingType:
+                      input.mountingType === 'elevated_canopy' ? 'elevated' : 'rooftop',
+                    azimuthDeg: input.azimuthDeg,
+                    tiltDeg: input.tiltDeg,
+                    shadingLossPct: input.shadingLossPct,
+                    hasPartialShading: input.hasPartialShading,
+                    availableRoofAreaM2: gridRoofSize.widthM * gridRoofSize.depthM,
+                    shadingSimConfig: input.shadingSimConfig,
+                  }}
+                  result={{
+                    governorate: {
+                      nameAr: result.governorate.nameAr,
+                      lat: result.governorate.lat,
+                      optimalTiltDeg: result.governorate.optimalTiltDeg,
+                    },
+                    requiredAreaM2: result.requiredAreaM2,
+                    panelCount: result.panelCount,
+                    panelWattage: input.panelWattage,
+                    systemSizeKwp: result.systemSizeKwp,
+                    annualGenerationKwh: result.annualGenerationKwh,
+                    performanceRatio: result.performanceRatio,
+                    effectiveTariffJod: result.effectiveTariffRateJod,
+                    thermalPrBreakdown: {
+                      baseSystemPrPct: result.engineeringAssumptions.cleanNominalPrPct,
+                    },
+                  }}
+                  onChangeInput={(patch) => {
+                    const next: Partial<StandaloneCalculatorInput> = {};
+                    if (patch.mountingType !== undefined) {
+                      next.mountingType =
+                        patch.mountingType === 'elevated'
+                          ? 'elevated_canopy'
+                          : 'concrete_rooftop';
+                    }
+                    if (patch.azimuthDeg !== undefined) next.azimuthDeg = patch.azimuthDeg;
+                    if (patch.tiltDeg !== undefined) next.tiltDeg = patch.tiltDeg;
+                    if (patch.shadingLossPct !== undefined)
+                      next.shadingLossPct = patch.shadingLossPct;
+                    if (patch.hasPartialShading !== undefined)
+                      next.hasPartialShading = patch.hasPartialShading;
+                    if (patch.shadingSimConfig !== undefined)
+                      next.shadingSimConfig = patch.shadingSimConfig;
+                    updateInput(next);
+                  }}
+                />
+              </Suspense>
+            )}
+
             {/* Interactive ShadingMapper (Available Roof Grid & Weighted Shading Loss) */}
             {showGridMapper && (
               <ShadingMapper
@@ -1361,6 +1484,18 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               </div>
 
               <StandaloneEngineeringCard result={result} compactForPrint />
+
+              <ShadingAnalysisReportSection
+                mode="compact_inline"
+                governorateNameAr={result.governorate.nameAr}
+                systemSizeKwp={result.systemSizeKwp}
+                annualGenerationKwh={result.annualGenerationKwh}
+                effectiveTariffJod={result.effectiveTariffRateJod}
+                config={shadingReportData.config}
+                snapshot={shadingReportData.snapshot}
+                season={shadingReportData.season}
+                solarHour={shadingReportData.solarHour}
+              />
 
               {/* BOM & Hardware Specs Table (A4 Print Ready) */}
               <div className="border border-slate-200 rounded-xl overflow-hidden">

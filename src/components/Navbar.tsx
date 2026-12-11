@@ -44,6 +44,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isEngineerPortalActive =
     isEngineerRoute ||
     activeServiceId === 'pro-calculator' ||
+    activeServiceId === 'battery-calculator' ||
     isEngineerCalculatorQuery ||
     isEngineerMethodologyQuery ||
     activeServiceId === 'report' ||

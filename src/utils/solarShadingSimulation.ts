@@ -1,4 +1,4 @@
-export type SeasonProfileId = 'winter' | 'equinox' | 'summer';
+export type SeasonProfileId = 'winter' | 'spring' | 'summer' | 'autumn';
 export type CardinalDirection4 = 'south' | 'east' | 'west' | 'north';
 export type TankShape = 'cylinder' | 'rect';
 export type RoofBlockKind =
@@ -133,6 +133,28 @@ export interface HourlyShadingPoint {
   effectiveYieldPct: number;
 }
 
+export interface ShadingSourceAttribution {
+  source: 'tanks' | 'parapet' | 'bulkhead' | 'neighbors' | 'grid_blocks';
+  labelAr: string;
+  instantShadedPct: number;
+  annualWeightedLossPct: number;
+  sharePct: number;
+  maxWinterShadowM: number;
+}
+
+export interface SeasonalDetail {
+  season: SeasonProfileId;
+  labelAr: string;
+  shortAr: string;
+  dateHintAr: string;
+  noonAltitudeDeg: number;
+  shadowMultiplier: number;
+  geometricShadedPct: number;
+  electricalLossPct: number;
+  irradianceWeightPct: number;
+  daylightHours: number;
+}
+
 export interface ShadingSimulationSnapshot {
   solarPos: SolarPosition;
   arrayBounds: { x1: number; y1: number; x2: number; y2: number };
@@ -146,6 +168,9 @@ export interface ShadingSimulationSnapshot {
   instantEffectiveLossPct: number; // Electrical loss % with strings & bypass diodes
   annualWeightedShadingLossPct: number;
   seasonalLosses: Record<SeasonProfileId, number>;
+  seasonalDetails: SeasonalDetail[];
+  sourceBreakdown: ShadingSourceAttribution[];
+  clearWindowSummaryAr: string;
   hourlyProfile: HourlyShadingPoint[];
   winterNoonShadowRatio: number;
   recommendedTankClearanceM: number;
@@ -456,16 +481,65 @@ export function createPresetShadingState(presetId: ShadingPresetId): ShadingSimu
   return base;
 }
 
+export const SEASON_METADATA: Array<{
+  id: SeasonProfileId;
+  labelAr: string;
+  shortAr: string;
+  dateHintAr: string;
+  declinationDeg: number;
+  irradianceWeight: number;
+  daylightHours: number;
+}> = [
+  {
+    id: 'winter',
+    labelAr: 'الشتاء (21 كانون الأول)',
+    shortAr: 'الشتاء',
+    dateHintAr: 'الانقلاب الشتوي · أطول ظل',
+    declinationDeg: -23.44,
+    irradianceWeight: 0.18,
+    daylightHours: 10.1,
+  },
+  {
+    id: 'spring',
+    labelAr: 'الربيع (آذار / نيسان)',
+    shortAr: 'الربيع',
+    dateHintAr: 'اعتدال ربيعي',
+    declinationDeg: 4.2,
+    irradianceWeight: 0.27,
+    daylightHours: 12.4,
+  },
+  {
+    id: 'summer',
+    labelAr: 'الصيف (21 حزيران)',
+    shortAr: 'الصيف',
+    dateHintAr: 'الانقلاب الصيفي · أعلى شمس',
+    declinationDeg: 23.44,
+    irradianceWeight: 0.34,
+    daylightHours: 14.2,
+  },
+  {
+    id: 'autumn',
+    labelAr: 'الخريف (أيلول / تشرين)',
+    shortAr: 'الخريف',
+    dateHintAr: 'اعتدال خريفي',
+    declinationDeg: -3.2,
+    irradianceWeight: 0.21,
+    daylightHours: 11.8,
+  },
+];
+
 const SEASON_DECLINATION_DEG: Record<SeasonProfileId, number> = {
   winter: -23.44,
-  equinox: 0,
+  spring: 4.2,
   summer: 23.44,
+  autumn: -3.2,
 };
 
 const SEASON_WEIGHTS: Record<SeasonProfileId, number> = {
-  winter: 0.25,
-  equinox: 0.45,
-  summer: 0.3,
+  winter: 0.18,
+  spring: 0.27,
+  summer: 0.34,
+  autumn: 0.21,
 };
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -483,7 +557,8 @@ export function computeSolarPosition(
   solarHour: number
 ): SolarPosition {
   const latRad = latitudeDeg * DEG_TO_RAD;
-  const decRad = SEASON_DECLINATION_DEG[season] * DEG_TO_RAD;
+  const decDeg = SEASON_DECLINATION_DEG[season] ?? 0;
+  const decRad = decDeg * DEG_TO_RAD;
   const hourAngleDeg = (solarHour - 12) * 15;
   const hourRad = hourAngleDeg * DEG_TO_RAD;
 
@@ -668,7 +743,10 @@ function buildObstacleShadowShapes(
 ): CastShadowShape[] {
   if (!solarPos.isDaylight) return [];
 
-  const panelMountHeightM = config.mountingType === 'elevated' ? 2.1 : 0.35;
+  const tiltRad = Math.max(5, Math.min(45, config.panelTiltDeg || 25)) * DEG_TO_RAD;
+  const baseMountH = config.mountingType === 'elevated' ? 2.1 : 0.35;
+  const tiltEffectiveMidLift = config.mountingType === 'elevated' ? 0.22 : 0.35 * Math.sin(tiltRad);
+  const panelMountHeightM = baseMountH + tiltEffectiveMidLift;
   const shapes: CastShadowShape[] = [];
   const roofW = config.roofWidthM;
   const roofD = config.roofDepthM;
@@ -968,6 +1046,45 @@ function evaluateArrayShadingAtTime(
   };
 }
 
+function mapCastKindToSource(
+  kind: CastShadowShape['kind']
+): ShadingSourceAttribution['source'] {
+  if (kind === 'tank') return 'tanks';
+  if (kind === 'parapet') return 'parapet';
+  if (kind === 'bulkhead') return 'bulkhead';
+  if (kind === 'neighbor') return 'neighbors';
+  return 'grid_blocks';
+}
+
+const SOURCE_LABELS: Record<ShadingSourceAttribution['source'], string> = {
+  neighbors: 'الأبنية المجاورة',
+  tanks: 'خزانات المياه والسخانات',
+  bulkhead: 'بيت الدرج والمصعد',
+  parapet: 'التصوينة (ستارة السطح)',
+  grid_blocks: 'كتل الشبكة المرسومة',
+};
+
+function computeSourceShadedFraction(
+  panelCells: PanelCellSnapshot[],
+  castShadows: CastShadowShape[],
+  source: ShadingSourceAttribution['source']
+): number {
+  const sourceShadows = castShadows.filter((sh) => mapCastKindToSource(sh.kind) === source);
+  if (sourceShadows.length === 0 || panelCells.length === 0) return 0;
+
+  let shadedHits = 0;
+  const totalChecks = panelCells.length * 3;
+  for (const cell of panelCells) {
+    for (let s = 0; s < 3; s++) {
+      const pt = { x: cell.x + ((s + 0.5) / 3) * cell.w, y: cell.y + 0.5 * cell.h };
+      if (sourceShadows.some((shadow) => isPointInPolygon(pt, shadow.polygon))) {
+        shadedHits++;
+      }
+    }
+  }
+  return totalChecks > 0 ? shadedHits / totalChecks : 0;
+}
+
 export function runShadingSimulation(
   config: ShadingSimulationConfig,
   selectedSeason: SeasonProfileId,
@@ -990,15 +1107,45 @@ export function runShadingSimulation(
 
   const seasonalLosses: Record<SeasonProfileId, number> = {
     winter: 0,
-    equinox: 0,
+    spring: 0,
     summer: 0,
+    autumn: 0,
+  };
+  const seasonalGeometricPct: Record<SeasonProfileId, number> = {
+    winter: 0,
+    spring: 0,
+    summer: 0,
+    autumn: 0,
   };
 
   let hourlyProfile: HourlyShadingPoint[] = [];
 
-  (['winter', 'equinox', 'summer'] as SeasonProfileId[]).forEach((season) => {
+  const sourceList: ShadingSourceAttribution['source'][] = [
+    'neighbors',
+    'tanks',
+    'bulkhead',
+    'parapet',
+    'grid_blocks',
+  ];
+  const annualSourceWeightedSums: Record<ShadingSourceAttribution['source'], number> = {
+    neighbors: 0,
+    tanks: 0,
+    bulkhead: 0,
+    parapet: 0,
+    grid_blocks: 0,
+  };
+
+  (['winter', 'spring', 'summer', 'autumn'] as SeasonProfileId[]).forEach((season) => {
     let weightedLossSum = 0;
+    let weightedGeomSum = 0;
     let totalIrradianceWeight = 0;
+    const seasonSourceSum: Record<ShadingSourceAttribution['source'], number> = {
+      neighbors: 0,
+      tanks: 0,
+      bulkhead: 0,
+      parapet: 0,
+      grid_blocks: 0,
+    };
     const seasonPoints: HourlyShadingPoint[] = [];
 
     for (const h of hours) {
@@ -1010,7 +1157,13 @@ export function runShadingSimulation(
 
       if (irrWeight > 0.04) {
         weightedLossSum += irrWeight * (evalRes.effectiveLossPct / 100);
+        weightedGeomSum += irrWeight * (evalRes.shadedArrayPct / 100);
         totalIrradianceWeight += irrWeight;
+
+        for (const src of sourceList) {
+          const frac = computeSourceShadedFraction(evalRes.panelCells, evalRes.castShadows, src);
+          seasonSourceSum[src] += irrWeight * frac;
+        }
       }
 
       if (season === selectedSeason && Math.abs(h - Math.round(h)) < 0.01) {
@@ -1031,8 +1184,18 @@ export function runShadingSimulation(
 
     seasonalLosses[season] =
       totalIrradianceWeight > 0
-        ? Math.min(40, Math.round((weightedLossSum / totalIrradianceWeight) * 100))
+        ? Math.min(45, Number(((weightedLossSum / totalIrradianceWeight) * 100).toFixed(1)))
         : 0;
+    seasonalGeometricPct[season] =
+      totalIrradianceWeight > 0
+        ? Math.min(45, Number(((weightedGeomSum / totalIrradianceWeight) * 100).toFixed(1)))
+        : 0;
+
+    for (const src of sourceList) {
+      const seasonSrcFraction =
+        totalIrradianceWeight > 0 ? seasonSourceSum[src] / totalIrradianceWeight : 0;
+      annualSourceWeightedSums[src] += seasonSrcFraction * SEASON_WEIGHTS[season];
+    }
 
     if (season === selectedSeason) {
       hourlyProfile = seasonPoints;
@@ -1040,11 +1203,14 @@ export function runShadingSimulation(
   });
 
   const annualWeighted = Math.min(
-    40,
-    Math.round(
-      seasonalLosses.winter * SEASON_WEIGHTS.winter +
-        seasonalLosses.equinox * SEASON_WEIGHTS.equinox +
-        seasonalLosses.summer * SEASON_WEIGHTS.summer
+    45,
+    Number(
+      (
+        seasonalLosses.winter * SEASON_WEIGHTS.winter +
+        seasonalLosses.spring * SEASON_WEIGHTS.spring +
+        seasonalLosses.summer * SEASON_WEIGHTS.summer +
+        seasonalLosses.autumn * SEASON_WEIGHTS.autumn
+      ).toFixed(1)
     )
   );
 
@@ -1053,6 +1219,23 @@ export function runShadingSimulation(
   const winterNoonShadowRatio = Number(
     (1 / Math.tan(winterNoonElevDeg * DEG_TO_RAD)).toFixed(2)
   );
+
+  const seasonalDetails: SeasonalDetail[] = SEASON_METADATA.map((meta) => {
+    const noonPos = computeSolarPosition(config.latitudeDeg, meta.id, 12);
+    const noonAlt = Math.max(10, noonPos.altitudeDeg);
+    return {
+      season: meta.id,
+      labelAr: meta.labelAr,
+      shortAr: meta.shortAr,
+      dateHintAr: meta.dateHintAr,
+      noonAltitudeDeg: Number(noonAlt.toFixed(1)),
+      shadowMultiplier: Number((1 / Math.tan(noonAlt * DEG_TO_RAD)).toFixed(2)),
+      geometricShadedPct: seasonalGeometricPct[meta.id],
+      electricalLossPct: seasonalLosses[meta.id],
+      irradianceWeightPct: Math.round(meta.irradianceWeight * 100),
+      daylightHours: meta.daylightHours,
+    };
+  });
 
   const panelMountHeightM = config.mountingType === 'elevated' ? 2.1 : 0.35;
   const tallestTankM = config.tanks
@@ -1066,6 +1249,55 @@ export function runShadingSimulation(
     .filter((d) => config.neighbors[d].enabled)
     .reduce((acc, d) => Math.max(acc, config.neighbors[d].heightAboveRoofM), 4);
   const neighborEffH = Math.max(0, maxNeighborH - panelMountHeightM);
+  const parapetEffH = config.parapet.enabled
+    ? Math.max(0, config.parapet.heightM - panelMountHeightM)
+    : 0;
+  const gridBlockEffH = (config.gridBlocks ?? []).reduce(
+    (acc, b) => Math.max(acc, Math.max(0, b.heightM - panelMountHeightM)),
+    0
+  );
+
+  const maxShadowBySource: Record<ShadingSourceAttribution['source'], number> = {
+    neighbors: Number((neighborEffH * winterNoonShadowRatio).toFixed(1)),
+    tanks: Number((tankEffH * winterNoonShadowRatio).toFixed(1)),
+    bulkhead: Number((bulkheadEffH * winterNoonShadowRatio).toFixed(1)),
+    parapet: Number((parapetEffH * winterNoonShadowRatio).toFixed(1)),
+    grid_blocks: Number((gridBlockEffH * winterNoonShadowRatio).toFixed(1)),
+  };
+
+  const totalSourceRawSum = sourceList.reduce((acc, s) => acc + annualSourceWeightedSums[s], 0);
+  const sourceBreakdown: ShadingSourceAttribution[] = sourceList
+    .map((src) => {
+      const instantPct = Math.round(
+        computeSourceShadedFraction(currentEval.panelCells, currentEval.castShadows, src) * 100
+      );
+      const weightedShare =
+        totalSourceRawSum > 0.001
+          ? Math.round((annualSourceWeightedSums[src] / totalSourceRawSum) * 100)
+          : 0;
+      const estimatedLossPct =
+        totalSourceRawSum > 0.001
+          ? Number(((annualSourceWeightedSums[src] / totalSourceRawSum) * annualWeighted).toFixed(1))
+          : 0;
+      return {
+        source: src,
+        labelAr: SOURCE_LABELS[src],
+        instantShadedPct: instantPct,
+        annualWeightedLossPct: estimatedLossPct,
+        sharePct: weightedShare,
+        maxWinterShadowM: maxShadowBySource[src],
+      };
+    })
+    .filter((item) => item.sharePct > 0 || item.instantShadedPct > 0)
+    .sort((a, b) => b.sharePct - a.sharePct);
+
+  const clearHours = hourlyProfile.filter((pt) => pt.electricalLossPct <= 3 && pt.clearSkyWeight >= 20);
+  const clearWindowSummaryAr =
+    clearHours.length >= 2
+      ? `${clearHours[0].hourLabel} – ${clearHours[clearHours.length - 1].hourLabel} (${clearHours.length} ساعات صافية)`
+      : clearHours.length === 1
+        ? `${clearHours[0].hourLabel} فقط بدون تظليل`
+        : 'تظليل جزئي ممتد طوال ساعات الذروة';
 
   return {
     solarPos: currentPos,
@@ -1080,6 +1312,9 @@ export function runShadingSimulation(
     instantEffectiveLossPct: currentEval.effectiveLossPct,
     annualWeightedShadingLossPct: annualWeighted,
     seasonalLosses,
+    seasonalDetails,
+    sourceBreakdown,
+    clearWindowSummaryAr,
     hourlyProfile,
     winterNoonShadowRatio,
     recommendedTankClearanceM: Number((tankEffH * winterNoonShadowRatio).toFixed(1)),

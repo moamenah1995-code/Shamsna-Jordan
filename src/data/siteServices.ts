@@ -1,6 +1,7 @@
 export type SiteServiceId =
   | 'calculator'
   | 'pro-calculator'
+  | 'battery-calculator'
   | 'engineer'
   | 'bos-components'
   | 'report'
@@ -101,8 +102,20 @@ export const SITE_SERVICES: SiteServiceItem[] = [
     outcomeAr: 'تحليل الشرائح وأنماط التشغيل',
   },
   {
-    id: 'methodology',
+    id: 'battery-calculator',
     orderLabel: '07',
+    audienceTrack: 'engineer',
+    audienceLabelAr: 'للمهندسين والمختصين',
+    titleAr: 'حاسبة بطاريات الليثيوم (LiFePO4) للهجين والاستقلالية',
+    shortLabelAr: 'حاسبة بطاريات الليثيوم',
+    capabilitiesLineAr: 'تقدير kWh & Ah · تيار C-Rate · LV 51.2V vs HV 400V · محاكاة SoC 24 ساعة',
+    summaryAr:
+      'أداة مستقلة لتقدير سعة وطاقة بطاريات الليثيوم عبر جدول الأحمال ومعامل الإقلاع (Surge)، وفحص كابلات وقواطع DC وصمود الشتاء.',
+    outcomeAr: 'تحجيم حزمة البطاريات والعاكس وتقرير PDF',
+  },
+  {
+    id: 'methodology',
+    orderLabel: '08',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'المرجع الهندسي والمعادلات وبيانات PVGIS 5.3',
@@ -114,19 +127,19 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'report',
-    orderLabel: '08',
+    orderLabel: '09',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'التقارير الهندسية المفصلة A4 ومعايير QA/QC',
     shortLabelAr: 'التقارير الهندسية PDF',
-    capabilitiesLineAr: 'تقرير A4 (7 صفحات) · التدفقات لـ 25 سنة · قائمة الاستلام QA/QC',
+    capabilitiesLineAr: 'تقرير A4 (8 صفحات) · تحليل الظلال 3D · التدفقات لـ 25 سنة · قائمة الاستلام QA/QC',
     summaryAr:
       'معاينة وتحميل تقرير دراسة الجدوى الموثق بصيغة A4 مع تحليل الحساسية، مواصفات الحماية، وقوائم الفحص قبل استلام المشاريع.',
     outcomeAr: 'تقرير هندسي جاهز للاعتماد والتعاقد',
   },
   {
     id: 'news',
-    orderLabel: '09',
+    orderLabel: '10',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'نشرة أخبار وأبحاث الطاقة الشمسية',

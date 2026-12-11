@@ -76,7 +76,7 @@ export const ReportOrderModal: React.FC<ReportOrderModalProps> = ({
               تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              تقرير 7 صفحات A4 لنظام {formatNumber(result.systemSizeKwp, 1)} kWp في {result.governorate.nameAr}
+              تقرير 8 صفحات A4 لنظام {formatNumber(result.systemSizeKwp, 1)} kWp في {result.governorate.nameAr}
             </p>
           </div>
           <button

@@ -1,12 +1,16 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { toJpeg } from 'html-to-image';
+import { jsPDF } from 'jspdf';
 import {
   AlertTriangle,
   Building2,
   CheckCircle2,
   Compass,
+  Download,
   Droplets,
   Layers,
   LayoutGrid,
+  Loader2,
   Pause,
   Play,
   Plus,
@@ -16,12 +20,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import {
-  CalculatorInput,
-  FullSolarFeasibilityResult,
-  formatJod,
-  formatNumber,
-} from '../utils/calculatorEngine';
+import { formatJod, formatNumber } from '../utils/calculatorEngine';
 import {
   CardinalDirection4,
   RoofTankObstacle,
@@ -34,31 +33,67 @@ import {
   formatSolarHour,
   runShadingSimulation,
 } from '../utils/solarShadingSimulation';
+import {
+  renderProceduralSunPathSnapshot,
+  setLatestShading3dSnapshot,
+} from '../utils/shadingReportExport';
 
 import { ShadingMapper } from './ShadingMapper';
+import { SeasonalShadingAnalytics } from './SeasonalShadingAnalytics';
+import { ShadingAnalysisReportSection } from './ShadingAnalysisReportSection';
+import type { RoofShading3DViewportHandle } from './RoofShading3DViewport';
 
 const RoofShading3DViewport = lazy(() =>
   import('./RoofShading3DViewport').then((m) => ({ default: m.RoofShading3DViewport }))
 );
 
+export interface ShadingSimulatorInputAdapter {
+  mountingType: 'rooftop' | 'elevated';
+  azimuthDeg?: number;
+  tiltDeg?: number;
+  shadingLossPct?: number;
+  hasPartialShading?: boolean;
+  availableRoofAreaM2?: number | null;
+  shadingSimConfig?: ShadingSimulationUserState;
+}
+
+export interface ShadingSimulatorResultAdapter {
+  governorate: {
+    nameAr: string;
+    lat: number;
+    optimalTiltDeg: number;
+  };
+  requiredAreaM2: number;
+  panelCount: number;
+  panelWattage: number;
+  systemSizeKwp: number;
+  annualGenerationKwh: number;
+  performanceRatio: number;
+  effectiveTariffJod?: number;
+  thermalPrBreakdown: {
+    baseSystemPrPct: number;
+  };
+}
+
 interface RoofShadingSimulatorProps {
-  input: CalculatorInput;
-  result: FullSolarFeasibilityResult;
-  onChangeInput: (patch: Partial<CalculatorInput>) => void;
+  input: ShadingSimulatorInputAdapter;
+  result: ShadingSimulatorResultAdapter;
+  onChangeInput: (patch: Partial<ShadingSimulatorInputAdapter>) => void;
   compactHeader?: boolean;
 }
 
 type ViewMode = 'dual' | '2d' | '3d';
-type ControlDeckTab = 'grid_blocks' | 'tanks_roof' | 'neighbors_4' | 'strings_hourly';
+type ControlDeckTab = 'tanks_roof' | 'neighbors_4' | 'seasonal_analytics' | 'grid_blocks';
 type DragTarget =
   | { kind: 'tank'; id: string }
   | { kind: 'bulkhead' }
   | { kind: 'array'; startPointerX: number; startPointerY: number; startOffX: number; startOffY: number };
 
-const SEASON_LABELS: Array<{ id: SeasonProfileId; labelAr: string }> = [
-  { id: 'winter', labelAr: 'الشتاء (21 ديسمبر)' },
-  { id: 'equinox', labelAr: 'الاعتدال (مارس / سبتمبر)' },
-  { id: 'summer', labelAr: 'الصيف (21 يونيو)' },
+const SEASON_LABELS: Array<{ id: SeasonProfileId; labelAr: string; shortAr: string }> = [
+  { id: 'winter', labelAr: 'الشتاء (21 ك1)', shortAr: 'الشتاء' },
+  { id: 'spring', labelAr: 'الربيع (آذار/نيسان)', shortAr: 'الربيع' },
+  { id: 'summer', labelAr: 'الصيف (21 حزيران)', shortAr: 'الصيف' },
+  { id: 'autumn', labelAr: 'الخريف (أيلول/تشرين)', shortAr: 'الخريف' },
 ];
 
 const NEIGHBOR_DIRECTIONS: Array<{
@@ -82,10 +117,15 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
   const [solarHour, setSolarHour] = useState<number>(10.5);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('dual');
-  const [deckTab, setDeckTab] = useState<ControlDeckTab>('grid_blocks');
+  const [deckTab, setDeckTab] = useState<ControlDeckTab>('tanks_roof');
   const [dragTarget, setDragTarget] = useState<DragTarget | null>(null);
+  const [isExportingShadingPdf, setIsExportingShadingPdf] = useState(false);
+  const [exportSnapshotUrl, setExportSnapshotUrl] = useState<string | null>(null);
+  const [shadingPdfError, setShadingPdfError] = useState('');
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const viewport3DRef = useRef<RoofShading3DViewportHandle | null>(null);
+  const shadingPdfStageRef = useRef<HTMLDivElement | null>(null);
 
   const simState: ShadingSimulationUserState = useMemo(
     () => input.shadingSimConfig ?? createDefaultShadingState(),
@@ -142,10 +182,9 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
     [config, season, solarHour]
   );
 
-  // Auto-sync annual solar-weighted shading loss (with strings & bypass diodes) into calculator
+  // Auto-sync annual solar-weighted shading loss (all 5 obstacle sources + bypass diodes) into calculator
   useEffect(() => {
     if (
-      deckTab !== 'grid_blocks' &&
       simState.autoSync &&
       input.shadingLossPct !== snapshot.annualWeightedShadingLossPct
     ) {
@@ -155,7 +194,6 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
       });
     }
   }, [
-    deckTab,
     simState.autoSync,
     snapshot.annualWeightedShadingLossPct,
     input.shadingLossPct,
@@ -299,6 +337,76 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
 
   const isSynced = (input.shadingLossPct ?? 0) === snapshot.annualWeightedShadingLossPct;
 
+  const handleExportShadingPdf = async () => {
+    if (isExportingShadingPdf) return;
+    setShadingPdfError('');
+
+    const liveCapture = viewport3DRef.current?.captureSnapshot() ?? null;
+    const resolvedCapture =
+      liveCapture ?? renderProceduralSunPathSnapshot(config, snapshot, season, solarHour);
+
+    if (liveCapture) {
+      setLatestShading3dSnapshot({
+        dataUrl: liveCapture,
+        season,
+        solarHour,
+        capturedAt: Date.now(),
+      });
+    }
+    setExportSnapshotUrl(resolvedCapture);
+    setIsExportingShadingPdf(true);
+
+    try {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 420));
+
+      const stageEl = shadingPdfStageRef.current;
+      if (!stageEl) {
+        throw new Error('تعذر تجهيز صفحة تقرير الظلال للطباعة.');
+      }
+
+      const dataUrl = await toJpeg(stageEl, {
+        quality: 0.94,
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+        width: 794,
+        cacheBust: false,
+      });
+
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true,
+      });
+
+      const pageW = 210;
+      const pageH = 297;
+      const imgProps = pdf.getImageProperties(dataUrl);
+      const naturalH = (imgProps.height * pageW) / imgProps.width;
+      let renderW = pageW;
+      let renderH = naturalH;
+      let xOffset = 0;
+
+      if (naturalH > pageH) {
+        const ratio = pageH / naturalH;
+        renderH = pageH;
+        renderW = pageW * ratio;
+        xOffset = (pageW - renderW) / 2;
+      }
+
+      pdf.addImage(dataUrl, 'JPEG', xOffset, 0, renderW, renderH, undefined, 'FAST');
+      pdf.save(`shamsna-3d-shading-report-${result.governorate.nameAr}.pdf`);
+    } catch (err) {
+      console.error('3D Shading PDF export failed:', err);
+      setShadingPdfError('تعذر توليد ملف PDF لتقرير الظلال حالياً، يرجى المحاولة مرة أخرى.');
+    } finally {
+      setIsExportingShadingPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Header, Presets, KPI Strip & Auto-Sync Bar */}
@@ -396,6 +504,30 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
           </div>
         </div>
 
+        {/* Always-Visible 4-Season Shading Loss Bar */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {snapshot.seasonalDetails.map((sd) => {
+            const isSel = season === sd.season;
+            return (
+              <button
+                key={sd.season}
+                type="button"
+                onClick={() => setSeason(sd.season)}
+                className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs transition-colors cursor-pointer ${
+                  isSel
+                    ? 'bg-amber-50 border-amber-400 text-amber-950 font-extrabold'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <span>فقد {sd.shortAr}</span>
+                <span className="font-mono-num font-extrabold tabular-nums">
+                  {sd.electricalLossPct}%
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Auto-Sync Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl px-4 py-3">
           <div className="text-xs sm:text-sm flex items-center gap-2">
@@ -435,8 +567,33 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
                 اعتماد {snapshot.annualWeightedShadingLossPct}% الآن
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => void handleExportShadingPdf()}
+              disabled={isExportingShadingPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-65 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {isExportingShadingPdf ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>جاري تصدير تقرير الظلال...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>تصدير تقرير الظلال 3D (PDF)</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
+
+        {shadingPdfError && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl px-3.5 py-2.5">
+            {shadingPdfError}
+          </div>
+        )}
       </div>
 
       {/* Dual 2D CAD + 3D Sun-Path Stage */}
@@ -1048,6 +1205,7 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
                 }
               >
                 <RoofShading3DViewport
+                  ref={viewport3DRef}
                   config={config}
                   snapshot={snapshot}
                   season={season}
@@ -1057,6 +1215,14 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
                     setSelectedTankId(id);
                     setDeckTab('tanks_roof');
                   }}
+                  onSnapshotCaptured={(dataUrl) =>
+                    setLatestShading3dSnapshot({
+                      dataUrl,
+                      season,
+                      solarHour,
+                      capturedAt: Date.now(),
+                    })
+                  }
                 />
               </Suspense>
 
@@ -1122,33 +1288,20 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
         </div>
       </div>
 
-      {/* Obstacle & String Diagnostics Control Deck */}
+      {/* Obstacle & Seasonal Loss Diagnostics Control Deck */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
           <button
             type="button"
-            onClick={() => setDeckTab('grid_blocks')}
-            className={`flex-1 min-w-[155px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              deckTab === 'grid_blocks'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-700 hover:text-slate-900'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-            <span>رسم كتل على الشبكة ({(simState.gridBlocks ?? []).length})</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setDeckTab('tanks_roof')}
-            className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            className={`flex-1 min-w-[155px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               deckTab === 'tanks_roof'
-                ? 'bg-white text-slate-900 shadow-sm'
+                ? 'bg-slate-900 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Droplets className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
-            <span>خزانات المياه وبيت الدرج ({simState.tanks.filter((t) => t.enabled).length})</span>
+            <Droplets className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+            <span>الخزانات والتصوينة وبيت الدرج ({simState.tanks.filter((t) => t.enabled).length})</span>
           </button>
 
           <button
@@ -1156,11 +1309,11 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
             onClick={() => setDeckTab('neighbors_4')}
             className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               deckTab === 'neighbors_4'
-                ? 'bg-white text-slate-900 shadow-sm'
+                ? 'bg-slate-900 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Building2 className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+            <Building2 className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
             <span>
               الأبنية المجاورة 4 جهات (
               {Object.values(simState.neighbors).filter((n) => n.enabled).length}/4)
@@ -1169,15 +1322,28 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
 
           <button
             type="button"
-            onClick={() => setDeckTab('strings_hourly')}
-            className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              deckTab === 'strings_hourly'
-                ? 'bg-white text-slate-900 shadow-sm'
+            onClick={() => setDeckTab('seasonal_analytics')}
+            className={`flex-1 min-w-[155px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              deckTab === 'seasonal_analytics'
+                ? 'bg-slate-900 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Zap className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-            <span>سلاسل الألواح والدايود والمنحنى الساعي</span>
+            <Zap className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span>الفواقد الفصلية والدايود والسلاسل</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDeckTab('grid_blocks')}
+            className={`flex-1 min-w-[145px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              deckTab === 'grid_blocks'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <span>رسم كتل على الشبكة ({(simState.gridBlocks ?? []).length})</span>
           </button>
         </div>
 
@@ -1197,6 +1363,7 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
             roofDepthM={simState.roofDepthM}
             gridBlocks={simState.gridBlocks ?? []}
             activeShadingLossPct={input.shadingLossPct ?? 0}
+            disableAutoSyncEffect={true}
             onChangeGridBlocks={(blocks) => {
               updateSimState((prev) => ({
                 ...prev,
@@ -1793,19 +1960,32 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
           </div>
         )}
 
-        {/* DECK TAB 3: String & Bypass-Diode Diagnostics + Hourly Solar Yield Profile */}
-        {deckTab === 'strings_hourly' && (
-          <div className="space-y-5 pt-1">
+        {/* DECK TAB 3: 4-Season Shading Losses, Attribution & String/Bypass-Diode Diagnostics */}
+        {deckTab === 'seasonal_analytics' && (
+          <div className="space-y-6 pt-1">
+            <SeasonalShadingAnalytics
+              snapshot={snapshot}
+              activeSeason={season}
+              onSelectSeason={(nextSeason) => {
+                setIsPlaying(false);
+                setSeason(nextSeason);
+              }}
+              annualGenerationKwh={result.annualGenerationKwh}
+              effectiveTariffJod={result.effectiveTariffJod ?? 0.12}
+              mountingType={input.mountingType}
+              onSwitchToElevated={() => onChangeInput({ mountingType: 'elevated' })}
+            />
+
             {/* String & Bypass Diode Breakdown */}
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 pt-2 border-t border-slate-200">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-display text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                   <span>تشخيص السلاسل الكهربائية والدايودات الالتفافية (3 Bypass Diodes / لوح)</span>
                 </h4>
                 <span className="text-xs font-mono-num text-slate-600">
-                  الشتاء {snapshot.seasonalLosses.winter}% · الاعتدال {snapshot.seasonalLosses.equinox}% · الصيف{' '}
-                  {snapshot.seasonalLosses.summer}%
+                  الشتاء {snapshot.seasonalLosses.winter}% · الربيع {snapshot.seasonalLosses.spring}% · الصيف{' '}
+                  {snapshot.seasonalLosses.summer}% · الخريف {snapshot.seasonalLosses.autumn}%
                 </span>
               </div>
 
@@ -1919,6 +2099,41 @@ export const RoofShadingSimulator: React.FC<RoofShadingSimulatorProps> = ({
           </div>
         )}
       </div>
+
+      {/* Hidden A4 Capture Stage for Standalone 3D Shading Analysis PDF Export */}
+      {isExportingShadingPdf && (
+        <div
+          ref={shadingPdfStageRef}
+          aria-hidden="true"
+          dir="rtl"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: '-12000px',
+            width: '794px',
+            minHeight: '1122px',
+            backgroundColor: '#ffffff',
+            padding: '28px 34px',
+            boxSizing: 'border-box',
+            pointerEvents: 'none',
+            zIndex: -1,
+          }}
+        >
+          <ShadingAnalysisReportSection
+            mode="standalone_a4"
+            governorateNameAr={result.governorate.nameAr}
+            systemSizeKwp={result.systemSizeKwp}
+            annualGenerationKwh={result.annualGenerationKwh}
+            effectiveTariffJod={result.effectiveTariffJod ?? 0.12}
+            config={config}
+            snapshot={snapshot}
+            season={season}
+            solarHour={solarHour}
+            snapshotImageDataUrl={exportSnapshotUrl}
+            forCapture
+          />
+        </div>
+      )}
     </div>
   );
 };

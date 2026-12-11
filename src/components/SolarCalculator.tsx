@@ -1692,7 +1692,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     }`}
                   >
                     <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                    <span className="truncate">رسم وخريطة الظلال</span>
+                    <span className="truncate">محاكي الظلال 3D</span>
                   </button>
 
                   <button
@@ -2887,7 +2887,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-                      معاينة التقرير الهندسي الكامل (7 صفحات A4)
+                      معاينة التقرير الهندسي الكامل (8 صفحات A4)
                     </div>
                     <p className="text-xs text-slate-500">
                       يتضمن تحليل الظلال، المواصفات، والتدفقات النقدية لـ 25 عاماً جاهزاً للطباعة
@@ -2931,7 +2931,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     هل تحتاج إلى التحليل الهندسي المتقدم أو التقرير التفصيلي A4؟
                   </div>
                   <p className="text-xs text-slate-500">
-                    انتقل إلى تبويب «التحليلات المتقدمة للمهندسين» لعرض فحص الجهد البارد Voc، راسم الظلال، والتقرير الكامل من 7 صفحات.
+                    انتقل إلى تبويب «التحليلات المتقدمة للمهندسين» لعرض فحص الجهد البارد Voc، محاكي الظلال 3D، والتقرير الكامل من 8 صفحات.
                   </p>
                 </div>
                 <button

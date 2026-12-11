@@ -678,6 +678,7 @@ function AppContent() {
             sector={input.sector}
             mountingType={input.mountingType}
             personalization={reportPersonalization}
+            shadingSimConfig={input.shadingSimConfig}
           />
         </Suspense>
       )}

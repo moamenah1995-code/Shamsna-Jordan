@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -11,7 +17,11 @@ import {
   computeSolarPosition,
 } from '../utils/solarShadingSimulation';
 
-type CameraPresetId = 'isometric' | 'top' | 'south' | 'east';
+type CameraPresetId = 'isometric' | 'top' | 'south' | 'east' | 'winter_low';
+
+export interface RoofShading3DViewportHandle {
+  captureSnapshot: () => string | null;
+}
 
 interface RoofShading3DViewportProps {
   config: ShadingSimulationConfig;
@@ -20,6 +30,7 @@ interface RoofShading3DViewportProps {
   solarHour: number;
   selectedTankId: string | null;
   onSelectTank?: (tankId: string) => void;
+  onSnapshotCaptured?: (dataUrl: string) => void;
 }
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -27,6 +38,7 @@ const DEG_TO_RAD = Math.PI / 180;
 // Module-scope reusable scratch math objects (zero GC in animation/render)
 const _camTargetPos = new THREE.Vector3();
 const _camTargetLook = new THREE.Vector3();
+const _nodeMatrix = new THREE.Matrix4();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -178,14 +190,18 @@ function disposeGroup(group: THREE.Group) {
   group.clear();
 }
 
-export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
+export const RoofShading3DViewport = forwardRef<
+  RoofShading3DViewportHandle,
+  RoofShading3DViewportProps
+>(({
   config,
   snapshot,
   season,
   solarHour,
   selectedTankId,
   onSelectTank,
-}) => {
+  onSnapshotCaptured,
+}, ref) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(true);
@@ -231,6 +247,22 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
     isSoftwareGl?: boolean;
   }>({});
 
+  const captureSnapshotInternal = (): string | null => {
+    const { renderer, scene, camera } = sceneRefs.current;
+    if (!renderer || !scene || !camera) return null;
+    try {
+      renderer.render(scene, camera);
+      const dataUrl = renderer.domElement.toDataURL('image/jpeg', 0.92);
+      return dataUrl && dataUrl.startsWith('data:image/') ? dataUrl : null;
+    } catch {
+      return null;
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    captureSnapshot: captureSnapshotInternal,
+  }));
+
   const applyCameraPreset = (preset: CameraPresetId) => {
     setActivePreset(preset);
     const { camera, controls, requestRender, transitionRef } = sceneRefs.current;
@@ -241,7 +273,7 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
     const span = Math.max(w, d);
 
     if (preset === 'top') {
-      _camTargetPos.set(0, span * 1.45, 0.25);
+      _camTargetPos.set(0, span * 1.48, 0.25);
       _camTargetLook.set(0, 0.3, 0);
     } else if (preset === 'south') {
       _camTargetPos.set(-span * 0.15, span * 0.55, span * 1.18);
@@ -249,6 +281,9 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
     } else if (preset === 'east') {
       _camTargetPos.set(span * 1.18, span * 0.65, span * 0.45);
       _camTargetLook.set(0, 0.9, 0);
+    } else if (preset === 'winter_low') {
+      _camTargetPos.set(-span * 0.72, span * 0.32, span * 1.24);
+      _camTargetLook.set(0, 1.1, -0.5);
     } else {
       _camTargetPos.set(-span * 0.95, span * 0.92, span * 1.05);
       _camTargetLook.set(0, 0.7, 0);
@@ -365,9 +400,17 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
     scene.add(dynamicRoot);
     scene.add(sunPathGroup);
 
-    const sunOrbGeo = new THREE.SphereGeometry(0.65, 20, 16);
+    const sunOrbGeo = new THREE.SphereGeometry(0.62, 20, 16);
     const sunOrbMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
     const sunOrb = new THREE.Mesh(sunOrbGeo, sunOrbMat);
+    const haloGeo = new THREE.SphereGeometry(0.95, 16, 12);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: '#fde68a',
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    sunOrb.add(new THREE.Mesh(haloGeo, haloMat));
     scene.add(sunOrb);
 
     const transitionRef = {
@@ -550,6 +593,8 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
       disposeGroup(sunPathGroup);
       sunOrbGeo.dispose();
       sunOrbMat.dispose();
+      haloGeo.dispose();
+      haloMat.dispose();
       groundMesh.geometry.dispose();
       groundMat.dispose();
       roofTexture.dispose();
@@ -600,11 +645,11 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
     roofSlab.receiveShadow = true;
     buildingGroup.add(roofSlab);
 
-    // Parapet walls (4 selectable sides with stone coping cap)
+    // Parapet walls (4 selectable sides with stone coping cap & corner pilasters)
     if (config.parapet.enabled && config.parapet.heightM > 0.08) {
       const pH = config.parapet.heightM;
-      const pMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 });
-      const capMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.55 });
+      const pMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.82 });
+      const capMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.52 });
       const wallThick = 0.22;
 
       const sideSpecs: Array<{
@@ -629,12 +674,27 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
         buildingGroup.add(wall);
 
         const cap = new THREE.Mesh(
-          new THREE.BoxGeometry(spec.w + 0.06, 0.07, spec.d + 0.06),
+          new THREE.BoxGeometry(spec.w + 0.08, 0.08, spec.d + 0.08),
           capMat
         );
-        cap.position.set(spec.x, pH + 0.035, spec.z);
+        cap.position.set(spec.x, pH + 0.04, spec.z);
         cap.castShadow = true;
         buildingGroup.add(cap);
+      }
+
+      // Corner structural parapet pilasters for architectural realism
+      const corners: Array<[number, number, boolean]> = [
+        [roofW / 2 - 0.14, roofD / 2 - 0.14, config.parapet.sides.south || config.parapet.sides.east],
+        [-roofW / 2 + 0.14, roofD / 2 - 0.14, config.parapet.sides.south || config.parapet.sides.west],
+        [roofW / 2 - 0.14, -roofD / 2 + 0.14, config.parapet.sides.north || config.parapet.sides.east],
+        [-roofW / 2 + 0.14, -roofD / 2 + 0.14, config.parapet.sides.north || config.parapet.sides.west],
+      ];
+      for (const [cx, cz, activeCorner] of corners) {
+        if (!activeCorner) continue;
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.32, pH + 0.12, 0.32), capMat);
+        pilaster.position.set(cx, (pH + 0.12) / 2, cz);
+        pilaster.castShadow = true;
+        buildingGroup.add(pilaster);
       }
     }
 
@@ -855,6 +915,15 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
         cap.position.set(0, standH + bodyH + 0.04, 0);
         cap.castShadow = true;
         tGroup.add(cap);
+
+        // PVC vertical outlet pipe + elbow detail
+        const pipeRiser = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, standH + bodyH * 0.28, 10),
+          tankDarkAccentMat
+        );
+        pipeRiser.position.set(r + 0.06, (standH + bodyH * 0.28) / 2, 0);
+        pipeRiser.castShadow = true;
+        tGroup.add(pipeRiser);
       } else {
         // Rectangular tank or solar water heater unit
         const box = new THREE.Mesh(
@@ -1058,10 +1127,19 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
       mass.receiveShadow = true;
       nGroup.add(mass);
 
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.18, d + 0.16), neighborRoofMat);
-      coping.position.set(0, totalH + 0.08, 0);
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.22, d + 0.16), neighborRoofMat);
+      coping.position.set(0, totalH + 0.1, 0);
       coping.castShadow = true;
       nGroup.add(coping);
+
+      // Neighbor rooftop stairwell/water-tank silhouette for authentic urban horizon
+      const neighborStairwell = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.min(2.6, w * 0.28), 1.4, Math.min(2.2, d * 0.52)),
+        neighborBodyMat
+      );
+      neighborStairwell.position.set(w * 0.22, totalH + 0.85, 0);
+      neighborStairwell.castShadow = true;
+      nGroup.add(neighborStairwell);
 
       // Architectural floor window bands for scale clarity
       const floors = Math.max(1, Math.floor(totalH / 3.0));
@@ -1092,25 +1170,83 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
     const orbitRadius = Math.max(config.roofWidthM, config.roofDepthM) * 1.15 + 4;
     const pos = snapshot.solarPos;
 
-    //Rebuild sun path arc for current season + latitude
+    // Rebuild full 3-season celestial Sun-Path dome + active seasonal solar nodes + ray vector
     disposeGroup(refs.sunPathGroup);
     if (showSunArc) {
-      const arcPoints: THREE.Vector3[] = [];
-      for (let h = 5.5; h <= 18.5; h += 0.35) {
-        const sp = computeSolarPosition(config.latitudeDeg, season, h);
-        if (sp.isDaylight) {
-          arcPoints.push(solarAnglesToVector(sp.altitudeDeg, sp.azimuthDeg, orbitRadius));
+      // Subtle horizon compass circle around building
+      const horizonGeo = new THREE.RingGeometry(orbitRadius - 0.06, orbitRadius + 0.06, 72);
+      const horizonMat = new THREE.MeshBasicMaterial({
+        color: '#64748b',
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const horizonRing = new THREE.Mesh(horizonGeo, horizonMat);
+      horizonRing.rotation.x = -Math.PI / 2;
+      horizonRing.position.y = 0.04;
+      refs.sunPathGroup.add(horizonRing);
+
+      // Render Winter, Equinox (Spring/Autumn), and Summer arcs simultaneously so sun-path envelope is clear
+      const domeArcs: Array<{
+        id: SeasonProfileId;
+        color: string;
+        isActive: boolean;
+      }> = [
+        { id: 'winter', color: '#ea580c', isActive: season === 'winter' },
+        {
+          id: season === 'autumn' ? 'autumn' : 'spring',
+          color: '#f59e0b',
+          isActive: season === 'spring' || season === 'autumn',
+        },
+        { id: 'summer', color: '#eab308', isActive: season === 'summer' },
+      ];
+
+      for (const arc of domeArcs) {
+        const arcPoints: THREE.Vector3[] = [];
+        for (let h = 5.5; h <= 18.5; h += 0.35) {
+          const sp = computeSolarPosition(config.latitudeDeg, arc.id, h);
+          if (sp.isDaylight) {
+            arcPoints.push(solarAnglesToVector(sp.altitudeDeg, sp.azimuthDeg, orbitRadius));
+          }
+        }
+        if (arcPoints.length >= 2) {
+          const curve = new THREE.CatmullRomCurve3(arcPoints);
+          const tubeGeo = new THREE.TubeGeometry(
+            curve,
+            48,
+            arc.isActive ? 0.095 : 0.036,
+            8,
+            false
+          );
+          const tubeMat = new THREE.MeshBasicMaterial({
+            color: arc.color,
+            transparent: true,
+            opacity: arc.isActive ? 0.88 : 0.32,
+          });
+          refs.sunPathGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
         }
       }
-      if (arcPoints.length >= 2) {
-        const curve = new THREE.CatmullRomCurve3(arcPoints);
-        const tubeGeo = new THREE.TubeGeometry(curve, 48, 0.08, 8, false);
-        const tubeMat = new THREE.MeshBasicMaterial({
-          color: '#f59e0b',
-          transparent: true,
-          opacity: 0.72,
+
+      // Instanced hourly solar marker beads along the active season arc
+      const hourNodes: THREE.Vector3[] = [];
+      for (let h = 7; h <= 17; h += 1) {
+        const sp = computeSolarPosition(config.latitudeDeg, season, h);
+        if (sp.isDaylight) {
+          hourNodes.push(solarAnglesToVector(sp.altitudeDeg, sp.azimuthDeg, orbitRadius));
+        }
+      }
+      if (hourNodes.length > 0) {
+        const nodeGeo = new THREE.SphereGeometry(0.18, 10, 8);
+        const nodeMat = new THREE.MeshBasicMaterial({ color: '#fbbf24' });
+        const instancedNodes = new THREE.InstancedMesh(nodeGeo, nodeMat, hourNodes.length);
+        hourNodes.forEach((pt, idx) => {
+          _nodeMatrix.makeTranslation(pt.x, pt.y, pt.z);
+          instancedNodes.setMatrixAt(idx, _nodeMatrix);
         });
-        refs.sunPathGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+        instancedNodes.instanceMatrix.needsUpdate = true;
+        instancedNodes.computeBoundingSphere();
+        refs.sunPathGroup.add(instancedNodes);
       }
     }
 
@@ -1119,6 +1255,20 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
       refs.sunLight.position.copy(sunVec);
       refs.sunLight.target.position.set(0, 0.5, 0);
       refs.sunLight.target.updateMatrixWorld();
+
+      // Live directional sunbeam line from current solar orb to roof center
+      if (showSunArc) {
+        const beamGeo = new THREE.BufferGeometry().setFromPoints([
+          sunVec,
+          new THREE.Vector3(0, 0.75, 0),
+        ]);
+        const beamMat = new THREE.LineBasicMaterial({
+          color: '#f59e0b',
+          transparent: true,
+          opacity: 0.55,
+        });
+        refs.sunPathGroup.add(new THREE.Line(beamGeo, beamMat));
+      }
 
       // Warm golden light at low elevation -> crisp neutral sun at solar noon
       const elevNorm = Math.min(1, Math.max(0, (pos.altitudeDeg - 8) / 52));
@@ -1154,6 +1304,18 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
 
     refs.requestRender?.();
   }, [config.latitudeDeg, config.roofWidthM, config.roofDepthM, season, solarHour, snapshot.solarPos, showSunArc]);
+
+  // Periodically notify latest settled 3D canvas snapshot so comprehensive reports embed the live 3D view
+  const onSnapshotCapturedRef = useRef(onSnapshotCaptured);
+  onSnapshotCapturedRef.current = onSnapshotCaptured;
+  useEffect(() => {
+    if (!onSnapshotCapturedRef.current || webglFailed) return;
+    const timer = window.setTimeout(() => {
+      const url = captureSnapshotInternal();
+      if (url) onSnapshotCapturedRef.current?.(url);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [config, season, solarHour, activePreset, showSunArc, webglFailed]);
 
   if (webglFailed) {
     return (
@@ -1210,6 +1372,7 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
                 { id: 'top', label: 'علوي' },
                 { id: 'south', label: 'جنوبي' },
                 { id: 'east', label: 'شرقي' },
+                { id: 'winter_low', label: 'مسار الشتاء' },
               ] as Array<{ id: CameraPresetId; label: string }>
             ).map((p) => (
               <button
@@ -1235,7 +1398,7 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
                 showSunArc ? 'bg-white/20 text-amber-300' : 'text-slate-300 hover:bg-white/10'
               }`}
             >
-              قوس الشمس
+              قبة الشمس 3D
             </button>
 
             <button
@@ -1252,6 +1415,8 @@ export const RoofShading3DViewport: React.FC<RoofShading3DViewportProps> = ({
       </div>
     </div>
   );
-};
+});
+
+RoofShading3DViewport.displayName = 'RoofShading3DViewport';
 
 export default RoofShading3DViewport;

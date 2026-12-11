@@ -39,6 +39,7 @@ export interface ShadingMapperProps {
   onChangeGridBlocks: (blocks: RoofGridBlock[], weightedShadingLossPct: number) => void;
   onResizeRoof?: (roofWidthM: number, roofDepthM: number) => void;
   onApplyShadingLoss: (shadingLossPct: number) => void;
+  disableAutoSyncEffect?: boolean;
   compact?: boolean;
 }
 
@@ -89,9 +90,10 @@ const BRUSH_PRESETS: BrushPreset[] = [
 ];
 
 const SEASON_ITEMS: Array<{ id: SeasonProfileId; labelAr: string; shortAr: string }> = [
-  { id: 'winter', labelAr: 'الشتاء (21 ديسمبر)', shortAr: 'الشتاء' },
-  { id: 'equinox', labelAr: 'الاعتدال (مارس / سبتمبر)', shortAr: 'الاعتدال' },
-  { id: 'summer', labelAr: 'الصيف (21 يونيو)', shortAr: 'الصيف' },
+  { id: 'winter', labelAr: 'الشتاء (21 كانون الأول)', shortAr: 'الشتاء' },
+  { id: 'spring', labelAr: 'الربيع (آذار / نيسان)', shortAr: 'الربيع' },
+  { id: 'summer', labelAr: 'الصيف (21 حزيران)', shortAr: 'الصيف' },
+  { id: 'autumn', labelAr: 'الخريف (أيلول / تشرين)', shortAr: 'الخريف' },
 ];
 
 function getBlockMeta(kind: RoofBlockKind): BrushPreset {
@@ -115,6 +117,7 @@ export const ShadingMapper: React.FC<ShadingMapperProps> = ({
   onChangeGridBlocks,
   onResizeRoof,
   onApplyShadingLoss,
+  disableAutoSyncEffect = false,
   compact = false,
 }) => {
   const [activeTool, setActiveTool] = useState<BrushTool>('water_tank');
@@ -213,6 +216,7 @@ export const ShadingMapper: React.FC<ShadingMapperProps> = ({
   // Automatically sync Weighted Shading Loss into calculator shadingLossPct
   useEffect(() => {
     if (
+      !disableAutoSyncEffect &&
       autoSync &&
       (gridBlocks.length > 0 || hasInteractedRef.current) &&
       activeShadingLossPct !== snapshot.annualWeightedShadingLossPct
@@ -220,6 +224,7 @@ export const ShadingMapper: React.FC<ShadingMapperProps> = ({
       onApplyShadingLoss(snapshot.annualWeightedShadingLossPct);
     }
   }, [
+    disableAutoSyncEffect,
     autoSync,
     gridBlocks.length,
     snapshot.annualWeightedShadingLossPct,
@@ -388,8 +393,8 @@ export const ShadingMapper: React.FC<ShadingMapperProps> = ({
             {snapshot.annualWeightedShadingLossPct}%
           </div>
           <div className="text-[10px] text-slate-400 font-mono-num tabular-nums mt-0.5">
-            شتاء {snapshot.seasonalLosses.winter}% · اعتدال {snapshot.seasonalLosses.equinox}% · صيف{' '}
-            {snapshot.seasonalLosses.summer}%
+            شتاء {snapshot.seasonalLosses.winter}% · ربيع {snapshot.seasonalLosses.spring}% · صيف{' '}
+            {snapshot.seasonalLosses.summer}% · خريف {snapshot.seasonalLosses.autumn}%
           </div>
         </div>
 

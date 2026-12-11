@@ -34,6 +34,9 @@ import {
   getMonthlyProductionSimulation,
   getTariffBracketBreakdown,
 } from '../utils/calculatorEngine';
+import type { ShadingSimulationUserState } from '../utils/solarShadingSimulation';
+import { buildShadingReportData } from '../utils/shadingReportExport';
+import { ShadingAnalysisReportSection } from './ShadingAnalysisReportSection';
 
 export interface ReportPersonalization {
   customerName: string;
@@ -52,6 +55,7 @@ interface DetailedSolarReportProps {
   sector: SectorType;
   mountingType: MountingType;
   personalization: ReportPersonalization;
+  shadingSimConfig?: ShadingSimulationUserState;
 }
 
 export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
@@ -61,6 +65,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
   sector,
   mountingType,
   personalization,
+  shadingSimConfig,
 }) => {
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfProgress, setPdfProgress] = useState(0);
@@ -87,6 +92,18 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
     result.monthlyKwh,
     result.performanceRatio
   );
+
+  const shadingData = buildShadingReportData({
+    latitudeDeg: result.governorate.lat,
+    optimalTiltDeg: result.governorate.optimalTiltDeg,
+    mountingType,
+    requiredAreaM2: result.requiredAreaM2,
+    panelCount: result.panelCount,
+    panelWattage: result.panelWattage,
+    azimuthDeg: result.azimuthDeg,
+    tiltDeg: result.tiltDeg,
+    shadingSimConfig,
+  });
 
   const todayFormatted = new Intl.DateTimeFormat('ar-JO', {
     year: 'numeric',
@@ -249,7 +266,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
           شمسنا الأردن · دراسة هندسية ومالية مجانية 100% ({personalization.referenceCode})
         </span>
       </div>
-      <span className="font-mono-num">صفحة {pageNum} من 7</span>
+      <span className="font-mono-num">صفحة {pageNum} من 8</span>
     </div>
   );
 
@@ -797,12 +814,30 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
           {renderPageFooter(3)}
         </article>
 
-        {/* ================= PAGE 4: محاكاة الإنتاجية الشهرية (12 شهراً) ================= */}
+        {/* ================= PAGE 4: تحليل الظلال ثلاثي الأبعاد ومسار الشمس الفصلي ================= */}
+        <article className={pageClass}>
+          <ShadingAnalysisReportSection
+            mode="embedded_page"
+            governorateNameAr={result.governorate.nameAr}
+            systemSizeKwp={result.systemSizeKwp}
+            annualGenerationKwh={result.annualGenerationKwh}
+            effectiveTariffJod={result.effectiveTariffJodPerKwh}
+            config={shadingData.config}
+            snapshot={shadingData.snapshot}
+            season={shadingData.season}
+            solarHour={shadingData.solarHour}
+            forCapture={forCaptureStage}
+          />
+
+          {renderPageFooter(4)}
+        </article>
+
+        {/* ================= PAGE 5: محاكاة الإنتاجية الشهرية (12 شهراً) ================= */}
         <article className={pageClass}>
           <div>
             <div className="pb-4 border-b border-slate-200 mb-5 flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-amber-700">القسم الرابع</span>
+                <span className="text-xs font-semibold text-amber-700">القسم الخامس</span>
                 <h2 className="font-display text-xl font-extrabold text-slate-900">
                   محاكاة الإنتاجية الشهرية على مدار 12 شهراً في {result.governorate.nameAr}
                 </h2>
@@ -896,15 +931,15 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
           </div>
 
-          {renderPageFooter(4)}
+          {renderPageFooter(5)}
         </article>
 
-        {/* ================= PAGE 5: التدفق النقدي التفصيلي لـ 25 عاماً ================= */}
+        {/* ================= PAGE 6: التدفق النقدي التفصيلي لـ 25 عاماً ================= */}
         <article className={pageClass}>
           <div>
             <div className="pb-4 border-b border-slate-200 mb-4 flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-amber-700">القسم الخامس</span>
+                <span className="text-xs font-semibold text-amber-700">القسم السادس</span>
                 <h2 className="font-display text-xl font-extrabold text-slate-900">
                   جدول التدفق النقدي التفصيلي لـ 25 عاماً (تدهور 0.5% سنوياً)
                 </h2>
@@ -1030,15 +1065,15 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </p>
           </div>
 
-          {renderPageFooter(5)}
+          {renderPageFooter(6)}
         </article>
 
-        {/* ================= PAGE 6: تحليل الحساسية والأثر البيئي ================= */}
+        {/* ================= PAGE 7: تحليل الحساسية والأثر البيئي ================= */}
         <article className={pageClass}>
           <div>
             <div className="pb-4 border-b border-slate-200 mb-6 flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-amber-700">القسم السادس</span>
+                <span className="text-xs font-semibold text-amber-700">القسم السابع</span>
                 <h2 className="font-display text-xl font-extrabold text-slate-900">
                   تحليل الحساسية المالية ومؤشرات الأثر البيئي
                 </h2>
@@ -1140,15 +1175,15 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
           </div>
 
-          {renderPageFooter(6)}
+          {renderPageFooter(7)}
         </article>
 
-        {/* ================= PAGE 7: دليل الربط مع شركة التوزيع وخطة التنفيذ ================= */}
+        {/* ================= PAGE 8: دليل الربط مع شركة التوزيع وخطة التنفيذ ================= */}
         <article className={pageClass}>
           <div>
             <div className="pb-4 border-b border-slate-200 mb-6 flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-amber-700">القسم السابع</span>
+                <span className="text-xs font-semibold text-amber-700">القسم الثامن</span>
                 <h2 className="font-display text-xl font-extrabold text-slate-900">
                   دليل الربط مع {result.utility.nameAr} ({result.utility.shortName}) وخطة التنفيذ
                 </h2>
@@ -1254,7 +1289,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
           </div>
 
-          {renderPageFooter(7)}
+          {renderPageFooter(8)}
         </article>
       </>
     );
@@ -1288,7 +1323,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               alt="شعار شمسنا الأردن"
             />
             <div className="text-xs sm:text-sm">
-              <span className="font-display font-bold">التقرير الهندسي (7 صفحات)</span>
+              <span className="font-display font-bold">التقرير الهندسي الشامل (8 صفحات)</span>
               <span className="text-slate-400 mx-1.5">·</span>
               <span className="font-mono-num text-amber-300">{personalization.referenceCode}</span>
               {personalization.accessCode && (
@@ -1318,7 +1353,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               {isExportingPdf ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>جاري إنشاء PDF ({pdfProgress}/7)...</span>
+                  <span>جاري إنشاء PDF ({pdfProgress}/8)...</span>
                 </>
               ) : (
                 <>
