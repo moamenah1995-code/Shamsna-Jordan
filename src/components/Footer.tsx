@@ -292,7 +292,7 @@ export const Footer: React.FC<FooterProps> = ({
                   احسب نظامك
                 </Link>
                 <Link
-                  to="/bos-components"
+                  to="/equipment"
                   onClick={(e) => {
                     if (onNavigateServiceSection) {
                       e.preventDefault();
@@ -320,7 +320,7 @@ export const Footer: React.FC<FooterProps> = ({
                   دليل الأسعار المبسط
                 </Link>
                 <Link
-                  to="/install-guide"
+                  to="/installation"
                   onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                   className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
                 >
@@ -389,6 +389,20 @@ export const Footer: React.FC<FooterProps> = ({
                   className="text-slate-300 hover:text-amber-400 transition-colors"
                 >
                   حاسبة بطاريات الليثيوم
+                </Link>
+                <Link
+                  to="/tilt-optimizer"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('tilt-optimizer');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  حاسبة زاوية الميل المثلى
                 </Link>
                 <Link
                   to="/methodology?tab=equations"

@@ -17,7 +17,7 @@ interface SensitivityAnalysisMatrixProps {
   annualGenerationKwh: number;
   annualSavingsJod: number;
   annualOmCostJod: number;
-  paybackYears: number;
+  paybackYears: number | null;
   dustLossPct: number;
   performanceRatio: number;
   compact?: boolean;
@@ -36,8 +36,8 @@ interface SensitivityRow {
 }
 
 /**
- * Computes real 25-year IRR (bisection) & NPV at 8% discount rate with 3% annual tariff escalation
- * and 0.5% annual PV degradation.
+ * Computes real 25-year IRR (bisection) & NPV at 8% discount rate with 3% annual tariff escalation,
+ * 2.5% annual O&M inflation, and 0.5% annual PV degradation.
  */
 function computeIrrAndNpv25(
   totalCostJod: number,
@@ -45,7 +45,8 @@ function computeIrrAndNpv25(
   annualOmCostJod: number,
   escalationRate = 0.03,
   discountRate = 0.08,
-  degradationRate = 0.005
+  degradationRate = 0.005,
+  inflationRate = 0.025
 ) {
   const capex = Math.max(1, totalCostJod);
   const cashFlows: number[] = [-capex];
@@ -54,7 +55,10 @@ function computeIrrAndNpv25(
   for (let yr = 1; yr <= 25; yr++) {
     const genFactor = Math.pow(1 - degradationRate, yr - 1);
     const tariffFactor = Math.pow(1 + escalationRate, yr - 1);
-    const netCf = Math.max(0, year1GrossSavingsJod * genFactor * tariffFactor - annualOmCostJod);
+    const infFactor = Math.pow(1 + inflationRate, yr - 1);
+    const netCf = Math.round(
+      year1GrossSavingsJod * genFactor * tariffFactor - annualOmCostJod * infFactor
+    );
     cashFlows.push(netCf);
     npv8 += netCf / Math.pow(1 + discountRate, yr);
   }
@@ -62,20 +66,29 @@ function computeIrrAndNpv25(
   const evalNpv = (r: number) =>
     cashFlows.reduce((acc, cf, idx) => acc + cf / Math.pow(1 + r, idx), 0);
 
-  let low = -0.05;
-  let high = 0.85;
-  for (let i = 0; i < 45; i++) {
-    const mid = (low + high) / 2;
-    if (evalNpv(mid) > 0) {
-      low = mid;
-    } else {
-      high = mid;
+  let low = -0.35;
+  let high = 0.95;
+  const fLow = evalNpv(low);
+  const fHigh = evalNpv(high);
+  let irrPct: number | null = null;
+  if (Number.isFinite(fLow) && Number.isFinite(fHigh)) {
+    if (fLow > 0 && fHigh > 0) {
+      irrPct = 95.0;
+    } else if (fLow >= 0 && fHigh <= 0) {
+      for (let i = 0; i < 48; i++) {
+        const mid = (low + high) / 2;
+        if (evalNpv(mid) > 0) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+      irrPct = Number((((low + high) / 2) * 100).toFixed(1));
     }
   }
-  const irrPct = Number((((low + high) / 2) * 100).toFixed(1));
 
   return {
-    irrPct: Math.max(0, irrPct),
+    irrPct,
     npv8Jod: Math.round(npv8),
     yr1Savings: Math.round(year1GrossSavingsJod),
     yr2Savings: Math.round(year1GrossSavingsJod * (1 + escalationRate)),
@@ -98,7 +111,7 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
 
   const safeSavings = Math.max(1, annualSavingsJod);
   const basePayback =
-    totalCostJod > 0 ? Number((totalCostJod / safeSavings).toFixed(1)) : paybackYears;
+    totalCostJod > 0 ? Number((totalCostJod / safeSavings).toFixed(1)) : (paybackYears ?? 25);
 
   const irrNpvStats = useMemo(
     () => computeIrrAndNpv25(totalCostJod, safeSavings, annualOmCostJod, 0.03, 0.08, 0.005),
@@ -340,7 +353,7 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
         icon={<TrendingUp className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
         title="3 & 4. تفصيل معدل العائد الداخلي (IRR) وصافي القيمة الحالية (NPV)"
         subtitle="افتراض زيادة التعرفة +3% سنوياً، معدل خصم 8%، وتدهور أداء 0.5% خلال 25 سنة"
-        meta={`IRR ${irrNpvStats.irrPct}% · NPV ${irrNpvStats.npv8Jod >= 0 ? '+' : ''}${formatJod(irrNpvStats.npv8Jod)} د.أ`}
+        meta={`IRR ${irrNpvStats.irrPct !== null ? `${irrNpvStats.irrPct}%` : 'غير محقق'} · NPV ${irrNpvStats.npv8Jod >= 0 ? '+' : ''}${formatJod(irrNpvStats.npv8Jod)} د.أ`}
         contentClassName="p-4 sm:p-5"
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -351,7 +364,7 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
                 3. معدل العائد الداخلي (IRR) — مع زيادة التعرفة 3% سنوياً
               </span>
               <span className="font-mono-num text-base font-extrabold text-emerald-400">
-                {irrNpvStats.irrPct}%
+                {irrNpvStats.irrPct !== null ? `${irrNpvStats.irrPct}%` : 'غير محقق'}
               </span>
             </div>
 
@@ -581,7 +594,7 @@ export const SensitivityAnalysisMatrix: React.FC<SensitivityAnalysisMatrixProps>
           <div className="bg-white border border-slate-200 rounded-lg p-2.5">
             <span className="text-[11px] text-slate-500 block">العائد الداخلي (IRR)</span>
             <strong className="font-mono-num text-emerald-800">
-              {interactiveResult.irrPct}%
+              {interactiveResult.irrPct !== null ? `${interactiveResult.irrPct}%` : 'غير محقق'}
             </strong>
           </div>
           <div className="bg-white border border-slate-200 rounded-lg p-2.5 col-span-2 sm:col-span-1">

@@ -460,9 +460,26 @@ export const EngineeringDesignAssumptions: React.FC<EngineeringDesignAssumptions
           </div>
 
           <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div>
+              <span className="font-bold text-slate-800">فقد التوافرية وانقطاعات الشبكة والصيانة (Availability):</span>
+              <span className="text-[11px] text-slate-500 block">فصل مؤقت / تنظيف / انقطاع تغذية الشركة</span>
+            </div>
+            <strong dir="ltr" className="font-mono-num text-slate-900">
+              -{assumptions.availabilityLossPct}%
+            </strong>
+          </div>
+
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
             <span className="font-bold text-slate-800">فقد الظلال والتوجيه الحالي:</span>
             <strong dir="ltr" className="font-mono-num text-amber-800">
               ظل -{assumptions.shadingLossPct}% · توجيه -{assumptions.orientationLossPct}%
+            </strong>
+          </div>
+
+          <div className="bg-slate-900 text-white rounded-lg px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold">صافي معامل الأداء (7-Loss Pure PR = 1 − {assumptions.totalSystemLossesPct}%):</span>
+            <strong dir="ltr" className="font-mono-num text-emerald-400">
+              {assumptions.pureSystemPrPct}% ({assumptions.pureSystemPr})
             </strong>
           </div>
         </AccordionCard>

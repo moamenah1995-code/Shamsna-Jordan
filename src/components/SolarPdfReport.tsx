@@ -56,8 +56,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
   const keyMilestoneYears = Array.from(
     new Set([
       1,
-      Math.max(1, breakEvenYear - 1),
-      breakEvenYear,
+      ...(breakEvenYear !== null ? [Math.max(1, breakEvenYear - 1), breakEvenYear] : []),
       5,
       10,
       ...(hasBatteries ? [result.batteryReplacementYear] : []),
@@ -411,18 +410,35 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             </tr>
             <tr style={{ backgroundColor: '#f8fafc' }}>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
-                فترة استرداد رأس المال
+                فترة الاسترداد (البسيطة / المخصومة)
               </td>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', fontWeight: 700 }}>
-                {formatNumber(result.paybackYears, 1)} سنوات
+                {result.paybackYears !== null
+                  ? `${formatNumber(result.paybackYears, 1)} سنة${
+                      result.discountedPaybackYears !== null
+                        ? ` (مخصومة ${formatNumber(result.discountedPaybackYears, 1)} سنة)`
+                        : ''
+                    }`
+                  : 'تتجاوز 25 سنة'}
+              </td>
+            </tr>
+            <tr>
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
+                صافي القيمة الحالية (NPV) والعائد الداخلي (IRR) والتكلفة المستوية (LCOE)
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', fontWeight: 700 }}>
+                NPV {formatJod(result.npv25YearsJod)} د.أ · IRR{' '}
+                {result.irrPercent !== null ? `${formatNumber(result.irrPercent, 1)}%` : 'غير متاح'} · LCOE{' '}
+                {result.lcoeFilsPerKwh} فلس/kWh
               </td>
             </tr>
             <tr>
               <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px' }}>
                 صافي الربح التراكمي خلال 25 سنة
               </td>
-              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', color: '#047857', fontWeight: 700 }}>
-                +{formatJod(result.twentyFiveYearNetProfitJod)} دينار ({formatJod(result.roi25YearsPercentage)}% ROI)
+              <td style={{ border: '1px solid #cbd5e1', padding: '8px 10px', textAlign: 'left', color: result.twentyFiveYearNetProfitJod >= 0 ? '#047857' : '#b45309', fontWeight: 700 }}>
+                {result.twentyFiveYearNetProfitJod >= 0 ? '+' : ''}
+                {formatJod(result.twentyFiveYearNetProfitJod)} دينار ({formatJod(result.roi25YearsPercentage)}% ROI)
               </td>
             </tr>
           </tbody>
@@ -473,7 +489,9 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             </div>
           </div>
           <div style={{ textAlign: 'left', fontWeight: 800, color: breakEvenRow ? '#065f46' : '#92400e', whiteSpace: 'nowrap' }}>
-            {formatNumber(result.paybackYears, 1)} سنوات استرداد
+            {result.paybackYears !== null
+              ? `${formatNumber(result.paybackYears, 1)} سنوات استرداد`
+              : 'أكثر من 25 سنة'}
           </div>
         </div>
 
@@ -498,7 +516,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           </thead>
           <tbody>
             {summaryRows.map((row) => {
-              const isBreakEvenRow = row.year === breakEvenYear;
+              const isBreakEvenRow = breakEvenYear !== null && row.year === breakEvenYear;
               const isBatteryRow =
                 hasBatteries && result.batteryReplacementCostJod > 0 && row.year === result.batteryReplacementYear;
               const isInverterRow = row.year === 12;

@@ -215,7 +215,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
             panelCount: result.panelCount,
             panelWattage: result.panelWattage,
             monthlyBillJod: Math.round(result.monthlyBillJod),
-            paybackYears: formatNumber(result.paybackYears, 1),
+            paybackYears: result.paybackYears !== null ? formatNumber(result.paybackYears, 1) : '>25',
             tiltDeg: result.tiltDeg,
             azimuthDeg: result.azimuthDeg,
             shadingLossPct: result.shadingLossPct,
@@ -240,7 +240,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
           {
             id: `m-fallback-${Date.now()}`,
             role: 'model',
-            text: `بناءً على بياناتك الحالية في ${result.governorate.nameAr} (${result.utility.shortName})، السعة المقترحة هي ${formatNumber(result.systemSizeKwp, 1)} kWp (${result.panelCount} لوحاً) وفترة استرداد تقارب ${formatNumber(result.paybackYears, 1)} سنة.\n\nللحصول على إجابة هندسية مخصصة على استفسارك، يمكنك اختيار أحد خيارات القائمة الرئيسية أو التواصل مباشرة مع المهندسة مؤمنة:`,
+            text: `بناءً على بياناتك الحالية في ${result.governorate.nameAr} (${result.utility.shortName})، السعة المقترحة هي ${formatNumber(result.systemSizeKwp, 1)} kWp (${result.panelCount} لوحاً) وفترة استرداد ${result.paybackYears !== null ? `تقارب ${formatNumber(result.paybackYears, 1)} سنة` : 'تتجاوز 25 سنة'}.\n\nللحصول على إجابة هندسية مخصصة على استفسارك، يمكنك اختيار أحد خيارات القائمة الرئيسية أو التواصل مباشرة مع المهندسة مؤمنة:`,
             contactActions: MAIN_MENU_OPTIONS[3].contactActions,
           },
         ]);

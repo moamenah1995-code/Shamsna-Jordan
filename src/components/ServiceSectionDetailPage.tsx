@@ -36,6 +36,11 @@ const BatterySizingCalculatorPage = lazy(() =>
     default: m.BatterySizingCalculatorPage,
   }))
 );
+const TiltAngleOptimizerTool = lazy(() =>
+  import('./TiltAngleOptimizerTool').then((m) => ({
+    default: m.TiltAngleOptimizerTool,
+  }))
+);
 
 interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
@@ -210,6 +215,20 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               onBackHome={() => onBackToServices('engineer')}
               onOpenProCalculator={() => onSelectService('pro-calculator')}
               onOpenQuotePage={() => onNavigateSeoPath('/quote')}
+            />
+          </Suspense>
+        )}
+
+        {serviceId === 'tilt-optimizer' && (
+          <Suspense fallback={<SectionFallback />}>
+            <TiltAngleOptimizerTool
+              initialGovernorateId={input.governorateId}
+              initialSystemSizeKwp={result.systemSizeKwp}
+              initialBaselineTiltDeg={result.tiltDeg}
+              onApplyToCalculator={(patch) => {
+                onChangeInput(patch);
+              }}
+              onBackHome={() => onBackToServices('engineer')}
             />
           </Suspense>
         )}

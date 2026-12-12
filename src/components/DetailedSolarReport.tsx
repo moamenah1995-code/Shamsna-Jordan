@@ -90,7 +90,8 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
     result.systemSizeKwp,
     result.governorate.psh,
     result.monthlyKwh,
-    result.performanceRatio
+    result.performanceRatio,
+    result.governorate.id
   );
 
   const shadingData = buildShadingReportData({
@@ -141,21 +142,32 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
   // Automated Engineering Feasibility Verdict
   const getFeasibilityVerdict = () => {
-    if (result.paybackYears <= 3.8) {
+    const pbText =
+      result.paybackYears !== null
+        ? `${formatNumber(result.paybackYears, 1)} سنة`
+        : 'أكثر من 25 سنة';
+    const irrText =
+      result.irrPercent !== null
+        ? `${formatNumber(result.irrPercent, 1)}%`
+        : 'أقل من 0%';
+    if (result.paybackYears !== null && result.paybackYears <= 3.8) {
       return {
         rating: 'جدوى اقتصادية واستثمارية استثنائية',
-        summary: `نظراً لوقوع استهلاكك ضمن شرائح التعرفة المرتفعة (${sectorInfo.labelAr}) وارتفاع الإشعاع الشمسي في ${result.governorate.nameAr} (${result.governorate.psh} ساعة ذروة يومية)، فإن ${architectureLabel} بقدرة ${formatNumber(result.systemSizeKwp, 1)} كيلوواط يسترد تكلفته خلال ${formatNumber(result.paybackYears, 1)} سنة فقط وفق ${billingLabel}، بمعدل عائد داخلي (IRR) يبلغ ${formatNumber(result.irrPercent, 1)}%.`,
+        summary: `نظراً لوقوع استهلاكك ضمن شرائح التعرفة المرتفعة (${sectorInfo.labelAr}) وارتفاع الإشعاع الشمسي في ${result.governorate.nameAr} (${result.governorate.psh} ساعة ذروة يومية)، فإن ${architectureLabel} بقدرة ${formatNumber(result.systemSizeKwp, 1)} كيلوواط يسترد تكلفته خلال ${pbText} فقط وفق ${billingLabel}، بمعدل عائد داخلي (IRR) يبلغ ${irrText}.`,
       };
     }
-    if (result.paybackYears <= 6.2) {
+    if (result.paybackYears !== null && result.paybackYears <= 6.2) {
       return {
         rating: 'جدوى اقتصادية قوية ومستدامة',
-        summary: `تُظهر الحسابات الهندسية أن تركيب ${architectureLabel} بقدرة ${formatNumber(result.systemSizeKwp, 1)} كيلوواط في ${result.governorate.nameAr} يقلص فاتورة الكهرباء الشهرية بنحو ${Math.round(((result.monthlyBillJod - result.postSolarMonthlyBillJod) / Math.max(1, result.monthlyBillJod)) * 100)}%، مع استرداد رأس المال خلال ${formatNumber(result.paybackYears, 1)} سنة وصافي ربح تراكمي يتجاوز ${formatJod(result.twentyFiveYearNetProfitJod)} دينار خلال 25 عاماً.`,
+        summary: `تُظهر الحسابات الهندسية أن تركيب ${architectureLabel} بقدرة ${formatNumber(result.systemSizeKwp, 1)} كيلوواط في ${result.governorate.nameAr} يقلص فاتورة الكهرباء الشهرية بنحو ${Math.round(((result.monthlyBillJod - result.postSolarMonthlyBillJod) / Math.max(1, result.monthlyBillJod)) * 100)}%، مع استرداد رأس المال خلال ${pbText} وصافي ربح تراكمي يتجاوز ${formatJod(result.twentyFiveYearNetProfitJod)} دينار خلال 25 عاماً.`,
       };
     }
     return {
-      rating: 'جدوى مستدامة على المدى المتوسط والطويل',
-      summary: `رغم استفادتك الجزئية من الشرائح المدعومة أو احتساب تكلفة التخزين/صافي الفوترة، يبقى الاستثمار في منظومة ${formatNumber(result.systemSizeKwp, 1)} كيلوواط مجدياً على مدار 25 عاماً بعائد داخلي ${formatNumber(result.irrPercent, 1)}%، خاصة مع احتمالية ارتفاع الاستهلاك المنزلي أو تعديل شرائح التعرفة مستقبلاً.`,
+      rating:
+        result.paybackYears === null
+          ? 'فترة استرداد طويلة (> 25 سنة) في الوضع الحالي'
+          : 'جدوى مستدامة على المدى المتوسط والطويل',
+      summary: `رغم استفادتك من الشرائح المدعومة أو احتساب تكلفة التخزين/صافي الفوترة، تبلغ فترة الاسترداد التقديرية ${pbText} بعائد داخلي ${irrText}، ويبقى التقييم مرتبطاً بتطور الاستهلاك المنزلي وتعديلات شرائح التعرفة مستقبلاً.`,
     };
   };
 
@@ -399,10 +411,22 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               <div className="border border-amber-300 bg-amber-50/50 rounded-xl p-4">
                 <div className="text-xs text-amber-800 mb-1">فترة استرداد رأس المال</div>
                 <div className="font-mono-num text-2xl font-extrabold text-amber-700">
-                  {formatNumber(result.paybackYears, 1)} <span className="text-xs font-semibold">سنة</span>
+                  {result.paybackYears !== null ? (
+                    <>
+                      {formatNumber(result.paybackYears, 1)}{' '}
+                      <span className="text-xs font-semibold">سنة</span>
+                    </>
+                  ) : (
+                    <span className="text-base">&gt; 25 سنة</span>
+                  )}
                 </div>
                 <div className="text-[11px] text-amber-800 mt-1">
-                  نقطة التعادل في السنة {result.breakEvenYear}
+                  {result.breakEvenYear !== null
+                    ? `نقطة التعادل في السنة ${result.breakEvenYear}`
+                    : 'لا يُسترد رأس المال خلال 25 سنة'}
+                  {result.discountedPaybackYears !== null
+                    ? ` · مخصومة ${formatNumber(result.discountedPaybackYears, 1)} س`
+                    : ''}
                 </div>
               </div>
 
@@ -413,7 +437,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                   <span className="text-xs font-semibold">د.أ</span>
                 </div>
                 <div className="text-[11px] text-emerald-800 mt-1">
-                  معدل العائد الداخلي IRR: {formatNumber(result.irrPercent, 1)}%
+                  IRR: {result.irrPercent !== null ? `${formatNumber(result.irrPercent, 1)}%` : 'غير متاح'} · LCOE: {result.lcoeFilsPerKwh} فلس/kWh
                 </div>
               </div>
             </div>
@@ -427,7 +451,15 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{verdict.summary}</p>
               {result.systemArchitecture === 'hybrid' && (
                 <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2.5">
-                  مقارنة بالنظام المتصل بالشبكة ({formatJod(result.onGridComparison.onGridCostAvgJod)} د.أ / استرداد {formatNumber(result.onGridComparison.onGridPaybackYears, 1)} سنة)، يضيف النظام الهجين استقلالية بنسبة {result.selfSufficiencyPct}% وتشغيلاً احتياطياً لنحو {result.backupAutonomyHours} ساعة عند الانقطاع بزيادة استرداد {formatNumber(result.onGridComparison.paybackDeltaYears, 1)} سنة.
+                  مقارنة بالنظام المتصل بالشبكة ({formatJod(result.onGridComparison.onGridCostAvgJod)} د.أ / استرداد{' '}
+                  {result.onGridComparison.onGridPaybackYears !== null
+                    ? `${formatNumber(result.onGridComparison.onGridPaybackYears, 1)} سنة`
+                    : '> 25 سنة'}
+                  )، يضيف النظام الهجين استقلالية بنسبة {result.selfSufficiencyPct}% وتشغيلاً احتياطياً لنحو {result.backupAutonomyHours} ساعة عند الانقطاع
+                  {result.onGridComparison.paybackDeltaYears !== null
+                    ? ` بزيادة استرداد ${formatNumber(result.onGridComparison.paybackDeltaYears, 1)} سنة`
+                    : ''}
+                  .
                 </p>
               )}
             </div>
@@ -945,7 +977,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                 </h2>
               </div>
               <span className="text-xs font-mono-num text-emerald-700 font-bold">
-                IRR: {formatNumber(result.irrPercent, 1)}% · NPV: {formatJod(result.npv25YearsJod)} د.أ
+                IRR: {result.irrPercent !== null ? `${formatNumber(result.irrPercent, 1)}%` : 'غير متاح'} · NPV: {formatJod(result.npv25YearsJod)} د.أ · LCOE: {result.lcoeFilsPerKwh} فلس
               </span>
             </div>
 
@@ -953,23 +985,29 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             <div className="border border-emerald-200 bg-emerald-50/70 rounded-xl px-4 py-3 mb-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-display font-extrabold text-emerald-950">
-                  نقطة التعادل واسترداد تكلفة النظام: السنة {dynamicBreakEvenYear} · Break-even reached in Year {dynamicBreakEvenYear}
+                  {dynamicBreakEvenYear !== null
+                    ? `نقطة التعادل واسترداد تكلفة النظام: السنة ${dynamicBreakEvenYear} · Break-even reached in Year ${dynamicBreakEvenYear}`
+                    : 'فترة الاسترداد تتجاوز 25 عاماً وفق المعطيات الحالية'}
                 </div>
                 <p className="text-[11px] text-emerald-800 mt-0.5">
-                  في هذه السنة يتحول صافي التدفق المالي التراكمي إلى موجب (
-                  <span className="font-mono-num font-bold">
-                    {dynamicBreakEvenRow
-                      ? `+${formatJod(dynamicBreakEvenRow.netPositionJod)} د.أ`
-                      : ''}
-                  </span>
-                  ) بعد تغطية الاستثمار البالغ{' '}
+                  {dynamicBreakEvenRow ? (
+                    <>
+                      في هذه السنة يتحول صافي التدفق المالي التراكمي إلى موجب (
+                      <span className="font-mono-num font-bold">
+                        +{formatJod(dynamicBreakEvenRow.netPositionJod)} د.أ
+                      </span>
+                      ) بعد تغطية الاستثمار البالغ{' '}
+                    </>
+                  ) : (
+                    'تتجاوز تكلفة الاستثمار '
+                  )}
                   <span className="font-mono-num font-bold">{formatJod(result.estimatedCostAvgJod)} د.أ</span>.
                 </p>
               </div>
               <div className="font-mono-num text-left shrink-0">
                 <div className="text-[11px] text-emerald-800">فترة الاسترداد الفعلية</div>
                 <div className="text-sm font-extrabold text-emerald-900">
-                  {formatNumber(result.paybackYears, 1)} سنة
+                  {result.paybackYears !== null ? `${formatNumber(result.paybackYears, 1)} سنة` : '> 25 سنة'}
                 </div>
               </div>
             </div>
@@ -1108,13 +1146,13 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                         +{formatNumber(sc.tariffEscalationPct, 1)}%
                       </td>
                       <td className="py-3 px-4 font-mono-num font-bold text-amber-700">
-                        {formatNumber(sc.paybackYears, 1)} سنة
+                        {sc.paybackYears !== null ? `${formatNumber(sc.paybackYears, 1)} سنة` : '> 25 سنة'}
                       </td>
                       <td className="py-3 px-4 font-mono-num font-bold text-emerald-700">
                         {formatJod(sc.npv25YearsJod)} د.أ
                       </td>
                       <td className="py-3 px-4 font-mono-num font-bold text-slate-900">
-                        {formatNumber(sc.irrPercent, 1)}%
+                        {sc.irrPercent !== null ? `${formatNumber(sc.irrPercent, 1)}%` : 'غير متاح'}
                       </td>
                       <td className="py-3 px-4 font-mono-num font-bold text-slate-900">
                         {formatJod(sc.totalSavings25YearsJod)} د.أ

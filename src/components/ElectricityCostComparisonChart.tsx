@@ -21,7 +21,7 @@ import {
 export interface ElectricityCostComparisonChartProps {
   projections: YearlyCashFlowPoint[];
   totalSystemCostJOD: number;
-  breakEvenYear?: number;
+  breakEvenYear?: number | null;
   isHybrid?: boolean;
   embedded?: boolean;
 }

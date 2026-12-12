@@ -14,7 +14,9 @@ import {
 import {
   calculateDynamicElectricalDesign,
   getGovernorateTMinSiteC,
+  type SystemArchitecture,
 } from '../utils/calculatorEngine';
+import { InverterMarketComparisonPanel } from './InverterMarketComparisonPanel';
 
 interface InverterStringAnalysisPanelProps {
   panelCount: number;
@@ -25,6 +27,8 @@ interface InverterStringAnalysisPanelProps {
   governorateId: string;
   governorateNameAr: string;
   cellSummerMaxTempC?: number;
+  systemArchitecture?: SystemArchitecture;
+  annualYieldKwhBaseline?: number;
 }
 
 export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelProps> = ({
@@ -36,6 +40,8 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
   governorateId,
   governorateNameAr,
   cellSummerMaxTempC = 65,
+  systemArchitecture,
+  annualYieldKwhBaseline,
 }) => {
   const [inverterBrandId, setInverterBrandId] = useState<string>('auto');
   const [inverterMaxDcLimitOverrideV, setInverterMaxDcLimitOverrideV] = useState<number | undefined>(
@@ -78,6 +84,11 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
         mpptMinV: mpptMinVOverride,
         mpptMaxV: mpptMaxVOverride,
         panelsPerStringOverride,
+        inverterBrandId:
+          inverterBrandId !== 'auto' && inverterBrandId !== 'custom'
+            ? inverterBrandId
+            : undefined,
+        pvModuleBrandId: pvModuleBrandId !== 'default' ? pvModuleBrandId : undefined,
       }),
     [
       panelCount,
@@ -95,6 +106,8 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
       mpptMinVOverride,
       mpptMaxVOverride,
       panelsPerStringOverride,
+      inverterBrandId,
+      pvModuleBrandId,
     ]
   );
 
@@ -428,6 +441,56 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
         </div>
       )}
 
+      {electricalDesign.impossibleWindowAlertAr && (
+        <div className="bg-rose-50 border-2 border-rose-500 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+          <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <div className="font-extrabold text-rose-900">تعارض نافذة الجهد (Impossible String Window)</div>
+            <p className="mt-0.5 leading-relaxed">{electricalDesign.impossibleWindowAlertAr}</p>
+          </div>
+        </div>
+      )}
+
+      {electricalDesign.currentAlertAr && (
+        <div className="bg-rose-50 border border-rose-400 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+          <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <div className="font-extrabold text-rose-900">تحذير تجاوز تيار مدخل MPPT المسموح</div>
+            <p className="mt-0.5 leading-relaxed">{electricalDesign.currentAlertAr}</p>
+          </div>
+        </div>
+      )}
+
+      {electricalDesign.iscAlertAr && (
+        <div className="bg-rose-50 border border-rose-400 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+          <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <div className="font-extrabold text-rose-900">تحذير تجاوز تيار القصر (Isc_max) لمدخل العاكس</div>
+            <p className="mt-0.5 leading-relaxed">{electricalDesign.iscAlertAr}</p>
+          </div>
+        </div>
+      )}
+
+      {electricalDesign.maxPowerAlertAr && (
+        <div className="bg-rose-50 border border-rose-400 text-rose-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+          <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <div className="font-extrabold text-rose-900">تجاوز قدرة المدخل DC القصوى للعاكس</div>
+            <p className="mt-0.5 leading-relaxed">{electricalDesign.maxPowerAlertAr}</p>
+          </div>
+        </div>
+      )}
+
+      {electricalDesign.dcAcAlertAr && (
+        <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl p-3 flex items-start gap-2.5 text-xs">
+          <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <div className="font-extrabold text-amber-900">مراجعة نسبة التحميل DC/AC</div>
+            <p className="mt-0.5 leading-relaxed">{electricalDesign.dcAcAlertAr}</p>
+          </div>
+        </div>
+      )}
+
       {/* Verification Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <div
@@ -456,7 +519,7 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
             </span>
           </div>
           <div
-            className={`font-mono-num font-extrabold text-base mt-1 ${
+            className={`font-mono-num font-extrabold text-base mt-1 tabular-nums ${
               electricalDesign.isWithinInverterVocLimit ? 'text-emerald-700' : 'text-rose-700'
             }`}
           >
@@ -496,7 +559,7 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
             </span>
           </div>
           <div
-            className={`font-mono-num font-extrabold text-base mt-1 ${
+            className={`font-mono-num font-extrabold text-base mt-1 tabular-nums ${
               electricalDesign.isWithinMpptWindow ? 'text-emerald-700' : 'text-amber-800'
             }`}
           >
@@ -506,7 +569,113 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
             الحد الأدنى لتشغيل MPPT: <strong className="font-mono-num">{electricalDesign.minMpptPanelsPerString} ألواح/سلسلة</strong> · {electricalDesign.mpptAlertAr}
           </div>
         </div>
+
+        <div
+          className={`rounded-xl border p-3.5 ${
+            electricalDesign.isCurrentWithinMpptLimit && electricalDesign.isIscWithinLimit
+              ? 'bg-white border-slate-200'
+              : 'bg-rose-50 border-rose-300'
+          }`}
+        >
+          <div className="text-[11px] text-slate-500 mb-1">
+            تيار التشغيل وتيار القصر (Imp / Isc per MPPT)
+          </div>
+          <div className="font-mono-num font-bold text-slate-900 tabular-nums">
+            Imp: {electricalDesign.totalImpPerMpptA}A / {electricalDesign.maxMpptCurrentA}A · Isc: {electricalDesign.totalIscPerMpptA}A / {electricalDesign.maxMpptIscA}A
+          </div>
+          <div className="text-[11px] text-slate-600 mt-0.5">
+            {electricalDesign.stringsPerMppt} سلسلة/مدخل · Imp اللوح {electricalDesign.pvImpA}A / Isc {electricalDesign.pvIscA}A
+          </div>
+        </div>
+
+        <div
+          className={`rounded-xl border p-3.5 ${
+            electricalDesign.isPowerWithinInverterLimit
+              ? 'bg-white border-slate-200'
+              : 'bg-rose-50 border-rose-300'
+          }`}
+        >
+          <div className="text-[11px] text-slate-500 mb-1">
+            قدرة المدخل DC العظمى ونسبة DC/AC
+          </div>
+          <div className="font-mono-num font-bold text-slate-900 tabular-nums">
+            {systemSizeKwp} kWp / حد {electricalDesign.maxDcInputPowerKw} kWp · DC/AC = {electricalDesign.dcAcRatio}
+          </div>
+          <div className="text-[11px] text-slate-600 mt-0.5">
+            {electricalDesign.isPowerWithinInverterLimit
+              ? 'ضمن قدرة الدخل الاسمية الآمنة للعاكس'
+              : 'تتجاوز قدرة المدخل DC القصوى المسموحة'}
+          </div>
+        </div>
       </div>
+
+      {/* Per-String Individual Verification Breakdown */}
+      {electricalDesign.stringDetails.length > 0 && (
+        <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-extrabold text-slate-900">
+              التدقيق الهندسي المنفرد لكل سلسلة ({electricalDesign.stringDetails.length} سلاسل فعلية)
+            </span>
+            <span
+              className={`font-mono-num font-bold ${
+                electricalDesign.invalidStringsCount === 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {electricalDesign.invalidStringsCount === 0
+                ? 'جميع السلاسل مطابقة'
+                : `${electricalDesign.invalidStringsCount} سلسلة غير مطابقة`}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right border-collapse text-[11px]">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                  <th className="py-1.5 px-2 whitespace-nowrap">السلسلة</th>
+                  <th className="py-1.5 px-2 whitespace-nowrap">الألواح</th>
+                  <th className="py-1.5 px-2 whitespace-nowrap">مدخل MPPT</th>
+                  <th className="py-1.5 px-2 whitespace-nowrap">Voc شتاءً</th>
+                  <th className="py-1.5 px-2 whitespace-nowrap">Vmp صيفاً</th>
+                  <th className="py-1.5 px-2 whitespace-nowrap">التيار (Imp/Isc)</th>
+                  <th className="py-1.5 px-2 whitespace-nowrap">الحالة</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {electricalDesign.stringDetails.map((st) => (
+                  <tr key={st.stringNo} className={st.isValid ? '' : 'bg-rose-50/70'}>
+                    <td className="py-1.5 px-2 font-mono-num font-bold text-slate-900 whitespace-nowrap">
+                      String #{st.stringNo}
+                    </td>
+                    <td className="py-1.5 px-2 font-mono-num whitespace-nowrap">{st.panelsCount} لوح</td>
+                    <td className="py-1.5 px-2 font-mono-num whitespace-nowrap">MPPT {st.assignedMppt}</td>
+                    <td className={`py-1.5 px-2 font-mono-num font-bold whitespace-nowrap ${st.isVocValid ? 'text-slate-900' : 'text-rose-700'}`}>
+                      {st.vocWinterV}V
+                    </td>
+                    <td className={`py-1.5 px-2 font-mono-num whitespace-nowrap ${st.isMpptMinValid && st.isMpptMaxValid ? 'text-slate-800' : 'text-amber-800 font-bold'}`}>
+                      {st.vmpSummerV}V
+                    </td>
+                    <td className="py-1.5 px-2 font-mono-num text-slate-700 whitespace-nowrap">
+                      {st.impA}A / {st.iscA}A
+                    </td>
+                    <td className="py-1.5 px-2 whitespace-nowrap">
+                      {st.isValid ? (
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>صحيحة</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-700">
+                          <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{st.errorsAr[0] ?? 'خارج الحدود'}</span>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Interactive String Lengths Verification Table */}
       <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
@@ -623,6 +792,27 @@ export const InverterStringAnalysisPanel: React.FC<InverterStringAnalysisPanelPr
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Detailed Jordan Market Inverter Comparison Synced with String Length Tester */}
+      <div className="pt-2">
+        <InverterMarketComparisonPanel
+          inverterCapacityKw={inverterCapacityKw}
+          isThreePhaseSystem={isThreePhaseSystem}
+          systemArchitecture={systemArchitecture}
+          selectedInverterId={inverterBrandId === 'auto' || inverterBrandId === 'custom' ? undefined : inverterBrandId}
+          systemSizeKwp={systemSizeKwp}
+          annualYieldKwhBaseline={annualYieldKwhBaseline}
+          compact
+          onSelectInverter={(inv) => {
+            setInverterBrandId(inv.id);
+            setInverterMaxDcLimitOverrideV(
+              isThreePhaseSystem ? inv.maxDcInputVoltageV : inv.maxDcInputVoltage1P_V
+            );
+            setMpptMinVOverride(isThreePhaseSystem ? inv.mpptMinV_3P : inv.mpptMinV_1P);
+            setMpptMaxVOverride(isThreePhaseSystem ? inv.mpptMaxV_3P : inv.mpptMaxV_1P);
+          }}
+        />
       </div>
     </div>
   );

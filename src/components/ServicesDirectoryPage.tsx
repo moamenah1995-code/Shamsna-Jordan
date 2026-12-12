@@ -43,6 +43,7 @@ const SERVICE_ICONS: Record<
   engineer: Compass,
   'pro-calculator': SlidersHorizontal,
   'battery-calculator': BatteryCharging,
+  'tilt-optimizer': SlidersHorizontal,
   'bos-components': Cable,
   report: FileText,
   distribution: Building2,
@@ -319,7 +320,7 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
                     </h3>
 
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                      مؤشر الأسعار الحالي (0.65–0.75 د.أ/واط)، تكلفة نظام 5 كيلوواط، وفترة الاسترداد بدون تعقيد.
+                      جدول الأسعار المتدرج (&lt;3 / 3–10 / &gt;10 kW)، مقارنة الأنظمة، معايير الجودة، وقائمة التحقق قبل التعاقد.
                     </p>
                   </div>
 

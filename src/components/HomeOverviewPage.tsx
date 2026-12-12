@@ -550,21 +550,21 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">سعر السوق (3–5 kW)</div>
+                    <div className="text-[11px] text-slate-500">التسعير المتدرج (&lt;3 إلى &gt;10kW)</div>
                     <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
+                      0.55–0.90 JOD/Wp
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-xl p-3">
+                    <div className="text-[11px] text-slate-500">منزلي قياسي (3–10 kW)</div>
+                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
                       0.65–0.75 JOD/Wp
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">مثال نظام 5 كيلوواط</div>
-                    <div className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
-                      3,250–3,750 د.أ
-                    </div>
-                  </div>
-                  <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">فترة الاسترداد</div>
+                    <div className="text-[11px] text-slate-500">استرداد ديناميكي</div>
                     <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
-                      4 – 6 سنوات
+                      4 – 7 سنوات*
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">

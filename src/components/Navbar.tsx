@@ -26,7 +26,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeServiceId = null,
   isEngineerRoute = false,
 }) => {
-  const isInstallGuideRoot = currentPath === '/install-guide';
+  const isInstallGuideRoot =
+    currentPath === '/installation' || currentPath === '/install-guide';
   const isEngineerTrackQuery = currentPath === '/services' && currentSearch.includes('track=engineer');
   const isVisitorTrackQuery =
     currentPath === '/services' && !currentSearch.includes('track=engineer');
@@ -45,6 +46,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     isEngineerRoute ||
     activeServiceId === 'pro-calculator' ||
     activeServiceId === 'battery-calculator' ||
+    activeServiceId === 'tilt-optimizer' ||
     isEngineerCalculatorQuery ||
     isEngineerMethodologyQuery ||
     activeServiceId === 'report' ||
@@ -124,17 +126,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             احسب نظامك
           </a>
           <a
-            href="/bos-components"
+            href="/equipment"
             onClick={(e) => {
               e.preventDefault();
               onNavigateServiceSection('bos-components');
             }}
-            className={navLinkClass(activeServiceId === 'bos-components')}
+            className={navLinkClass(activeServiceId === 'bos-components' || currentPath === '/equipment')}
           >
             القطع المناسبة
           </a>
           <a
-            href="/install-guide"
+            href="/installation"
             onClick={(e) => {
               e.preventDefault();
               onNavigateInstallGuide();
@@ -246,17 +248,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           احسب نظامك
         </a>
         <a
-          href="/bos-components"
+          href="/equipment"
           onClick={(e) => {
             e.preventDefault();
             onNavigateServiceSection('bos-components');
           }}
-          className={mobileLinkClass(activeServiceId === 'bos-components')}
+          className={mobileLinkClass(activeServiceId === 'bos-components' || currentPath === '/equipment')}
         >
           القطع المناسبة
         </a>
         <a
-          href="/install-guide"
+          href="/installation"
           onClick={(e) => {
             e.preventDefault();
             onNavigateInstallGuide();

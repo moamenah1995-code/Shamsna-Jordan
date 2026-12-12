@@ -19,6 +19,7 @@ import {
   Box,
   Building2,
   Calculator,
+  Camera,
   CheckCircle2,
   Download,
   Factory,
@@ -81,15 +82,17 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
   onBackHome,
 }) => {
   const [input, setInput] = useState<StandaloneCalculatorInput>({
-    inputMode: 'bill',
+    inputMode: 'kwh',
     monthlyBillJod: 140,
     monthlyKwh: 1000,
+    auxiliaryFeesJod: 0,
     sector: 'residential_subsidized',
     industrialTariffFils: 95,
     governorateId: 'amman',
     architecture: 'on_grid',
     mountingType: 'concrete_rooftop',
     panelWattage: 610,
+    contractualPhase: '1_phase',
     coverageTargetPct: 95,
     selfConsumptionPct: 18,
     hybridBatteryKwh: 5,
@@ -104,11 +107,97 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
   const [showGridMapper, setShowGridMapper] = useState(false);
   const [show3dSimulator, setShow3dSimulator] = useState(false);
   const [gridRoofSize, setGridRoofSize] = useState({ widthM: 14, depthM: 12 });
+  const [billOcrState, setBillOcrState] = useState<{
+    loading: boolean;
+    error: string | null;
+    note: string | null;
+  }>({ loading: false, error: null, note: null });
 
   const [showReportPreview, setShowReportPreview] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState('');
   const reportContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const handleBillImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 6 * 1024 * 1024) {
+      setBillOcrState({
+        loading: false,
+        error: 'حجم صورة الفاتورة يتجاوز 6 ميجابايت؛ يرجى ضغط الصورة والمحاولة مجدداً.',
+        note: null,
+      });
+      return;
+    }
+    setBillOcrState({ loading: true, error: null, note: null });
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        const resp = await fetch('/api/bill/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: base64,
+            mimeType: file.type || 'image/jpeg',
+          }),
+        });
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          error?: string;
+          monthlyKwh?: number | null;
+          billJod?: number | null;
+          auxiliaryFeesJod?: number | null;
+          tariffSectorGuess?: StandaloneSectorId | 'unknown';
+          confidence?: string;
+          notesAr?: string;
+        };
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || 'تعذر قراءة بيانات الفاتورة تلقائياً.');
+        }
+        const patch: Partial<StandaloneCalculatorInput> = {};
+        if (typeof data.monthlyKwh === 'number' && data.monthlyKwh > 0) {
+          patch.inputMode = 'kwh';
+          patch.monthlyKwh = Math.round(data.monthlyKwh);
+        } else if (typeof data.billJod === 'number' && data.billJod > 0) {
+          patch.inputMode = 'bill';
+          patch.monthlyBillJod = Math.round(data.billJod);
+        }
+        if (typeof data.auxiliaryFeesJod === 'number' && data.auxiliaryFeesJod >= 0) {
+          patch.auxiliaryFeesJod = Math.round(data.auxiliaryFeesJod * 10) / 10;
+        }
+        if (data.tariffSectorGuess && data.tariffSectorGuess !== 'unknown') {
+          patch.sector = data.tariffSectorGuess;
+        }
+        updateInput(patch);
+        setBillOcrState({
+          loading: false,
+          error: null,
+          note:
+            data.notesAr ||
+            (typeof data.monthlyKwh === 'number'
+              ? `تم استخراج الاستهلاك: ${Math.round(data.monthlyKwh)} kWh/شهر (دقة: ${data.confidence || 'متوسطة'}).`
+              : 'تمت قراءة الفاتورة وتحديث الحقول تلقائياً.'),
+        });
+      } catch (err) {
+        setBillOcrState({
+          loading: false,
+          error: err instanceof Error ? err.message : 'تعذر تحليل الفاتورة.',
+          note: null,
+        });
+      }
+    };
+    reader.onerror = () => {
+      setBillOcrState({
+        loading: false,
+        error: 'تعذر قراءة الملف المختار من الجهاز.',
+        note: null,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
   const result = useMemo(() => calculateStandaloneSolarFeasibility(input), [input]);
 
@@ -341,43 +430,70 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               )}
             </div>
 
-            {/* 2. Bill or kWh Input */}
+            {/* 2. Bill or kWh Input + OCR + Contractual Phase */}
             <div className="space-y-3 pt-4 border-t border-slate-100">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-extrabold text-slate-900">
-                  2. الفاتورة الشهرية أو الاستهلاك
+                  2. الاستهلاك أو الفاتورة الشهرية
                 </label>
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateInput({
-                        inputMode: 'bill',
-                        monthlyBillJod: Math.round(result.monthlyBillJod),
-                      })
-                    }
-                    className={`px-2.5 py-1 text-xs font-bold rounded-md cursor-pointer ${
-                      input.inputMode === 'bill' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                    }`}
-                  >
-                    بالدينار (JOD)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateInput({
-                        inputMode: 'kwh',
-                        monthlyKwh: result.monthlyKwh,
-                      })
-                    }
-                    className={`px-2.5 py-1 text-xs font-bold rounded-md cursor-pointer ${
-                      input.inputMode === 'kwh' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                    }`}
-                  >
-                    كيلوواط (kWh)
-                  </button>
-                </div>
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg cursor-pointer transition-colors">
+                  {billOcrState.loading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{billOcrState.loading ? 'جاري التحليل...' : 'استخراج من صورة الفاتورة'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleBillImageUpload}
+                    disabled={billOcrState.loading}
+                    className="sr-only"
+                  />
+                </label>
               </div>
+
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateInput({
+                      inputMode: 'kwh',
+                      monthlyKwh: result.monthlyKwh,
+                    })
+                  }
+                  className={`px-2.5 py-1.5 text-xs font-bold rounded-md cursor-pointer ${
+                    input.inputMode === 'kwh' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  كيلوواط (kWh) ★
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateInput({
+                      inputMode: 'bill',
+                      monthlyBillJod: Math.round(result.monthlyBillJod),
+                    })
+                  }
+                  className={`px-2.5 py-1.5 text-xs font-bold rounded-md cursor-pointer ${
+                    input.inputMode === 'bill' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  بالدينار (JOD)
+                </button>
+              </div>
+
+              {billOcrState.error && (
+                <div className="text-[11px] text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                  {billOcrState.error}
+                </div>
+              )}
+              {billOcrState.note && (
+                <div className="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                  {billOcrState.note}
+                </div>
+              )}
 
               <div className="flex items-center gap-3">
                 <input
@@ -403,6 +519,59 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       الفاتورة الشهرية ≈ <strong className="font-mono-num text-slate-900">{formatNum(result.monthlyBillJod, 1)} د.أ</strong>
                     </span>
                   )}
+                </div>
+              </div>
+
+              {input.inputMode === 'bill' && (
+                <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px]">
+                  <label htmlFor="standalone-aux-fees" className="font-bold text-slate-700">
+                    رسوم النفايات والخدمات المقطوعة (د.أ)
+                  </label>
+                  <input
+                    id="standalone-aux-fees"
+                    type="number"
+                    min={0}
+                    max={150}
+                    step={0.5}
+                    value={input.auxiliaryFeesJod ?? 0}
+                    onChange={(e) =>
+                      updateInput({ auxiliaryFeesJod: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    className="w-20 px-2 py-1 font-mono-num font-bold text-slate-900 bg-white border border-slate-300 rounded-md"
+                  />
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-slate-800">اشتراك العداد الحالي:</span>
+                  <span className="font-mono-num text-slate-500">
+                    {input.contractualPhase === '3_phase' ? '3 فاز قائم' : '1 فاز قائم'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => updateInput({ contractualPhase: '1_phase' })}
+                    className={`py-1.5 font-bold rounded-md cursor-pointer ${
+                      (input.contractualPhase ?? '1_phase') === '1_phase'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    1 فاز
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateInput({ contractualPhase: '3_phase' })}
+                    className={`py-1.5 font-bold rounded-md cursor-pointer ${
+                      input.contractualPhase === '3_phase'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    3 فاز
+                  </button>
                 </div>
               </div>
             </div>
@@ -874,15 +1043,30 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   <div className="text-[11px] text-slate-500">دينار أردني</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500">فترة الاسترداد</div>
+                  <div className="text-xs text-slate-500">فترة الاسترداد (البسيطة)</div>
                   <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-amber-600 mt-0.5">
-                    {formatNum(result.paybackYears, 1)} <span className="text-xs text-slate-600">سنة</span>
+                    {result.paybackYears !== null ? (
+                      <>
+                        {formatNum(result.paybackYears, 1)}{' '}
+                        <span className="text-xs text-slate-600">سنة</span>
+                      </>
+                    ) : (
+                      <span className="text-lg">&gt; 25 سنة</span>
+                    )}
                   </div>
+                  {result.discountedPaybackYears !== null && (
+                    <div className="text-[11px] font-mono-num text-slate-500">
+                      مخصومة: {formatNum(result.discountedPaybackYears, 1)} سنة
+                    </div>
+                  )}
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500">التوفير السنوي</div>
+                  <div className="text-xs text-slate-500">التوفير السنوي · IRR</div>
                   <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-0.5">
                     {formatNum(result.annualSavingsJod)} <span className="text-xs text-emerald-700">د.أ</span>
+                  </div>
+                  <div className="text-[11px] font-mono-num text-slate-500">
+                    IRR {result.irrPercent !== null ? `${formatNum(result.irrPercent, 1)}%` : '—'} · LCOE {result.lcoeFilsPerKwh} فلس
                   </div>
                 </div>
               </div>
@@ -931,9 +1115,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               <div className="pt-3 border-t border-slate-100 space-y-3 text-[11px] text-slate-600">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    معامل الأداء <strong className="text-slate-900">Performance Ratio (PR)</strong>:{' '}
+                    معامل الأداء الصافي <strong className="text-slate-900">Pure PR</strong>:{' '}
                     <strong className="font-mono-num text-emerald-700">
-                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                      {result.pureSystemPrPct}% ({formatNum(result.pureSystemPr, 3)})
                     </strong>{' '}
                     <span className="text-slate-500">
                       (توجيه {result.orientationEfficiencyPct}% · ظلال {result.shadingLossPct}%)
@@ -942,7 +1126,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   <span>
                     مصدر بيانات الإشعاع:{' '}
                     <strong className="font-mono-num text-slate-800">
-                      PVGIS 5.3 / Global Solar Atlas ({result.governorate.psh} PSH)
+                      PVGIS 5.3 / Global Solar Atlas ({formatNum(result.specificYieldPoaKwhPerKwp)} kWh/kWp/yr)
                     </strong>
                   </span>
                 </div>
@@ -951,10 +1135,10 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 <div className="bg-slate-900 text-white rounded-xl p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-700/80" dir="ltr">
                     <span className="font-mono-num font-extrabold text-amber-400">
-                      Energy = kWp × PSH × 365 × PR
+                      Energy = kWp × SpecificYield_POA × Pure_PR
                     </span>
                     <span className="font-mono-num text-slate-200">
-                      {result.systemSizeKwp} × {result.governorate.psh} × 365 × {result.performanceRatio} ={' '}
+                      {result.systemSizeKwp} × {formatNum(result.specificYieldPoaKwhPerKwp)} × {formatNum(result.pureSystemPr, 3)} ={' '}
                       <strong className="text-emerald-400">{formatNum(result.annualGenerationKwh)} kWh/yr</strong>
                     </span>
                   </div>
@@ -963,27 +1147,27 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       <strong className="font-mono-num text-amber-300">kWp:</strong> القدرة المركبة ({result.systemSizeKwp})
                     </div>
                     <div>
-                      <strong className="font-mono-num text-amber-300">PSH:</strong> ساعات الذروة ({result.governorate.psh} س/يوم)
+                      <strong className="font-mono-num text-amber-300">NPV (6%):</strong> {formatNum(result.npv25YearsJod)} د.أ
                     </div>
                     <div>
-                      <strong className="font-mono-num text-amber-300">365:</strong> أيام السنة التشغيلية
+                      <strong className="font-mono-num text-amber-300">LCOE:</strong> {result.lcoeFilsPerKwh} فلس/kWh
                     </div>
                     <div>
-                      <strong className="font-mono-num text-amber-300">PR:</strong> معامل الأداء الفعلي ({Math.round(result.performanceRatio * 100)}%)
+                      <strong className="font-mono-num text-amber-300">Pure PR:</strong> {result.pureSystemPrPct}%
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                   <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5">
-                    <span className="text-emerald-900 font-semibold block">معامل الأداء (PR)</span>
+                    <span className="text-emerald-900 font-semibold block">معامل الأداء الصافي (PR)</span>
                     <strong className="font-mono-num text-emerald-700">
-                      {Math.round(result.performanceRatio * 100)}% ({result.performanceRatio})
+                      {result.pureSystemPrPct}% ({formatNum(result.pureSystemPr, 3)})
                     </strong>
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                    <span className="text-slate-500 block">PSH المستخدمة</span>
-                    <strong className="font-mono-num text-slate-900">{result.governorate.psh} ساعة/يوم</strong>
+                    <span className="text-slate-500 block">الإنتاج النوعي POA</span>
+                    <strong className="font-mono-num text-slate-900">{formatNum(result.specificYieldPoaKwhPerKwp)} kWh/kWp</strong>
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
                     <span className="text-slate-500 block">معدل التدهور السنوي</span>
@@ -1001,16 +1185,6 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     )}
                   </div>
                 </div>
-
-                {input.architecture !== 'off_grid' && (
-                  <div className="bg-amber-50/80 border border-amber-300 rounded-xl p-3 text-xs text-slate-800 leading-relaxed">
-                    <strong className="text-slate-950">
-                      إخلاء مسؤولية فني بجانب سعر التصدير ({Math.round(result.sectorConfig.exportTariffJod * 1000)} فلس/kWh):
-                    </strong>{' '}
-                    سعر تصدير الكيلوواط تقديري بناءً على متوسط تعرفة صافي الفوترة المعتمد من{' '}
-                    <strong className="text-slate-950">هيئة تنظيم قطاع الطاقة والمعادن (EMRC)</strong> وقد يخضع للتحديث حسب أحدث التعليمات أو نوع عقد الربط.
-                  </div>
-                )}
 
                 {/* Automated Annual Market Price Index */}
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1056,33 +1230,15 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   </table>
                 </div>
 
-                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs text-slate-700 leading-relaxed">
+                {/* Transparent Engineering Guardrail */}
+                <div className="bg-amber-50/75 border border-amber-300 rounded-xl p-3.5 text-xs text-slate-800 leading-relaxed flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
-                    التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ. (PR ={' '}
-                    <strong className="font-mono-num text-slate-900">{Math.round(result.performanceRatio * 100)}%</strong>).
+                    <strong className="text-slate-950">افتراضات الحساب وإخلاء المسؤولية:</strong>{' '}
+                    النتائج تقديرات أولية مبنية على بيانات PVGIS 5.3، فقد الحرارة والغبار، تدهور 0.5%/سنة، وصافي الفوترة من EMRC (تصدير {Math.round(result.sectorConfig.exportTariffJod * 1000)} فلس/kWh)؛ ولا تغني عن الكشف الميداني لتحديد التصميم النهائي.
                   </div>
-                  <div className="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span>
-                      <strong className="text-slate-900">الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
-                    </span>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <a
-                        href="tel:+962770795947"
-                        dir="ltr"
-                        className="font-mono-num font-bold text-amber-900 hover:text-slate-950 underline underline-offset-2"
-                      >
-                        +962 77 079 5947
-                      </a>
-                      <a
-                        href="mailto:moamenah1995@gmail.com"
-                        dir="ltr"
-                        className="font-mono-num font-semibold text-slate-800 hover:text-amber-900 underline underline-offset-2"
-                      >
-                        moamenah1995@gmail.com
-                      </a>
-                    </div>
-                  </div>
+                  <span className="font-mono-num font-bold text-amber-900">
+                    إشراف: م. مؤمنة العليمات
+                  </span>
                 </div>
 
                 {/* Prominent Technical Warning + Interactive Power Factor Correction (PFC) Sub-Calculator */}
@@ -1313,10 +1469,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               panelWattage={input.panelWattage}
               systemSizeKwp={result.systemSizeKwp}
               inverterCapacityKw={result.inverterKw}
-              isThreePhaseSystem={result.systemSizeKwp > 5.0}
+              isThreePhaseSystem={result.inverterKw > 5.0}
               governorateId={result.governorate.id}
               governorateNameAr={result.governorate.nameAr}
               cellSummerMaxTempC={65}
+              systemArchitecture={input.architecture}
+              annualYieldKwhBaseline={result.annualGenerationKwh}
             />
 
             {/* Dynamic Jordanian Engineering Specs & Field Guidelines Card */}
@@ -1330,7 +1488,15 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     مقارنة التكلفة التراكمية لـ 25 عاماً (مع النظام مقابل دون طاقة شمسية)
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    نقطة التعادل (Break-even) تتحقق في <strong className="text-emerald-700 font-mono-num">السنة {result.breakEvenYear}</strong> بصافي ربح {formatNum(result.netProfit25YearsJod)} د.أ (عائد {result.roi25YearsPct}%).
+                    {result.breakEvenYear !== null ? (
+                      <>
+                        نقطة التعادل (Break-even) تتحقق في{' '}
+                        <strong className="text-emerald-700 font-mono-num">السنة {result.breakEvenYear}</strong> بصافي ربح{' '}
+                        {formatNum(result.netProfit25YearsJod)} د.أ (عائد {result.roi25YearsPct}%).
+                      </>
+                    ) : (
+                      `تتجاوز نقطة التعادل 25 عاماً للوضع المختار (صافي 25 سنة: ${formatNum(result.netProfit25YearsJod)} د.أ).`
+                    )}
                   </p>
                 </div>
               </div>
@@ -1356,17 +1522,19 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       ]}
                       labelFormatter={(yr) => `السنة ${yr}`}
                     />
-                    <ReferenceLine
-                      x={result.breakEvenYear}
-                      stroke="#d97706"
-                      strokeDasharray="4 4"
-                      label={{
-                        value: `Break-even: Y${result.breakEvenYear}`,
-                        position: 'top',
-                        fill: '#92400e',
-                        fontSize: 11,
-                      }}
-                    />
+                    {result.breakEvenYear !== null && (
+                      <ReferenceLine
+                        x={result.breakEvenYear}
+                        stroke="#d97706"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `Break-even: Y${result.breakEvenYear}`,
+                          position: 'top',
+                          fill: '#92400e',
+                          fontSize: 11,
+                        }}
+                      />
+                    )}
                     <Area
                       type="monotone"
                       dataKey="cumulativeWithoutSolarJod"
@@ -1401,7 +1569,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     التقرير الهندسي والمالي المستقل (جاهز للتصدير PDF)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    يتضمن ملخص الحسابات، نقطة التعادل (السنة {result.breakEvenYear})، وبطاقة المواصفات الهندسية الديناميكية.
+                    {result.breakEvenYear !== null
+                      ? `يتضمن ملخص الحسابات، نقطة التعادل (السنة ${result.breakEvenYear})، وبطاقة المواصفات الهندسية الديناميكية.`
+                      : 'يتضمن ملخص الحسابات، التدفقات النقدية لـ 25 سنة، وبطاقة المواصفات الهندسية الديناميكية.'}
                   </p>
                 </div>
               </div>
@@ -1472,7 +1642,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <div className="text-slate-500">استرداد رأس المال</div>
                   <div className="font-mono-num font-extrabold text-amber-700 text-sm mt-0.5">
-                    السنة {result.breakEvenYear} (Break-even)
+                    {result.breakEvenYear !== null ? `السنة ${result.breakEvenYear} (Break-even)` : '> 25 سنة'}
                   </div>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
@@ -1587,7 +1757,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     ملخص التعرفة والتدفق النقدي لـ 25 عاماً ({result.sectorConfig.labelAr} · {result.architecture === 'off_grid' ? 'Off-Grid' : result.architecture === 'hybrid' ? 'Hybrid' : 'On-Grid'})
                   </span>
                   <span className="font-mono-num font-bold text-amber-900">
-                    Break-even reached in Year {result.breakEvenYear} (نقطة التعادل في السنة {result.breakEvenYear})
+                    {result.breakEvenYear !== null
+                      ? `Break-even reached in Year ${result.breakEvenYear} (نقطة التعادل في السنة ${result.breakEvenYear})`
+                      : 'فترة الاسترداد > 25 سنة للوضع المختار'}
                   </span>
                 </div>
                 <table className="w-full text-xs text-right">
@@ -1602,15 +1774,22 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-mono-num">
                     {result.cashFlow25Years
-                      .filter((r) => [0, 1, 3, 5, 10, 15, 20, 25].includes(r.year) || r.year === result.breakEvenYear)
-                      .map((row) => (
+                      .filter(
+                        (r) =>
+                          [0, 1, 3, 5, 10, 15, 20, 25].includes(r.year) ||
+                          (result.breakEvenYear !== null && r.year === result.breakEvenYear)
+                      )
+                      .map((row) => {
+                        const isBreakEven =
+                          result.breakEvenYear !== null && row.year === result.breakEvenYear;
+                        return (
                         <tr
                           key={row.year}
-                          className={row.year === result.breakEvenYear ? 'bg-amber-50 font-bold' : ''}
+                          className={isBreakEven ? 'bg-amber-50 font-bold' : ''}
                         >
                           <td className="py-2 px-3 text-slate-900">
                             {row.yearLabel}
-                            {row.year === result.breakEvenYear ? ' (نقطة التعادل)' : ''}
+                            {isBreakEven ? ' (نقطة التعادل)' : ''}
                           </td>
                           <td className="py-2 px-3 text-rose-700">
                             {formatNum(row.cumulativeWithoutSolarJod)} د.أ
@@ -1630,7 +1809,8 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                             {formatNum(row.netPositionJod)} د.أ
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>

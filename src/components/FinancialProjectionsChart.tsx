@@ -21,10 +21,10 @@ import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart
 export interface FinancialProjectionsChartProps {
   projections: YearlyCashFlowPoint[];
   totalSystemCostJOD: number;
-  paybackPeriodYears: number;
+  paybackPeriodYears: number | null;
   netSavings25YearsJOD: number;
   roi25YearsPercentage: number;
-  breakEvenYear?: number;
+  breakEvenYear?: number | null;
   isHybrid?: boolean;
 }
 
@@ -125,13 +125,15 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
   const resolvedBreakEvenYear = useMemo(() => {
     if (breakEvenYear !== undefined) return breakEvenYear;
     const hit = projections.find((p) => p.year >= 1 && p.netPositionJod >= 0);
-    return hit?.year ?? Math.max(1, Math.ceil(paybackPeriodYears));
+    if (hit) return hit.year;
+    return paybackPeriodYears !== null ? Math.max(1, Math.ceil(paybackPeriodYears)) : null;
   }, [breakEvenYear, projections, paybackPeriodYears]);
 
   const breakEvenPoint = useMemo(
     () =>
-      projections.find((p) => p.year === resolvedBreakEvenYear) ??
-      projections[projections.length - 1],
+      resolvedBreakEvenYear !== null
+        ? projections.find((p) => p.year === resolvedBreakEvenYear) ?? null
+        : null,
     [projections, resolvedBreakEvenYear]
   );
 
@@ -206,10 +208,16 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
         <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
           <div className="text-xs text-slate-500">نقطة التعادل (استرداد التكلفة)</div>
           <div className="font-mono-num text-lg font-extrabold text-slate-900 mt-0.5">
-            السنة {resolvedBreakEvenYear}
-            <span className="text-xs font-normal text-slate-500 mr-1.5">
-              ({formatNumber(paybackPeriodYears, 1)} سنة فعلياً)
-            </span>
+            {resolvedBreakEvenYear !== null ? (
+              <>
+                السنة {resolvedBreakEvenYear}
+                <span className="text-xs font-normal text-slate-500 mr-1.5">
+                  ({paybackPeriodYears !== null ? `${formatNumber(paybackPeriodYears, 1)} سنة فعلياً` : '—'})
+                </span>
+              </>
+            ) : (
+              <span className="text-amber-700 text-base">لا تُسترد خلال 25 سنة</span>
+            )}
           </div>
         </div>
 
@@ -312,19 +320,21 @@ export const FinancialProjectionsChart: React.FC<FinancialProjectionsChartProps>
                   }
                 />
                 <Tooltip content={<ChartTooltip />} />
-                <ReferenceLine
-                  x={resolvedBreakEvenYear}
-                  stroke="#d97706"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 4"
-                  label={{
-                    value: `التعادل: سنة ${resolvedBreakEvenYear}`,
-                    position: 'top',
-                    fill: '#b45309',
-                    fontSize: 11,
-                    fontWeight: 700,
-                  }}
-                />
+                {resolvedBreakEvenYear !== null && (
+                  <ReferenceLine
+                    x={resolvedBreakEvenYear}
+                    stroke="#d97706"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 4"
+                    label={{
+                      value: `التعادل: سنة ${resolvedBreakEvenYear}`,
+                      position: 'top',
+                      fill: '#b45309',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  />
+                )}
                 <Line
                   type="monotone"
                   dataKey="systemCostBaselineJod"

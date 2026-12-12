@@ -196,6 +196,17 @@ function selectDcBreakerA(currentA: number): number {
   return standardRatings.find((r) => r >= target) ?? 400;
 }
 
+function finiteOr(val: unknown, fallback: number): number {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : fallback;
+  }
+  if (typeof val === 'string' && val.trim().length > 0) {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
+
 export function calculateBatteryBankSizing(input: BatterySizingInput): BatterySizingResult {
   const gov =
     JORDAN_GOVERNORATES.find((g) => g.id === input.governorateId) ?? JORDAN_GOVERNORATES[0];
@@ -205,7 +216,10 @@ export function calculateBatteryBankSizing(input: BatterySizingInput): BatterySi
   const pshWinter = Number((gov.psh * (gov.id === 'aqaba' || gov.id === 'maan' ? 0.76 : 0.68)).toFixed(2));
   const designPsh = input.seasonFocus === 'winter' ? pshWinter : pshAnnual;
 
-  const activeLoads = input.loads.filter((l) => l.enabled && l.watts > 0 && l.qty > 0);
+  const rawLoads = Array.isArray(input.loads) ? input.loads : [];
+  const activeLoads = rawLoads.filter(
+    (l) => l && l.enabled && finiteOr(l.watts, 0) > 0 && finiteOr(l.qty, 0) > 0
+  );
 
   let dayWh = 0;
   let nightWh = 0;
@@ -213,11 +227,17 @@ export function calculateBatteryBankSizing(input: BatterySizingInput): BatterySi
   let maxSingleSurgeExtraW = 0;
 
   for (const item of activeLoads) {
-    const itemW = item.watts * item.qty;
+    const safeWatts = Math.max(0, Math.min(100000, finiteOr(item.watts, 0)));
+    const safeQty = Math.max(0, Math.min(500, finiteOr(item.qty, 0)));
+    const safeDayH = Math.max(0, Math.min(12, finiteOr(item.dayHours, 0)));
+    const safeNightH = Math.max(0, Math.min(18, finiteOr(item.nightHours, 0)));
+    const safeSurge = Math.max(1.0, Math.min(6.0, finiteOr(item.surgeMultiplier, 1.0)));
+
+    const itemW = safeWatts * safeQty;
     connectedWatts += itemW;
-    dayWh += itemW * Math.max(0, Math.min(12, item.dayHours));
-    nightWh += itemW * Math.max(0, Math.min(18, item.nightHours));
-    const singleSurgeDelta = item.watts * Math.max(0, item.surgeMultiplier - 1);
+    dayWh += itemW * safeDayH;
+    nightWh += itemW * safeNightH;
+    const singleSurgeDelta = safeWatts * Math.max(0, safeSurge - 1);
     if (singleSurgeDelta > maxSingleSurgeExtraW) {
       maxSingleSurgeExtraW = singleSurgeDelta;
     }
@@ -227,9 +247,13 @@ export function calculateBatteryBankSizing(input: BatterySizingInput): BatterySi
   const nightLoadKwh = Number((nightWh / 1000).toFixed(2));
   const totalDailyKwh = Number(((dayWh + nightWh) / 1000).toFixed(2));
 
-  const diversity = Math.max(0.4, Math.min(1.0, input.simultaneousPeakRatioPct / 100));
+  const safeSimultaneousPct = finiteOr(input.simultaneousPeakRatioPct, 75);
+  const diversity = Math.max(0.4, Math.min(1.0, safeSimultaneousPct / 100));
   const continuousPeakKw = Number(Math.max(0.5, (connectedWatts * diversity) / 1000).toFixed(2));
   const surgePeakKw = Number((continuousPeakKw + maxSingleSurgeExtraW / 1000).toFixed(2));
+
+  const safeAutonomyHours = Math.max(1, Math.min(168, finiteOr(input.autonomyHours, 14)));
+  const safeAutonomyDays = Math.max(1, Math.min(14, finiteOr(input.autonomyDays, 1.5)));
 
   // Target stored energy required across desired backup / autonomy horizon
   let targetBackupEnergyKwh = 0;
@@ -237,23 +261,26 @@ export function calculateBatteryBankSizing(input: BatterySizingInput): BatterySi
     // Base nightly load scaled by autonomyHours vs 12h overnight benchmark
     const hourlyNightAvgKw = nightLoadKwh / 12;
     targetBackupEnergyKwh = Math.max(
-      nightLoadKwh * (input.autonomyHours / 12),
-      hourlyNightAvgKw * input.autonomyHours
+      nightLoadKwh * (safeAutonomyHours / 12),
+      hourlyNightAvgKw * safeAutonomyHours
     );
   } else {
     // Off-grid covers full 24h cycle across N days of autonomy (cloudy weather days)
-    targetBackupEnergyKwh = totalDailyKwh * Math.max(1, input.autonomyDays);
+    targetBackupEnergyKwh = totalDailyKwh * safeAutonomyDays;
   }
   targetBackupEnergyKwh = Number(Math.max(1.5, targetBackupEnergyKwh).toFixed(2));
 
-  // LiFePO4 Low-Temp Derating (<20°C reduces discharge capacity ~0.6%/°C below 20°C, capped at 0.85)
-  const tempDrop = Math.max(0, 20 - input.ambientTempC);
+  // LiFePO4 Low-Temp Derating (<20°C reduces discharge capacity ~0.7%/°C below 20°C, capped at 0.84)
+  const safeAmbientTempC = Math.max(-20, Math.min(55, finiteOr(input.ambientTempC, 15)));
+  const tempDrop = Math.max(0, 20 - safeAmbientTempC);
   const tempDeratingFactor = Number(Math.max(0.84, 1 - tempDrop * 0.007).toFixed(3));
-  const agingFactor = Number((1 + input.eolReservePct / 100).toFixed(2));
+  const safeEolReservePct = Math.max(0, Math.min(40, finiteOr(input.eolReservePct, 15)));
+  const agingFactor = Number((1 + safeEolReservePct / 100).toFixed(2));
 
-  const dod = Math.max(0.5, Math.min(1.0, input.dodPct / 100));
-  const invEff = Math.max(0.85, Math.min(0.99, input.inverterEffPct / 100));
-  const batEff = Math.max(0.85, Math.min(0.98, input.batteryRoundTripEffPct / 100));
+  const dod = Math.max(0.5, Math.min(1.0, finiteOr(input.dodPct, 90) / 100));
+  const invEff = Math.max(0.85, Math.min(0.99, finiteOr(input.inverterEffPct, 95) / 100));
+  const batEff = Math.max(0.85, Math.min(0.98, finiteOr(input.batteryRoundTripEffPct, 93) / 100));
+  const safeMaxCRate = Math.max(0.2, Math.min(2.0, finiteOr(input.preferredMaxCRate, 0.5)));
 
   // Energy balance formula:
   // Nominal_kWh = (Target_Load_kWh * Aging_Reserve) / (DoD * Inv_Eff * sqrt(RT_Eff) * Temp_Factor)
@@ -264,7 +291,7 @@ export function calculateBatteryBankSizing(input: BatterySizingInput): BatterySi
 
   // Power / C-Rate minimum bank size so peak continuous kW doesn't exceed BMS C-rate limit
   const requiredNominalKwhByCRate = Number(
-    (continuousPeakKw / (invEff * input.preferredMaxCRate)).toFixed(2)
+    (continuousPeakKw / (invEff * safeMaxCRate)).toFixed(2)
   );
 
   const recommendedNominalKwh = Number(

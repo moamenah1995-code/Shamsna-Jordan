@@ -47,7 +47,7 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                 <div>
                   <div className="text-xs text-slate-500">معدل العائد الداخلي (IRR)</div>
                   <div className="font-mono-num text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">
-                    {formatNumber(result.irrPercent, 1)}%
+                    {result.irrPercent !== null ? `${formatNumber(result.irrPercent, 1)}%` : 'غير محقق'}
                   </div>
                 </div>
                 <div>
@@ -117,13 +117,15 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                             <tr key={sc.id} className="hover:bg-slate-50/60">
                               <td className="py-2 px-3 font-medium text-slate-800">{sc.labelAr}</td>
                               <td className="py-2 px-3 font-mono-num text-amber-700 font-semibold">
-                                {formatNumber(sc.paybackYears, 1)} سنة
+                                {sc.paybackYears !== null
+                                  ? `${formatNumber(sc.paybackYears, 1)} سنة`
+                                  : 'أكثر من 25 سنة'}
                               </td>
                               <td className="py-2 px-3 font-mono-num text-emerald-700 font-bold">
                                 {formatJod(sc.npv25YearsJod)} د.أ
                               </td>
                               <td className="py-2 px-3 font-mono-num text-slate-900 font-semibold">
-                                {formatNumber(sc.irrPercent, 1)}%
+                                {sc.irrPercent !== null ? `${formatNumber(sc.irrPercent, 1)}%` : 'غير محقق'}
                               </td>
                             </tr>
                           ))}

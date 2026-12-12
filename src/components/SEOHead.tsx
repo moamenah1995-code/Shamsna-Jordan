@@ -12,6 +12,7 @@ export interface SEOHeadProps {
   keywords?: string;
   ogType?: 'website' | 'article';
   faqs?: SEOHeadFaqItem[];
+  noIndex?: boolean;
   serviceContext?: {
     name: string;
     description: string;
@@ -50,6 +51,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   keywords = DEFAULT_KEYWORDS,
   ogType = 'website',
   faqs,
+  noIndex = false,
   serviceContext,
 }) => {
   useEffect(() => {
@@ -65,7 +67,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
 
     upsertMeta('name', 'description', description);
     upsertMeta('name', 'keywords', keywords);
-    upsertMeta('name', 'robots', 'index, follow');
+    upsertMeta('name', 'robots', noIndex ? 'noindex, nofollow' : 'index, follow');
 
     upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:locale', 'ar_JO');
@@ -118,7 +120,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
         ],
       });
     }
-  }, [title, description, canonicalPath, keywords, ogType, faqs, serviceContext]);
+  }, [title, description, canonicalPath, keywords, ogType, faqs, noIndex, serviceContext]);
 
   return null;
 };

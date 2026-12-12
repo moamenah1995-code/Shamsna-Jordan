@@ -1,7 +1,9 @@
 import {
+  DAYS_IN_MONTH,
   GovernorateData,
   InputMode,
   JORDAN_GOVERNORATES,
+  JORDAN_MONTH_NAMES_AR,
   JORDAN_UTILITIES,
   LOAD_PROFILE_OPTIONS,
   LoadProfileId,
@@ -12,12 +14,16 @@ import {
   RoofStructureType,
   SectorType,
   UtilityCompanyData,
+  UtilityComplianceEvaluation,
+  evaluateUtilityCompliance,
   resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
-import type {
-  BatteryBrandSpec,
-  InverterBrandSpec,
-  PvModuleBrandSpec,
+import {
+  JORDAN_INVERTERS_CATALOG,
+  JORDAN_PV_MODULES_CATALOG,
+  type BatteryBrandSpec,
+  type InverterBrandSpec,
+  type PvModuleBrandSpec,
 } from '../data/jordanEquipmentCatalog';
 import {
   SolarMarketPriceIndex,
@@ -66,16 +72,20 @@ export interface SiteWeatherSnapshot {
 export interface SolarCalculationInput {
   mode: 'bill' | 'kwh';
   value: number; // JOD if mode === 'bill', kWh if mode === 'kwh'
+  auxiliaryFeesJod?: number; // Non-energy fees (municipal waste, TV, rural fils)
   psh: number; // Peak Sun Hours for selected Jordanian governorate
+  specificIrradiationPoaKwhM2?: number; // Annual POA irradiation on tilted plane (kWh/m²/yr)
   sector: SectorType;
   mounting: MountingType;
   panelWattage?: number; // Default 610W
   effectivePrOverride?: number;
+  pureSystemPrOverride?: number;
   coverageTargetPct?: number; // 40..100%
   billingScheme?: BillingScheme;
   selfConsumptionRatioPct?: number;
   systemArchitecture?: SystemArchitecture;
   batteryKwh?: number;
+  contractualPhase?: '1_phase' | '3_phase';
 }
 
 export interface SolarCalculationResult {
@@ -88,7 +98,7 @@ export interface SolarCalculationResult {
   estimatedCostMaxJod: number;
   estimatedCostAvgJod: number;
   annualSavingsJod: number;
-  paybackYears: number;
+  paybackYears: number | null;
   co2SavedTonsPerYear: number;
 }
 
@@ -105,9 +115,18 @@ export interface SiteLocationInfo {
 
 export type RoofOrientationMode = 'south' | 'east_west' | 'flat';
 
+export interface FinancialAssumptionsConfig {
+  discountRatePct?: number;
+  inflationRatePct?: number;
+  tariffEscalationPct?: number;
+  annualDegradationPct?: number;
+  annualOmPerKwpJod?: number;
+}
+
 export interface CalculatorInput {
   inputMode: InputMode;
   monthlyBillJod: number;
+  auxiliaryFeesJod?: number; // Optional non-energy bill charges (waste/TV/rural)
   monthlyKwh: number;
   governorateId: string;
   municipalityAr?: string;
@@ -141,18 +160,20 @@ export interface CalculatorInput {
   betaVmpPctPerCOverride?: number; // e.g., -0.34 (%/°C)
   tMinSiteCOverride?: number; // Optional override for minimum winter site temperature (°C)
   panelsPerStringOverride?: number; // Optional manual string sizing override to test String Voltage Limit
-  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.40%/°C standard (-0.29%/°C N-Type)
+  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.36%/°C baseline (-0.29%/°C N-Type)
   cellSummerMaxTempC?: number; // e.g., 65°C
-  cableLossPct?: number; // 2-3% (default 2.5%)
-  inverterLossPct?: number; // 3-5% (default 3.5%)
-  dustLossPct?: number; // 5-10% (default 6.0%)
-  mismatchLossPct?: number; // 2-3% (default 2.5%)
+  cableLossPct?: number; // Wiring loss (default 2.0%)
+  inverterLossPct?: number; // Inverter loss (default 2.5%)
+  dustLossPct?: number; // Soiling loss (defaults to governorate.dustImpactPct)
+  mismatchLossPct?: number; // Mismatch loss (default 2.0%)
+  availabilityLossPct?: number; // Availability loss (default 1.2%)
   azimuthDeg?: number;
   tiltDeg?: number;
   shadingLossPct?: number;
   shadingSimConfig?: ShadingSimulationUserState;
   availableRoofAreaM2?: number | null;
   siteLocation?: SiteLocationInfo | null;
+  financialAssumptions?: FinancialAssumptionsConfig;
 }
 
 export interface YearlyCashFlowPoint {
@@ -162,8 +183,10 @@ export interface YearlyCashFlowPoint {
   annualSavingsJod: number;
   cumulativeSavingsJod: number;
   cumulativeIdealSavingsJod: number;
+  discountedCumulativeSavingsJod: number;
   systemCostBaselineJod: number;
   netPositionJod: number;
+  discountedNetPositionJod: number;
   generationKwh: number;
   omCostJod?: number;
   replacementCostJod?: number;
@@ -177,25 +200,26 @@ export interface SensitivityScenario {
   id: string;
   labelAr: string;
   tariffEscalationPct: number;
-  paybackYears: number;
+  paybackYears: number | null;
+  discountedPaybackYears: number | null;
   npv25YearsJod: number;
-  irrPercent: number;
+  irrPercent: number | null;
   totalSavings25YearsJod: number;
 }
 
 export interface OnGridVsHybridComparison {
   onGridCostAvgJod: number;
-  onGridPaybackYears: number;
+  onGridPaybackYears: number | null;
   onGridAnnualSavingsJod: number;
   onGridSelfSufficiencyPct: number;
   hybridCostAvgJod: number;
-  hybridPaybackYears: number;
+  hybridPaybackYears: number | null;
   hybridAnnualSavingsJod: number;
   hybridBatteryKwh: number;
   hybridSelfSufficiencyPct: number;
   hybridBackupAutonomyHours: number;
   costDeltaJod: number;
-  paybackDeltaYears: number;
+  paybackDeltaYears: number | null;
 }
 
 export interface StringLengthOptionRow {
@@ -214,6 +238,22 @@ export interface StringLengthOptionRow {
   isSelected: boolean;
 }
 
+export interface IndividualStringCheck {
+  stringNo: number;
+  panelsCount: number;
+  assignedMppt: number;
+  vocWinterV: number;
+  vmpSummerV: number;
+  vmpStcV: number;
+  impA: number;
+  iscA: number;
+  isVocValid: boolean;
+  isMpptMinValid: boolean;
+  isMpptMaxValid: boolean;
+  isValid: boolean;
+  errorsAr: string[];
+}
+
 export interface DynamicElectricalDesignResult {
   tMinSiteC: number;
   cellSummerMaxTempC: number;
@@ -227,14 +267,33 @@ export interface DynamicElectricalDesignResult {
   inverterMaxDcLimitV: number;
   mpptMinV: number;
   mpptMaxV: number;
+  mpptCount: number;
+  maxMpptCurrentA: number;
+  maxMpptIscA: number;
+  maxDcInputPowerKw: number;
+  isPowerWithinInverterLimit: boolean;
+  maxPowerAlertAr: string | null;
+  pvImpA: number;
+  pvIscA: number;
+  stringsPerMppt: number;
+  totalImpPerMpptA: number;
+  totalIscPerMpptA: number;
+  isCurrentWithinMpptLimit: boolean;
+  isIscWithinLimit: boolean;
+  currentAlertAr: string | null;
+  iscAlertAr: string | null;
   numberOfStrings: number;
   recommendedPanelsPerString: number;
   autoRecommendedPanelsPerString: number;
   minMpptPanelsPerString: number;
   maxSafePanelsPerString: number;
+  impossibleStringWindow: boolean;
+  impossibleWindowAlertAr: string | null;
   hasUnevenStringSplit: boolean;
   stringDivisionLabelAr: string;
   unevenStringWarningAr: string | null;
+  stringDetails: IndividualStringCheck[];
+  invalidStringsCount: number;
   stringLengthOptions: StringLengthOptionRow[];
   totalStringVocColdV: number;
   stringVocMaxV: number;
@@ -249,6 +308,10 @@ export interface DynamicElectricalDesignResult {
   isWithinMpptWindow: boolean;
   mpptStatus: 'within_window' | 'below_min' | 'above_max';
   mpptAlertAr: string;
+  dcAcRatio: number;
+  dcAcStatus: 'optimal' | 'underloaded' | 'high_overload';
+  dcAcAlertAr: string | null;
+  overallDesignCompliant: boolean;
   dcCableLengthM: number;
   dcStringCurrentA: number;
   dcCableMm2: 4 | 6 | 10 | 16;
@@ -307,13 +370,23 @@ export interface BatteryLifecycleSpec {
 export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   governorate: GovernorateData;
   utility: UtilityCompanyData;
+  utilityCompliance: UtilityComplianceEvaluation;
   panelWattage: PanelWattage;
-  performanceRatio: number;
+  performanceRatio: number; // Combined yield factor = orientationFactor * pureSystemPr
+  pureSystemPr: number; // Dynamic 7-loss IEC 61724 PR = 1 - totalLossesPct/100
+  pureSystemPrPct: number;
+  specificYieldPoaKwhPerKwp: number; // Incident POA irradiation H_POA (kWh/m²/yr)
+  calibratedSpecificYieldKwhPerKwp: number; // Net output kWh/kWp/yr = H_POA × pureSystemPr
+  pvgisDeviationPct: number; // |calibrated - PVGIS| / PVGIS * 100
+  gsaDeviationPct: number; // |calibrated - GSA| / GSA * 100
   billingScheme: BillingScheme;
   loadProfileId: LoadProfileId;
   selfConsumptionRatioPct: number;
   coverageTargetPct: number;
   systemArchitecture: SystemArchitecture;
+  contractualPhase: '1_phase' | '3_phase';
+  phaseMismatchAlertAr: string | null;
+  phaseContractStatusAr: string;
   inverterCapacityKw: number;
   dcAcRatio: number;
   isThreePhaseSystem: boolean;
@@ -360,12 +433,18 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   postSolarMonthlyBillJod: number;
   paybackWholeYears: number;
   paybackRemainingMonths: number;
-  breakEvenYear: number;
+  simplePaybackYears: number | null;
+  discountedPaybackYears: number | null;
+  discountedPaybackYear: number | null;
+  breakEvenYear: number | null;
   treesEquivalent: number;
   npv25YearsJod: number;
-  irrPercent: number;
+  irrPercent: number | null;
+  lcoeJodPerKwh: number;
+  lcoeFilsPerKwh: number;
   twentyFiveYearNetProfitJod: number;
   roi25YearsPercentage: number;
+  annualRoiPct: number;
   year25EfficiencyPct: number;
   totalDegradationImpactJod: number;
   marketPriceIndex: SolarMarketPriceIndex;
@@ -373,13 +452,25 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   sensitivityScenarios: SensitivityScenario[];
 }
 
-const PERFORMANCE_RATIO = 0.79;
+const DEFAULT_SOLAR_PR = 0.793; // Amman dynamic 7-loss baseline (used only when no governorate PR supplied)
 const ANNUAL_DEGRADATION_RATE = 0.005; // 0.5% annual panel degradation
 const BASE_TARIFF_ESCALATION = 0.02; // Conservative 2% annual tariff/consumption drift
-const DISCOUNT_RATE = 0.06;
+const INFLATION_RATE = 0.025; // 2.5% Jordan O&M & equipment CPI inflation baseline
+const DISCOUNT_RATE = 0.06; // 6.0% real WACC / opportunity cost of capital
 const ANNUAL_OM_PER_KWP_JOD = 12; // 12 JOD / kWp / year (washing & preventive maintenance)
 const INVERTER_REPLACEMENT_PER_KW_JOD = 115; // Year 12 inverter replacement cost per kW (110-120 JOD contingency margin)
-const BATTERY_REPLACEMENT_PER_KWH_JOD = 140; // Year 12 LiFePO4 battery refresh cost per kWh
+const BATTERY_REPLACEMENT_PER_KWH_JOD = 140; // Year 10-12 LiFePO4 battery refresh cost per kWh
+
+export function finiteOr(val: unknown, fallback: number): number {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : fallback;
+  }
+  if (typeof val === 'string' && val.trim().length > 0) {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
 
 // EMRC Jordan Net Billing buyback credit rate (JOD / exported kWh)
 export function getExportTariffRateJod(
@@ -393,47 +484,54 @@ export function getExportTariffRateJod(
 
 // 1. حساب الفاتورة بالدينار الأردني من الاستهلاك (kWh)
 export function calculateBillFromKwh(kwh: number, sector: SectorType): number {
+  const safeKwh = Math.max(0, finiteOr(kwh, 0));
   const fixedFees = sector === 'industrial' ? 15.0 : sector === 'commercial' ? 5.0 : 2.5;
-  if (kwh <= 0) return fixedFees;
+  if (safeKwh <= 0) return fixedFees;
   let energyCost = 0;
 
   if (sector === 'residential_subsidized') {
-    if (kwh <= 300) {
-      energyCost = kwh * 0.05;
-    } else if (kwh <= 600) {
-      energyCost = 300 * 0.05 + (kwh - 300) * 0.1;
+    if (safeKwh <= 300) {
+      energyCost = safeKwh * 0.05;
+    } else if (safeKwh <= 600) {
+      energyCost = 300 * 0.05 + (safeKwh - 300) * 0.1;
     } else {
-      energyCost = 300 * 0.05 + 300 * 0.1 + (kwh - 600) * 0.2;
+      energyCost = 300 * 0.05 + 300 * 0.1 + (safeKwh - 600) * 0.2;
     }
   } else if (sector === 'residential_unsubsidized') {
-    if (kwh <= 1000) {
-      energyCost = kwh * 0.12;
+    if (safeKwh <= 1000) {
+      energyCost = safeKwh * 0.12;
     } else {
-      energyCost = 1000 * 0.12 + (kwh - 1000) * 0.15;
+      energyCost = 1000 * 0.12 + (safeKwh - 1000) * 0.15;
     }
   } else if (sector === 'industrial') {
-    // Medium/Small Industrial Tariff in Jordan (~105-125 fils/kWh)
-    if (kwh <= 5000) {
-      energyCost = kwh * 0.11;
+    // Medium/Small Industrial Tariff in Jordan (~110-125 fils/kWh)
+    if (safeKwh <= 5000) {
+      energyCost = safeKwh * 0.11;
     } else {
-      energyCost = 5000 * 0.11 + (kwh - 5000) * 0.125;
+      energyCost = 5000 * 0.11 + (safeKwh - 5000) * 0.125;
     }
   } else {
     // Commercial
-    if (kwh <= 2000) {
-      energyCost = kwh * 0.12;
+    if (safeKwh <= 2000) {
+      energyCost = safeKwh * 0.12;
     } else {
-      energyCost = 2000 * 0.12 + (kwh - 2000) * 0.152;
+      energyCost = 2000 * 0.12 + (safeKwh - 2000) * 0.152;
     }
   }
 
   return Number((energyCost + fixedFees).toFixed(2));
 }
 
-// 2. حساب الاستهلاك (kWh) عكسياً من قيمة الفاتورة بالدينار الأردني
-export function calculateKwhFromBill(billJod: number, sector: SectorType): number {
+// 2. حساب الاستهلاك (kWh) عكسياً من قيمة الفاتورة بالدينار الأردني (مع خصم الرسوم الثابتة والإضافية غير الكهربائية)
+export function calculateKwhFromBill(
+  billJod: number,
+  sector: SectorType,
+  auxiliaryFeesJod = 0
+): number {
+  const safeBill = Math.max(0, finiteOr(billJod, 0));
+  const safeAux = Math.max(0, finiteOr(auxiliaryFeesJod, 0));
   const fixedFees = sector === 'industrial' ? 15.0 : sector === 'commercial' ? 5.0 : 2.5;
-  const netBill = Math.max(0, billJod - fixedFees);
+  const netBill = Math.max(0, safeBill - fixedFees - safeAux);
   if (netBill <= 0) return 0;
 
   if (sector === 'residential_subsidized') {
@@ -653,23 +751,41 @@ export function computeNetBillingAnnualSavings(params: {
 
 // 3. المحرك الهندسي والمالي الأساسي
 export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarCalculationResult {
-  const performanceRatio = input.effectivePrOverride ?? PERFORMANCE_RATIO;
-  const panelWatt = input.panelWattage || 610;
-  const coverageRatio = Math.max(0.3, Math.min(1.0, (input.coverageTargetPct ?? 100) / 100));
+  const performanceRatio = Math.max(0.25, Math.min(0.92, finiteOr(input.effectivePrOverride, DEFAULT_SOLAR_PR)));
+  const pureSystemPr = Math.max(0.25, Math.min(0.92, finiteOr(input.pureSystemPrOverride, performanceRatio)));
+  const safePsh = Math.max(2.5, Math.min(8.5, finiteOr(input.psh, 5.45)));
+  const specificPoaIrradiation =
+    typeof input.specificIrradiationPoaKwhM2 === 'number' &&
+    Number.isFinite(input.specificIrradiationPoaKwhM2) &&
+    input.specificIrradiationPoaKwhM2 > 100
+      ? input.specificIrradiationPoaKwhM2
+      : safePsh * 365 * 1.11;
+  const effectivePoaDailyPsh = specificPoaIrradiation / 365;
+  const panelWatt = Math.max(250, Math.min(900, finiteOr(input.panelWattage, 610)));
+  const coverageRatio = Math.max(0.3, Math.min(1.0, finiteOr(input.coverageTargetPct, 100) / 100));
   const billingScheme: BillingScheme = input.billingScheme ?? 'net_billing';
   const systemArchitecture: SystemArchitecture = input.systemArchitecture ?? 'on_grid';
+  const safeInputValue = Math.max(0, finiteOr(input.value, 0));
+  const auxFees = Math.max(0, finiteOr(input.auxiliaryFeesJod, 0));
 
-  const monthlyKwh =
-    input.mode === 'bill'
-      ? calculateKwhFromBill(input.value, input.sector)
-      : Math.round(input.value);
+  const monthlyKwh = Math.max(
+    50,
+    Math.min(
+      5000000,
+      input.mode === 'bill'
+        ? calculateKwhFromBill(safeInputValue, input.sector, auxFees)
+        : Math.round(safeInputValue)
+    )
+  );
 
   const monthlyBillJod =
-    input.mode === 'bill' ? input.value : calculateBillFromKwh(monthlyKwh, input.sector);
+    input.mode === 'bill'
+      ? Math.max(2.5, Number(Math.max(0, safeInputValue - auxFees).toFixed(2)))
+      : calculateBillFromKwh(monthlyKwh, input.sector);
 
   const targetDailyKwh = (monthlyKwh * coverageRatio) / 30;
   const offGridMargin = systemArchitecture === 'off_grid' ? 1.15 : 1.0;
-  const rawKwp = (targetDailyKwh * offGridMargin) / (input.psh * performanceRatio);
+  const rawKwp = (targetDailyKwh * offGridMargin) / Math.max(0.5, effectivePoaDailyPsh * pureSystemPr);
   const systemSizeKwp = Math.max(1.5, Math.ceil(rawKwp * 2) / 2);
 
   const panelCount = Math.ceil((systemSizeKwp * 1000) / panelWatt);
@@ -684,7 +800,7 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   );
   const hasBatteries = systemArchitecture === 'hybrid' || systemArchitecture === 'off_grid';
   const batteryKwh = hasBatteries
-    ? input.batteryKwh ?? getRecommendedBatteryKwh(systemSizeKwp, monthlyKwh, systemArchitecture)
+    ? Math.max(0, finiteOr(input.batteryKwh, getRecommendedBatteryKwh(systemSizeKwp, monthlyKwh, systemArchitecture)))
     : 0;
   const batteryUsableKwh = computeBatteryUsableKwh(batteryKwh);
   const inverterCapacityKw = getStandardInverterSizeKw(systemSizeKwp);
@@ -698,9 +814,10 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   const batteryMinCost = Math.round(batteryCostExact * 0.92);
   const batteryMaxCost = Math.round(batteryCostExact * 1.08);
   const gridConnectionFeeJod = getGridConnectionAndMeterFeeJod(systemSizeKwp, systemArchitecture);
-  // Up to 6.0 kWp uses 5 kW 1-Phase inverter (DC/AC <= 1.20), avoiding mandatory 3-phase conversion
-  const isThreePhaseRequired = systemArchitecture !== 'off_grid' && systemSizeKwp > 6.0;
-  const threePhaseUpgrade = isThreePhaseRequired ? 320 : 0;
+  // Up to 5 kW AC (6.0 kWp DC at DC/AC <= 1.20) fits 1-Phase; above 5 kW AC requires 3-Phase
+  const isThreePhaseRequired = systemArchitecture !== 'off_grid' && inverterCapacityKw > 5.0;
+  const needs1PTo3PUpgrade = isThreePhaseRequired && input.contractualPhase !== '3_phase';
+  const threePhaseUpgrade = needs1PTo3PUpgrade ? 320 : 0;
 
   const estimatedCostMinJod = Math.round(
     systemSizeKwp * (minRatePerKwp + elevationAdder) +
@@ -735,9 +852,11 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
             ? 55
             : 18;
   const selfRatio =
-    systemArchitecture === 'off_grid' ? 100 : input.selfConsumptionRatioPct ?? defaultSelfRatio;
+    systemArchitecture === 'off_grid'
+      ? 100
+      : Math.max(10, Math.min(96, finiteOr(input.selfConsumptionRatioPct, defaultSelfRatio)));
 
-  const annualGenerationKwh = Math.round(systemSizeKwp * input.psh * 365 * performanceRatio);
+  const annualGenerationKwh = Math.round(systemSizeKwp * specificPoaIrradiation * pureSystemPr);
   const billingCalc = computeNetBillingAnnualSavings({
     monthlyKwh,
     monthlyBillJod,
@@ -748,10 +867,12 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
     systemArchitecture,
   });
 
+  const yr1OmJod = Math.round(systemSizeKwp * ANNUAL_OM_PER_KWP_JOD);
+  const yr1NetSavingsJod = billingCalc.annualSavingsJod - yr1OmJod;
   const paybackYears =
-    billingCalc.annualSavingsJod > 0
-      ? Number((estimatedCostAvgJod / billingCalc.annualSavingsJod).toFixed(1))
-      : 0;
+    yr1NetSavingsJod > 0
+      ? Number((estimatedCostAvgJod / yr1NetSavingsJod).toFixed(1))
+      : null;
 
   const co2SavedTonsPerYear = Number(((annualGenerationKwh * 0.62) / 1000).toFixed(2));
 
@@ -770,18 +891,40 @@ export function calculateJordanSolarSystem(input: SolarCalculationInput): SolarC
   };
 }
 
-function calculateIrr(initialOutflow: number, annualInflows: number[]): number {
-  if (initialOutflow <= 0 || annualInflows.every((v) => v <= 0)) return 0;
-  let low = -0.2;
-  let high = 1.5;
+function calculateIrr(initialOutflow: number, annualInflows: number[]): number | null {
+  if (!Number.isFinite(initialOutflow) || initialOutflow <= 0 || annualInflows.length === 0) {
+    return null;
+  }
+  const totalInflow = annualInflows.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
+  if (totalInflow <= 0) return null;
 
-  for (let iter = 0; iter < 50; iter++) {
-    const mid = (low + high) / 2;
+  const evalNpv = (rate: number): number => {
     let npv = -initialOutflow;
     for (let i = 0; i < annualInflows.length; i++) {
-      npv += annualInflows[i] / Math.pow(1 + mid, i + 1);
+      npv += annualInflows[i] / Math.pow(1 + rate, i + 1);
     }
-    if (npv > 0) {
+    return npv;
+  };
+
+  let low = -0.35;
+  let high = 1.5;
+  const fLow = evalNpv(low);
+  const fHigh = evalNpv(high);
+
+  // Ensure a valid bracket exists (fLow >= 0 >= fHigh for monotonic DCF)
+  if (!Number.isFinite(fLow) || !Number.isFinite(fHigh)) return null;
+  if (fLow < 0 && fHigh < 0) return null; // Never recovers capital even at -35% IRR
+  if (fLow > 0 && fHigh > 0) return 150.0; // Exceeds 150% upper search bound
+
+  for (let iter = 0; iter < 60; iter++) {
+    const mid = (low + high) / 2;
+    const npvMid = evalNpv(mid);
+    if (Math.abs(npvMid) < 1e-4) {
+      low = mid;
+      high = mid;
+      break;
+    }
+    if (npvMid > 0) {
       low = mid;
     } else {
       high = mid;
@@ -800,8 +943,20 @@ function run25YearCashFlow(
   hasBatteries: boolean,
   batteryKwh: number,
   baseAnnualBillJod: number = baseAnnualSavingsJod,
-  batteryReplacementYear: number = 12
+  batteryReplacementYear: number = 12,
+  inflationRate: number = INFLATION_RATE,
+  discountRate: number = DISCOUNT_RATE,
+  annualDegradationRate: number = ANNUAL_DEGRADATION_RATE,
+  annualOmPerKwpJod: number = ANNUAL_OM_PER_KWP_JOD,
+  hybridInverterExtraCostJod: number = 0
 ) {
+  const safeCapex = Math.max(1, finiteOr(initialCostJod, 1));
+  const safeDiscount = Math.max(0.005, Math.min(0.25, finiteOr(discountRate, DISCOUNT_RATE)));
+  const safeInflation = Math.max(0, Math.min(0.15, finiteOr(inflationRate, INFLATION_RATE)));
+  const safeDegradation = Math.max(0, Math.min(0.03, finiteOr(annualDegradationRate, ANNUAL_DEGRADATION_RATE)));
+  const safeOmPerKwp = Math.max(0, finiteOr(annualOmPerKwpJod, ANNUAL_OM_PER_KWP_JOD));
+  const safeEscalation = Math.max(-0.05, Math.min(0.15, finiteOr(escalationRate, BASE_TARIFF_ESCALATION)));
+
   const cashFlow: YearlyCashFlowPoint[] = [
     {
       year: 0,
@@ -810,46 +965,60 @@ function run25YearCashFlow(
       annualSavingsJod: 0,
       cumulativeSavingsJod: 0,
       cumulativeIdealSavingsJod: 0,
-      systemCostBaselineJod: initialCostJod,
-      netPositionJod: -initialCostJod,
+      discountedCumulativeSavingsJod: 0,
+      systemCostBaselineJod: safeCapex,
+      netPositionJod: -safeCapex,
+      discountedNetPositionJod: -safeCapex,
       generationKwh: 0,
       omCostJod: 0,
       replacementCostJod: 0,
       annualCostWithoutSolarJod: 0,
-      annualCostWithSolarJod: initialCostJod,
+      annualCostWithSolarJod: safeCapex,
       cumulativeCostWithoutSolarJod: 0,
-      cumulativeCostWithSolarJod: initialCostJod,
+      cumulativeCostWithSolarJod: safeCapex,
     },
   ];
 
   let cumulativeSavings = 0;
   let cumulativeIdealSavings = 0;
+  let discountedCumulativeSavings = 0;
   let cumulativeCostWithoutSolar = 0;
-  let cumulativeCostWithSolar = initialCostJod;
-  let npv = -initialCostJod;
+  let cumulativeCostWithSolar = safeCapex;
+  let npv = -safeCapex;
+  let pvTotalCosts = safeCapex;
+  let pvTotalEnergyKwh = 0;
   const annualInflows: number[] = [];
-  let breakEvenYear = 25;
-  let foundBreakEven = false;
+  let breakEvenYear: number | null = null;
+  let simplePaybackYears: number | null = null;
+  let discountedPaybackYear: number | null = null;
+  let discountedPaybackYears: number | null = null;
 
   const activeMarketIndex = getActiveSolarMarketIndex();
-  const annualOmCost = Math.round(systemSizeKwp * ANNUAL_OM_PER_KWP_JOD);
-  const year12InverterCost = Math.round(
-    inverterCapacityKw * activeMarketIndex.year12InverterReservePerKwJod
+  const baseAnnualOmCost = Math.round(systemSizeKwp * safeOmPerKwp);
+  const baseYear12InverterCost = Math.round(
+    inverterCapacityKw * activeMarketIndex.year12InverterReservePerKwJod +
+      (hasBatteries ? Math.max(0, hybridInverterExtraCostJod) : 0)
   );
-  const year12BatteryCost =
+  const baseBatteryRefreshCost =
     hasBatteries && batteryKwh > 0
       ? Math.round(batteryKwh * BATTERY_REPLACEMENT_PER_KWH_JOD * activeMarketIndex.batteryFactor)
       : 0;
 
   for (let year = 1; year <= 25; year++) {
-    const degradationFactor = Math.pow(1 - ANNUAL_DEGRADATION_RATE, year - 1);
+    const degradationFactor = Math.pow(1 - safeDegradation, year - 1);
     const panelEfficiencyPct = Number((degradationFactor * 100).toFixed(1));
-    const tariffFactor = Math.pow(1 + escalationRate, year - 1);
-    const maintenanceCost = annualOmCost;
-    const inverterReplacement = year === 12 ? year12InverterCost : 0;
-    const batteryRefresh = year === batteryReplacementYear ? year12BatteryCost : 0;
+    const tariffFactor = Math.pow(1 + safeEscalation, year - 1);
+    const inflationFactor = Math.pow(1 + safeInflation, year - 1);
+    const discountFactor = Math.pow(1 + safeDiscount, year);
+
+    const maintenanceCost = Math.round(baseAnnualOmCost * inflationFactor);
+    const inverterReplacement =
+      year === 12 ? Math.round(baseYear12InverterCost * inflationFactor) : 0;
+    const batteryRefresh =
+      year === batteryReplacementYear ? Math.round(baseBatteryRefreshCost * inflationFactor) : 0;
     const totalReplacementCost = inverterReplacement + batteryRefresh;
 
+    const yearGenKwh = Math.round(annualGenerationKwh * degradationFactor);
     const grossSavings = baseAnnualSavingsJod * degradationFactor * tariffFactor;
     const idealGrossSavings = baseAnnualSavingsJod * tariffFactor;
 
@@ -866,18 +1035,40 @@ function run25YearCashFlow(
     cumulativeCostWithoutSolar += annualWithoutSolar;
     cumulativeCostWithSolar += annualWithSolar;
 
-    // Allow signed cash flow in Year 12 so inverter + battery replacements accurately impact NPV/IRR
+    const prevCumSavings = cumulativeSavings;
+    const prevDiscountedCum = discountedCumulativeSavings;
+
+    // Signed cash flow includes escalated savings minus inflated O&M & equipment replacements
     const netYearSavings = Math.round(grossSavings - maintenanceCost - totalReplacementCost);
     const netIdealYearSavings = Math.round(idealGrossSavings - maintenanceCost - totalReplacementCost);
+    const discountedYearSavings = netYearSavings / discountFactor;
 
     cumulativeSavings += netYearSavings;
     cumulativeIdealSavings += netIdealYearSavings;
+    discountedCumulativeSavings += discountedYearSavings;
     annualInflows.push(netYearSavings);
-    npv += netYearSavings / Math.pow(1 + DISCOUNT_RATE, year);
+    npv += discountedYearSavings;
 
-    if (!foundBreakEven && cumulativeSavings >= initialCostJod) {
+    // LCOE accumulators (Levelized Cost of Energy in JOD/kWh)
+    pvTotalCosts += (maintenanceCost + totalReplacementCost) / discountFactor;
+    pvTotalEnergyKwh += yearGenKwh / discountFactor;
+
+    if (breakEvenYear === null && cumulativeSavings >= safeCapex && netYearSavings > 0) {
       breakEvenYear = year;
-      foundBreakEven = true;
+      const shortfall = safeCapex - prevCumSavings;
+      const frac = Math.max(0, Math.min(1, shortfall / Math.max(1, netYearSavings)));
+      simplePaybackYears = Number(((year - 1) + frac).toFixed(1));
+    }
+
+    if (
+      discountedPaybackYear === null &&
+      discountedCumulativeSavings >= safeCapex &&
+      discountedYearSavings > 0
+    ) {
+      discountedPaybackYear = year;
+      const dShortfall = safeCapex - prevDiscountedCum;
+      const dFrac = Math.max(0, Math.min(1, dShortfall / Math.max(1e-6, discountedYearSavings)));
+      discountedPaybackYears = Number(((year - 1) + dFrac).toFixed(1));
     }
 
     cashFlow.push({
@@ -887,9 +1078,11 @@ function run25YearCashFlow(
       annualSavingsJod: netYearSavings,
       cumulativeSavingsJod: cumulativeSavings,
       cumulativeIdealSavingsJod: cumulativeIdealSavings,
-      systemCostBaselineJod: initialCostJod,
-      netPositionJod: cumulativeSavings - initialCostJod,
-      generationKwh: Math.round(annualGenerationKwh * degradationFactor),
+      discountedCumulativeSavingsJod: Math.round(discountedCumulativeSavings),
+      systemCostBaselineJod: safeCapex,
+      netPositionJod: cumulativeSavings - safeCapex,
+      discountedNetPositionJod: Math.round(discountedCumulativeSavings - safeCapex),
+      generationKwh: yearGenKwh,
       omCostJod: maintenanceCost,
       replacementCostJod: totalReplacementCost,
       annualCostWithoutSolarJod: annualWithoutSolar,
@@ -899,17 +1092,27 @@ function run25YearCashFlow(
     });
   }
 
+  const lcoeJodPerKwh =
+    pvTotalEnergyKwh > 0 ? Number((pvTotalCosts / pvTotalEnergyKwh).toFixed(4)) : 0;
+
   return {
     cashFlow,
     npv25YearsJod: Math.round(npv),
-    irrPercent: calculateIrr(initialCostJod, annualInflows),
+    irrPercent: calculateIrr(safeCapex, annualInflows),
     breakEvenYear,
+    simplePaybackYears,
+    discountedPaybackYear,
+    discountedPaybackYears,
+    lcoeJodPerKwh,
+    lcoeFilsPerKwh: Math.round(lcoeJodPerKwh * 1000),
     totalSavings25YearsJod: cumulativeSavings,
     year25EfficiencyPct: cashFlow[cashFlow.length - 1]?.panelEfficiencyPct ?? 88.7,
     totalDegradationImpactJod: Math.max(0, cumulativeIdealSavings - cumulativeSavings),
-    annualOmCost,
-    year12InverterCost,
-    year12BatteryCost,
+    annualOmCost: baseAnnualOmCost,
+    year12InverterCost: Math.round(baseYear12InverterCost * Math.pow(1 + safeInflation, 11)),
+    year12BatteryCost: Math.round(
+      baseBatteryRefreshCost * Math.pow(1 + safeInflation, Math.max(0, batteryReplacementYear - 1))
+    ),
   };
 }
 
@@ -969,25 +1172,25 @@ export function getGovernorateTMinSiteC(
  * V_oc_max = V_oc_stc × [1 + (T_coeff_Voc × (T_min_site - 25))]
  */
 export function calculateDynamicVocMax(input: DynamicVocMaxInput): DynamicVocMaxResult {
-  const vocStcV = Math.max(1, input.vocStc);
+  const vocStcV = Math.max(1, Math.min(120, finiteOr(input.vocStc, 51.8)));
   // Normalize coefficient whether caller passes -0.25 (%/°C) or -0.0025 (decimal/°C)
-  const absRaw = Math.abs(input.tCoeffVocPctPerC);
+  const absRaw = Math.abs(finiteOr(input.tCoeffVocPctPerC, -0.25));
   const tCoeffDecimal = -(absRaw <= 0.02 ? absRaw : absRaw / 100);
   const tCoeffVocPctPerC = Number((tCoeffDecimal * 100).toFixed(3));
-  const tMinSiteC = input.tMinSiteC;
-  const inverterMaxDcVoltageV = Math.max(100, input.inverterMaxDcVoltageV);
-  const panelsPerString = Math.max(1, Math.round(input.panelsPerString));
+  const tMinSiteC = Math.max(-30, Math.min(45, finiteOr(input.tMinSiteC, -2)));
+  const inverterMaxDcVoltageV = Math.max(100, Math.min(2000, finiteOr(input.inverterMaxDcVoltageV, 1000)));
+  const panelsPerString = Math.max(1, Math.min(100, Math.round(finiteOr(input.panelsPerString, 10))));
 
-  // Core equation: V_oc_max = V_oc_stc * [1 + (T_coeff_Voc * (T_min_site - 25))]
-  const vocMaxPerPanelV = Number(
-    (vocStcV * (1 + tCoeffDecimal * (tMinSiteC - 25))).toFixed(2)
-  );
-  const stringVocMaxV = Number((panelsPerString * vocMaxPerPanelV).toFixed(1));
+  // Core equation at full double precision first to prevent O(N) cumulative rounding drift across string length N:
+  // V_oc_max = V_oc_stc * [1 + (T_coeff_Voc * (T_min_site - 25))]
+  const rawVocMaxPerPanelV = vocStcV * (1 + tCoeffDecimal * (tMinSiteC - 25));
+  const vocMaxPerPanelV = Number(rawVocMaxPerPanelV.toFixed(2));
+  const stringVocMaxV = Number((panelsPerString * rawVocMaxPerPanelV).toFixed(1));
 
   // 2% engineering headroom below Inverter Max DC Limit for safe string sizing
   const maxSafePanelsPerString = Math.max(
     1,
-    Math.floor((inverterMaxDcVoltageV * 0.98) / vocMaxPerPanelV)
+    Math.floor((inverterMaxDcVoltageV * 0.98) / Math.max(1e-6, rawVocMaxPerPanelV))
   );
 
   const safetyMarginV = Number((inverterMaxDcVoltageV - stringVocMaxV).toFixed(1));
@@ -1028,6 +1231,75 @@ export function calculateDynamicVocMax(input: DynamicVocMaxInput): DynamicVocMax
   };
 }
 
+function resolveInverterCurrentAndMpptLimits(
+  inverterId: string | undefined,
+  isThreePhaseSystem: boolean
+): { maxMpptCurrentA: number; maxMpptIscA: number; mpptCount: number; maxDcOverloadPct: number } {
+  const defaultCurrent = isThreePhaseSystem ? 22 : 16;
+  const defaultIsc = isThreePhaseSystem ? 30 : 20;
+  const defaultCount = 2;
+  const defaultOverloadPct = 135;
+  if (!inverterId || inverterId === 'auto' || inverterId === 'custom') {
+    return {
+      maxMpptCurrentA: defaultCurrent,
+      maxMpptIscA: defaultIsc,
+      mpptCount: defaultCount,
+      maxDcOverloadPct: defaultOverloadPct,
+    };
+  }
+  switch (inverterId) {
+    case 'huawei_fusionsolar':
+      return {
+        maxMpptCurrentA: isThreePhaseSystem ? 26 : 13.5,
+        maxMpptIscA: isThreePhaseSystem ? 36 : 18,
+        mpptCount: 2,
+        maxDcOverloadPct: 150,
+      };
+    case 'sungrow_sg_sh':
+      return {
+        maxMpptCurrentA: isThreePhaseSystem ? 25 : 16,
+        maxMpptIscA: isThreePhaseSystem ? 34 : 20,
+        mpptCount: 2,
+        maxDcOverloadPct: 150,
+      };
+    case 'goodwe_solis':
+      return {
+        maxMpptCurrentA: 16,
+        maxMpptIscA: 20,
+        mpptCount: 2,
+        maxDcOverloadPct: 150,
+      };
+    case 'sma_sunny':
+      return {
+        maxMpptCurrentA: isThreePhaseSystem ? 20 : 15,
+        maxMpptIscA: isThreePhaseSystem ? 30 : 20,
+        mpptCount: 2,
+        maxDcOverloadPct: 150,
+      };
+    case 'deye_hybrid':
+      return {
+        maxMpptCurrentA: isThreePhaseSystem ? 26 : 16,
+        maxMpptIscA: isThreePhaseSystem ? 34 : 22,
+        mpptCount: 2,
+        maxDcOverloadPct: 130,
+      };
+    case 'growatt_solis':
+      return {
+        maxMpptCurrentA: isThreePhaseSystem ? 20 : 16,
+        maxMpptIscA: isThreePhaseSystem ? 26 : 20,
+        mpptCount: 2,
+        maxDcOverloadPct: 140,
+      };
+    default:
+      return {
+        maxMpptCurrentA: defaultCurrent,
+        maxMpptIscA: defaultIsc,
+        mpptCount: defaultCount,
+        maxDcOverloadPct: defaultOverloadPct,
+      };
+  }
+}
+
 export function calculateDynamicElectricalDesign(params: {
   panelCount: number;
   panelWattage: number;
@@ -1036,6 +1308,8 @@ export function calculateDynamicElectricalDesign(params: {
   isThreePhaseSystem: boolean;
   tMinSiteC: number;
   cellSummerMaxTempC?: number;
+  inverterBrandId?: string;
+  pvModuleBrandId?: string;
   vocStc?: number;
   vmpStc?: number;
   betaVocPctPerC?: number;
@@ -1047,28 +1321,73 @@ export function calculateDynamicElectricalDesign(params: {
   dcCableLengthM?: number;
   acCableLengthM?: number;
 }): DynamicElectricalDesignResult {
-  const {
-    panelCount,
-    panelWattage,
-    inverterCapacityKw,
-    isThreePhaseSystem,
-    tMinSiteC,
-    cellSummerMaxTempC = 65,
-    vocStc = 51.8,
-    vmpStc = 43.4,
-    betaVocPctPerC = -0.25,
-    betaVmpPctPerC = -0.34,
-    panelsPerStringOverride,
-    dcCableLengthM = 25,
-    acCableLengthM = 20,
-  } = params;
+  const invCatalog = params.inverterBrandId
+    ? JORDAN_INVERTERS_CATALOG.find((i) => i.id === params.inverterBrandId)
+    : undefined;
+  const pvCatalog = params.pvModuleBrandId
+    ? JORDAN_PV_MODULES_CATALOG.find((p) => p.id === params.pvModuleBrandId)
+    : undefined;
 
-  const inverterMaxDcLimitV =
-    params.inverterMaxDcLimitOverrideV ?? (isThreePhaseSystem ? 1000 : 600);
-  const mpptMinV = params.mpptMinV ?? (isThreePhaseSystem ? 160 : 90);
-  const mpptMaxV = params.mpptMaxV ?? (isThreePhaseSystem ? 850 : 550);
+  const panelCount = Math.max(1, Math.round(finiteOr(params.panelCount, 6)));
+  const panelWattage = Math.max(250, Math.min(900, finiteOr(params.panelWattage, pvCatalog?.recommendedWattage ?? 610)));
+  const systemSizeKwp = Math.max(0.5, finiteOr(params.systemSizeKwp, (panelCount * panelWattage) / 1000));
+  const inverterCapacityKw = Math.max(1, finiteOr(params.inverterCapacityKw, 5));
+  const isThreePhaseSystem = params.isThreePhaseSystem;
+  const tMinSiteC = Math.max(-20, Math.min(25, finiteOr(params.tMinSiteC, -2)));
+  const cellSummerMaxTempC = Math.max(40, Math.min(85, finiteOr(params.cellSummerMaxTempC, 65)));
+  const vocStc = Math.max(25, Math.min(85, finiteOr(params.vocStc, pvCatalog?.vocStc ?? 51.8)));
+  const vmpStc = Math.max(20, Math.min(75, finiteOr(params.vmpStc, pvCatalog?.vmpStc ?? 43.4)));
+  const betaVocPctPerC = finiteOr(params.betaVocPctPerC, pvCatalog?.betaVocPctPerC ?? -0.25);
+  const betaVmpPctPerC = finiteOr(params.betaVmpPctPerC, pvCatalog?.betaVmpPctPerC ?? -0.34);
+  const panelsPerStringOverride = params.panelsPerStringOverride;
+  const dcCableLengthM = finiteOr(params.dcCableLengthM, 25);
+  const acCableLengthM = finiteOr(params.acCableLengthM, 20);
 
-  // Compute baseline per-panel Dynamic Voc_max at site T_min_site
+  const inverterMaxDcLimitV = Math.max(
+    250,
+    finiteOr(
+      params.inverterMaxDcLimitOverrideV,
+      invCatalog
+        ? isThreePhaseSystem
+          ? invCatalog.maxDcInputVoltageV
+          : invCatalog.maxDcInputVoltage1P_V
+        : isThreePhaseSystem
+          ? 1000
+          : 600
+    )
+  );
+  const mpptMinV = Math.max(
+    60,
+    finiteOr(
+      params.mpptMinV,
+      invCatalog
+        ? isThreePhaseSystem
+          ? invCatalog.mpptMinV_3P
+          : invCatalog.mpptMinV_1P
+        : isThreePhaseSystem
+          ? 160
+          : 90
+    )
+  );
+  const mpptMaxV = Math.max(
+    mpptMinV + 50,
+    finiteOr(
+      params.mpptMaxV,
+      invCatalog
+        ? isThreePhaseSystem
+          ? invCatalog.mpptMaxV_3P
+          : invCatalog.mpptMaxV_1P
+        : isThreePhaseSystem
+          ? 850
+          : 550
+    )
+  );
+
+  // Compute baseline per-panel Dynamic Voc_max & Vmp_hot at full precision first (avoids O(N) string drift)
+  const tCoeffVocDecimal = -(
+    Math.abs(betaVocPctPerC) <= 0.02 ? Math.abs(betaVocPctPerC) : Math.abs(betaVocPctPerC) / 100
+  );
+  const rawVocColdPerPanel = vocStc * (1 + tCoeffVocDecimal * (tMinSiteC - 25));
   const baseVocCheck = calculateDynamicVocMax({
     vocStc,
     tCoeffVocPctPerC: betaVocPctPerC,
@@ -1079,22 +1398,30 @@ export function calculateDynamicElectricalDesign(params: {
   const vocColdPerPanel = baseVocCheck.vocMaxPerPanelV;
   const maxSafePanelsPerString = baseVocCheck.maxSafePanelsPerString;
 
-  const vmpHotPerPanel = Number(
-    (vmpStc * (1 + (betaVmpPctPerC / 100) * (cellSummerMaxTempC - 25))).toFixed(2)
+  const absBetaVmp = Math.abs(betaVmpPctPerC) <= 0.02 ? Math.abs(betaVmpPctPerC) * 100 : Math.abs(betaVmpPctPerC);
+  const rawVmpHotPerPanel = Math.max(
+    10,
+    vmpStc * (1 - (absBetaVmp / 100) * (cellSummerMaxTempC - 25))
   );
+  const vmpHotPerPanel = Number(rawVmpHotPerPanel.toFixed(2));
 
   const minMpptPanelsPerString = Math.max(
     1,
-    Math.ceil(mpptMinV / Math.max(1, vmpHotPerPanel))
+    Math.ceil(mpptMinV / Math.max(1, rawVmpHotPerPanel))
   );
 
+  const impossibleStringWindow = minMpptPanelsPerString > maxSafePanelsPerString;
+  const impossibleWindowAlertAr = impossibleStringWindow
+    ? `تعارض كهربائي حرج: نافذة MPPT تتطلب ${minMpptPanelsPerString} لوح كحد أدنى صيفاً بينما حد الجهد البارد V_dc,max لا يسمح بأكثر من ${maxSafePanelsPerString} لوح شتاءً! هذا اللوح والعاكس غير متوافقين معاً.`
+    : null;
+
   let autoStrings = Math.max(1, Math.ceil(panelCount / maxSafePanelsPerString));
-  let autoRecommendedPanelsPerString = Math.ceil(panelCount / autoStrings);
+  let autoRecommendedPanelsPerString = Math.max(1, Math.ceil(panelCount / autoStrings));
 
   if (
-    autoRecommendedPanelsPerString * vmpHotPerPanel < mpptMinV &&
+    autoRecommendedPanelsPerString * rawVmpHotPerPanel < mpptMinV &&
     autoStrings > 1 &&
-    Math.ceil(panelCount / (autoStrings - 1)) * vocColdPerPanel <= inverterMaxDcLimitV
+    Math.ceil(panelCount / (autoStrings - 1)) * rawVocColdPerPanel <= inverterMaxDcLimitV
   ) {
     // Ensure hot Vmp stays safely above mpptMinV if possible without exceeding String Voltage Limit
     autoStrings -= 1;
@@ -1104,7 +1431,7 @@ export function calculateDynamicElectricalDesign(params: {
   let numberOfStrings = autoStrings;
   let recommendedPanelsPerString = autoRecommendedPanelsPerString;
 
-  if (panelsPerStringOverride && panelsPerStringOverride > 0) {
+  if (panelsPerStringOverride && Number.isFinite(panelsPerStringOverride) && panelsPerStringOverride > 0) {
     recommendedPanelsPerString = Math.max(1, Math.min(panelCount, Math.round(panelsPerStringOverride)));
     numberOfStrings = Math.max(1, Math.ceil(panelCount / recommendedPanelsPerString));
   }
@@ -1140,7 +1467,7 @@ export function calculateDynamicElectricalDesign(params: {
       : null;
 
   const totalStringVmpStcV = Number((recommendedPanelsPerString * vmpStc).toFixed(1));
-  const totalStringVmpHotV = Number((recommendedPanelsPerString * vmpHotPerPanel).toFixed(1));
+  const totalStringVmpHotV = Number((recommendedPanelsPerString * rawVmpHotPerPanel).toFixed(1));
 
   let mpptStatus: DynamicElectricalDesignResult['mpptStatus'] = 'within_window';
   if (totalStringVmpHotV < mpptMinV) mpptStatus = 'below_min';
@@ -1153,12 +1480,51 @@ export function calculateDynamicElectricalDesign(params: {
         ? `تحذير MPPT: جهد التشغيل ظهراً عند ${cellSummerMaxTempC}°C (${totalStringVmpHotV}V) قد يهبط عن الحد الأدنى لنافذة MPPT (${mpptMinV}V)؛ يُنصح بزيادة عدد الألواح في السلسلة.`
         : `تحذير MPPT: جهد التشغيل (${totalStringVmpHotV}V) أعلى من سقف MPPT (${mpptMaxV}V) وقد يؤدي إلى Clipping ظهراً؛ قلل عدد الألواح بالسلسلة.`;
 
+  // MPPT Current, Isc, Max DC Power Input & DC/AC Ratio Validation (IEC 62548)
+  const rawPvImpA = panelWattage / Math.max(25, vmpStc);
+  const rawPvIscA = rawPvImpA * 1.065;
+  const pvImpA = Number(rawPvImpA.toFixed(2));
+  const pvIscA = Number(rawPvIscA.toFixed(2));
+  const { maxMpptCurrentA, maxMpptIscA, mpptCount, maxDcOverloadPct } =
+    resolveInverterCurrentAndMpptLimits(params.inverterBrandId, isThreePhaseSystem);
+  const stringsPerMppt = Math.max(1, Math.ceil(numberOfStrings / mpptCount));
+  const totalImpPerMpptA = Number((rawPvImpA * stringsPerMppt).toFixed(1));
+  const totalIscPerMpptA = Number((rawPvIscA * stringsPerMppt).toFixed(1));
+  const isCurrentWithinMpptLimit = totalImpPerMpptA <= maxMpptCurrentA + 0.3;
+  const isIscWithinLimit = totalIscPerMpptA <= maxMpptIscA + 0.2;
+  const currentAlertAr = !isCurrentWithinMpptLimit
+    ? `تحذير تيار دخل MPPT: تيار التشغيل (${totalImpPerMpptA}A عند ${stringsPerMppt} سلسلة/MPPT) يتجاوز حد الدخل التشغيلي للعاكس (${maxMpptCurrentA}A لكل MPPT) مما يسبب قصاً للتيار (Current Clipping).`
+    : null;
+  const iscAlertAr = !isIscWithinLimit
+    ? `تحذير سلامة Isc: تيار القصر الأقصى على مدخل MPPT (${totalIscPerMpptA}A) يتجاوز حد الحماية Isc_max للعاكس (${maxMpptIscA}A) وفق معيار IEC 62548.`
+    : null;
+
+  const maxDcInputPowerKw = Number(((inverterCapacityKw * maxDcOverloadPct) / 100).toFixed(2));
+  const isPowerWithinInverterLimit = systemSizeKwp <= maxDcInputPowerKw + 0.05;
+  const maxPowerAlertAr = !isPowerWithinInverterLimit
+    ? `تحذير تجاوز قدرة الدخل القصوى للعاكس: قدرة الألواح (${systemSizeKwp} kWp) تتجاوز سقف التحميل المسموح (${maxDcInputPowerKw} kWp / ${maxDcOverloadPct}% من ${inverterCapacityKw} kW AC).`
+    : null;
+
+  const dcAcRatio = Number((systemSizeKwp / Math.max(0.5, inverterCapacityKw)).toFixed(2));
+  const dcAcStatus: DynamicElectricalDesignResult['dcAcStatus'] =
+    dcAcRatio > 1.3
+      ? 'high_overload'
+      : dcAcRatio < 0.85
+        ? 'underloaded'
+        : 'optimal';
+  const dcAcAlertAr =
+    dcAcStatus === 'high_overload'
+      ? `تحذير نسبة DC/AC المرتفعة (${dcAcRatio}): تجاوز نسبة التحميل 1.30 يؤدي إلى قص الإنتاج ظهراً (Inverter Clipping) في أيام الربيع الصافية؛ يُوصى بترقية سعة العاكس.`
+      : dcAcStatus === 'underloaded'
+        ? `ملاحظة نسبة DC/AC المنخفضة (${dcAcRatio}): العاكس أكبر من سعة الألواح، ما يخفض كفاءة الحمل الجزئي صباحاً ومساءً.`
+        : null;
+
   // IEC 60364 Copper Resistivity rho = 0.0178 Ohm·mm²/m (operating temp ~50-60°C factor ~0.021)
   const rhoCopperHot = 0.021;
   const safeDcLen = Math.max(2, Math.min(250, Math.round(dcCableLengthM)));
   const safeAcLen = Math.max(2, Math.min(250, Math.round(acCableLengthM)));
 
-  const dcStringCurrentA = Number(((panelWattage / Math.max(30, vmpStc)) * 1.05).toFixed(1));
+  const dcStringCurrentA = Number(pvImpA.toFixed(1));
   const dcStdSizes: Array<4 | 6 | 10 | 16> = [4, 6, 10, 16];
   const calcDcDropPct = (mm2: number) => {
     const vDrop = (2 * safeDcLen * dcStringCurrentA * rhoCopperHot) / mm2;
@@ -1202,7 +1568,7 @@ export function calculateDynamicElectricalDesign(params: {
   const acVoltageDropPct = calcAcDropPct(acCableMm2);
   const acVoltageDropV = Number(((acVoltageDropPct / 100) * acNominalV).toFixed(2));
 
-  const dcBreakerAmp: 32 | 40 = dcStringCurrentA * 1.56 > 24 || panelWattage >= 650 ? 40 : 32;
+  const dcBreakerAmp: 32 | 40 = pvIscA * 1.56 > 24 || panelWattage >= 650 ? 40 : 32;
   const dcBreakerSpecAr = `قاطع DC ثنائي القطب (2-Pole) بجهد 1000V DC وتيار ${dcBreakerAmp}A`;
 
   const activeRemainder = panelCount % recommendedPanelsPerString;
@@ -1261,7 +1627,7 @@ export function calculateDynamicElectricalDesign(params: {
         panelsPerString: n,
         inverterMaxDcVoltageV: inverterMaxDcLimitV,
       });
-      const vmpHotV = Number((n * vmpHotPerPanel).toFixed(1));
+      const vmpHotV = Number((n * rawVmpHotPerPanel).toFixed(1));
       const vmpStcV = Number((n * vmpStc).toFixed(1));
       const rowMpptStatus: StringLengthOptionRow['mpptStatus'] =
         vmpHotV < mpptMinV ? 'below_min' : vmpHotV > mpptMaxV ? 'above_max' : 'within_window';
@@ -1293,6 +1659,66 @@ export function calculateDynamicElectricalDesign(params: {
       };
     });
 
+  // Validate EVERY individual string in the array (Phase 4)
+  const stringDetails: IndividualStringCheck[] = [];
+  let remainingPanels = panelCount;
+  for (let sIdx = 1; sIdx <= numberOfStrings; sIdx++) {
+    const count = Math.min(recommendedPanelsPerString, remainingPanels);
+    remainingPanels = Math.max(0, remainingPanels - count);
+    if (count <= 0) break;
+
+    const assignedMppt = ((sIdx - 1) % mpptCount) + 1;
+    const strVocCheck = calculateDynamicVocMax({
+      vocStc,
+      tCoeffVocPctPerC: betaVocPctPerC,
+      tMinSiteC,
+      panelsPerString: count,
+      inverterMaxDcVoltageV: inverterMaxDcLimitV,
+    });
+    const strVmpHot = Number((count * rawVmpHotPerPanel).toFixed(1));
+    const strVmpStc = Number((count * vmpStc).toFixed(1));
+    const isVocValid = !strVocCheck.exceedsStringVoltageLimit;
+    const isMpptMinValid = strVmpHot >= mpptMinV;
+    const isMpptMaxValid = strVmpHot <= mpptMaxV;
+    const errorsAr: string[] = [];
+    if (!isVocValid) {
+      errorsAr.push(
+        `الجهد البارد ${strVocCheck.stringVocMaxV}V يتجاوز حد العاكس ${inverterMaxDcLimitV}V`
+      );
+    }
+    if (!isMpptMinValid) {
+      errorsAr.push(`جهد الصيف ${strVmpHot}V أقل من أدنى نافذة MPPT (${mpptMinV}V)`);
+    }
+    if (!isMpptMaxValid) {
+      errorsAr.push(`جهد الصيف ${strVmpHot}V أعلى من سقف نافذة MPPT (${mpptMaxV}V)`);
+    }
+    stringDetails.push({
+      stringNo: sIdx,
+      panelsCount: count,
+      assignedMppt,
+      vocWinterV: strVocCheck.stringVocMaxV,
+      vmpSummerV: strVmpHot,
+      vmpStcV: strVmpStc,
+      impA: pvImpA,
+      iscA: pvIscA,
+      isVocValid,
+      isMpptMinValid,
+      isMpptMaxValid,
+      isValid: isVocValid && isMpptMinValid && isMpptMaxValid,
+      errorsAr,
+    });
+  }
+  const invalidStringsCount = stringDetails.filter((s) => !s.isValid).length;
+
+  const overallDesignCompliant =
+    isWithinInverterVocLimit &&
+    isWithinMpptWindow &&
+    isCurrentWithinMpptLimit &&
+    isIscWithinLimit &&
+    isPowerWithinInverterLimit &&
+    !impossibleStringWindow &&
+    invalidStringsCount === 0;
+
   return {
     tMinSiteC,
     cellSummerMaxTempC,
@@ -1306,14 +1732,33 @@ export function calculateDynamicElectricalDesign(params: {
     inverterMaxDcLimitV,
     mpptMinV,
     mpptMaxV,
+    mpptCount,
+    maxMpptCurrentA,
+    maxMpptIscA,
+    maxDcInputPowerKw,
+    isPowerWithinInverterLimit,
+    maxPowerAlertAr,
+    pvImpA,
+    pvIscA,
+    stringsPerMppt,
+    totalImpPerMpptA,
+    totalIscPerMpptA,
+    isCurrentWithinMpptLimit,
+    isIscWithinLimit,
+    currentAlertAr,
+    iscAlertAr,
     numberOfStrings,
     recommendedPanelsPerString,
     autoRecommendedPanelsPerString,
     minMpptPanelsPerString,
     maxSafePanelsPerString,
+    impossibleStringWindow,
+    impossibleWindowAlertAr,
     hasUnevenStringSplit,
     stringDivisionLabelAr,
     unevenStringWarningAr,
+    stringDetails,
+    invalidStringsCount,
     stringLengthOptions,
     totalStringVocColdV,
     stringVocMaxV: totalStringVocColdV,
@@ -1328,6 +1773,10 @@ export function calculateDynamicElectricalDesign(params: {
     isWithinMpptWindow,
     mpptStatus,
     mpptAlertAr,
+    dcAcRatio,
+    dcAcStatus,
+    dcAcAlertAr,
+    overallDesignCompliant,
     dcCableLengthM: safeDcLen,
     dcStringCurrentA,
     dcCableMm2,
@@ -1432,29 +1881,66 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       ? 6.2
       : 0;
 
+  const invCatalog = input.inverterBrandId
+    ? JORDAN_INVERTERS_CATALOG.find((i) => i.id === input.inverterBrandId)
+    : undefined;
+  const pvCatalog = input.pvModuleBrandId
+    ? JORDAN_PV_MODULES_CATALOG.find((p) => p.id === input.pvModuleBrandId)
+    : undefined;
+
+  const defaultInverterLoss = invCatalog
+    ? Number((100 - invCatalog.euroEfficiencyPct).toFixed(1))
+    : 2.5;
+  const defaultTempCoeff = pvCatalog ? pvCatalog.betaPmaxPctPerC : -0.36;
+
   const engineeringAssumptions = computeEngineeringAssumptions({
     latitudeDeg: input.siteLocation?.lat ?? governorate.lat,
     optimalTiltDeg: governorate.optimalTiltDeg,
     avgAnnualAmbientTempC: governorate.avgAnnualAmbientTempC,
     avgDaytimeCellTempC: governorate.avgDaytimeCellTempC,
     summerMaxAmbientTempC:
-      input.siteLocation?.weather?.summerDesignMaxTempC ?? governorate.summerMaxTempC,
+      input.siteLocation?.weather?.summerDesignMaxTempC ?? governorate.summerDesignTempC,
     roofOrientationMode,
+    mountingType: input.mountingType,
+    roofStructureType: input.roofStructureType ?? 'concrete',
     tiltDeg: input.tiltDeg,
     azimuthDeg: input.azimuthDeg,
-    panelTempCoeffPmaxPctPerC: input.panelTempCoeffPmaxPctPerC ?? -0.4,
-    cellSummerMaxTempC: input.cellSummerMaxTempC ?? Math.max(62, governorate.summerMaxTempC + 25),
-    cableLossPct: input.cableLossPct ?? 2.5,
-    inverterLossPct: input.inverterLossPct ?? 3.5,
-    dustLossPct: input.dustLossPct ?? 6.0,
-    mismatchLossPct: input.mismatchLossPct ?? 2.5,
+    panelTempCoeffPmaxPctPerC: input.panelTempCoeffPmaxPctPerC ?? defaultTempCoeff,
+    cellSummerMaxTempC:
+      input.cellSummerMaxTempC ?? Math.max(62, governorate.summerDesignTempC + 25),
+    cableLossPct: input.cableLossPct ?? 2.0,
+    inverterLossPct: input.inverterLossPct ?? defaultInverterLoss,
+    dustLossPct: input.dustLossPct ?? governorate.dustImpactPct,
+    mismatchLossPct: input.mismatchLossPct ?? 2.0,
     shadingLossPct,
+    availabilityLossPct: input.availabilityLossPct ?? 1.2,
   });
 
   const azimuthDeg = engineeringAssumptions.activeAzimuthDeg;
   const tiltDeg = engineeringAssumptions.activeTiltDeg;
   const orientationFactor = engineeringAssumptions.orientationFactor;
+  const pureSystemPr = engineeringAssumptions.pureSystemPr;
+  const pureSystemPrPct = engineeringAssumptions.pureSystemPrPct;
   const effectivePr = engineeringAssumptions.effectivePr;
+  // Incident Tilted Plane Irradiation (H_POA) from governorate's PVGIS/GSA optimal-tilt model
+  // Keep unrounded continuous POA before multiplying by PR and kWp to eliminate double rounding drift
+  const specificYieldPoaExact = governorate.annualOptimalPoaKwhM2 * orientationFactor;
+  const specificYieldPoaKwhPerKwp = Math.round(specificYieldPoaExact);
+  const calibratedSpecificYieldKwhPerKwp = Math.round(specificYieldPoaExact * pureSystemPr);
+  const pvgisDeviationPct = Number(
+    (
+      (Math.abs(calibratedSpecificYieldKwhPerKwp - governorate.pvgisSpecificYieldKwhPerKwp) /
+        Math.max(1, governorate.pvgisSpecificYieldKwhPerKwp)) *
+      100
+    ).toFixed(2)
+  );
+  const gsaDeviationPct = Number(
+    (
+      (Math.abs(calibratedSpecificYieldKwhPerKwp - governorate.gsaSpecificYieldKwhPerKwp) /
+        Math.max(1, governorate.gsaSpecificYieldKwhPerKwp)) *
+      100
+    ).toFixed(2)
+  );
   const panelTempCoeffPmaxPctPerC = engineeringAssumptions.panelTempCoeffPmaxPctPerC;
   const cellSummerMaxTempC = engineeringAssumptions.cellSummerMaxTempC;
   const summerPeakThermalLossPct = engineeringAssumptions.summerPeakThermalLossPct;
@@ -1463,9 +1949,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
 
   const thermalPrBreakdown: ThermalAndPrBreakdown = {
     baseSystemPrPct: engineeringAssumptions.cleanNominalPrPct,
-    baseNonThermalPrPct: Number(
-      (engineeringAssumptions.cleanNominalPrPct + annualThermalLossPct).toFixed(1)
-    ),
+    baseNonThermalPrPct: Number((engineeringAssumptions.nonThermalSystemFactor * 100).toFixed(1)),
     panelTempCoeffPmaxPctPerC,
     cellSummerMaxTempC,
     summerPeakThermalLossPct,
@@ -1475,11 +1959,17 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     effectivePrPct: engineeringAssumptions.effectivePrPct,
   };
 
-  const baseInputValue = input.inputMode === 'bill' ? input.monthlyBillJod : input.monthlyKwh;
-  const provisionalKwh =
+  const auxFeesJod = Math.max(0, finiteOr(input.auxiliaryFeesJod, 0));
+  const baseInputValue =
     input.inputMode === 'bill'
-      ? calculateKwhFromBill(baseInputValue, input.sector)
-      : Math.round(baseInputValue);
+      ? Math.max(2.5, finiteOr(input.monthlyBillJod, 120))
+      : Math.max(50, finiteOr(input.monthlyKwh, 950));
+  const provisionalKwh = Math.max(
+    50,
+    input.inputMode === 'bill'
+      ? calculateKwhFromBill(baseInputValue, input.sector, auxFeesJod)
+      : Math.round(baseInputValue)
+  );
   const recommendedBattery = suggestBatteryCapacity(provisionalKwh, systemArchitecture);
   const hasBatteries = systemArchitecture === 'hybrid' || systemArchitecture === 'off_grid';
   const activeBatteryKwh = hasBatteries
@@ -1528,35 +2018,49 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const selfConsumptionRatioPct =
     systemArchitecture === 'off_grid'
       ? 100
-      : Math.max(15, Math.min(95, input.selfConsumptionRatioPct ?? defaultSelfRatio));
+      : Math.max(15, Math.min(95, finiteOr(input.selfConsumptionRatioPct, defaultSelfRatio)));
+
+  const contractualPhase: '1_phase' | '3_phase' = input.contractualPhase ?? '1_phase';
 
   const core = calculateJordanSolarSystem({
     mode: input.inputMode,
     value: baseInputValue,
+    auxiliaryFeesJod: input.inputMode === 'bill' ? auxFeesJod : 0,
     psh: governorate.psh,
+    specificIrradiationPoaKwhM2: specificYieldPoaExact,
     sector: input.sector,
     mounting: input.mountingType,
     panelWattage: input.panelWattage,
     effectivePrOverride: effectivePr,
+    pureSystemPrOverride: pureSystemPr,
     coverageTargetPct,
     billingScheme,
     selfConsumptionRatioPct,
     systemArchitecture,
     batteryKwh: activeBatteryKwh,
+    contractualPhase,
   });
 
   const marketPriceIndex = getActiveSolarMarketIndex();
   const inverterCapacityKw = getStandardInverterSizeKw(core.systemSizeKwp);
   const dcAcRatio = Number((core.systemSizeKwp / Math.max(0.5, inverterCapacityKw)).toFixed(2));
-  const isThreePhaseSystem = core.systemSizeKwp > 6.0;
+  const isThreePhaseSystem = inverterCapacityKw > 5.0;
   const { baseRate: baseRatePerKwpJod } = getTieredOnGridPricingJod(
     core.systemSizeKwp,
     marketPriceIndex
   );
-  const gridConnectionFeeJod = getGridConnectionAndMeterFeeJod(
-    core.systemSizeKwp,
-    systemArchitecture
-  );
+
+  // Evaluate Independent Utility Rules (JEPCO / IDECO / EDCO)
+  const utilityCompliance = evaluateUtilityCompliance({
+    utilityId: utility.id,
+    sector: input.sector,
+    systemSizeKwp: core.systemSizeKwp,
+    inverterCapacityKw,
+    contractualPhase,
+    systemArchitecture,
+  });
+
+  const gridConnectionFeeJod = utilityCompliance.connectionFeeJod;
 
   const hybridInverterExtraCostJod = hasBatteries
     ? Math.round(
@@ -1579,13 +2083,31 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const gridLimitStatus: GridLimitStatus =
     core.systemSizeKwp <= 3.6
       ? 'single_phase_ok'
-      : core.systemSizeKwp <= 6.0
+      : !isThreePhaseSystem
         ? 'single_phase_borderline'
         : 'three_phase_required';
-  const threePhaseUpgradeCostJod =
-    systemArchitecture !== 'off_grid' && isThreePhaseSystem ? 320 : 0;
+  const threePhaseUpgradeCostJod = utilityCompliance.upgradeFeeJod;
 
-  const annualGenerationKwh = Math.round(core.systemSizeKwp * governorate.psh * 365 * effectivePr);
+  const phaseMismatchAlertAr =
+    systemArchitecture !== 'off_grid' && utilityCompliance.requiresThreePhaseUpgrade
+      ? `تعارض الطور التعاقدي: اشتراكك الحالي 1 فاز بينما قدرة العاكس المطلوبة (${inverterCapacityKw} kW / ${core.systemSizeKwp} kWp) تتجاوز سقف الربط أحادي الطور لدى ${utility.shortName} (${utility.technicalConstraints.singlePhaseMaxAcKw} kW AC). يجب تقديم معاملة ترقية العداد إلى 3 فاز (مخصص ${threePhaseUpgradeCostJod} د.أ) قبل التوصيل.`
+      : null;
+
+  const phaseContractStatusAr =
+    systemArchitecture === 'off_grid'
+      ? 'مستقل عن الشبكة (لا يخضع لقيود 1 فاز / 3 فاز)'
+      : isThreePhaseSystem
+        ? contractualPhase === '3_phase'
+          ? `متطابق: اشتراكك 3 فاز يغطي عاكس ${inverterCapacityKw} kW (معفى من رسوم التحويل ${utility.meteringRequirements.meterUpgradeFee1PTo3PJod} د.أ)`
+          : `يتطلب ترقية من 1 فاز إلى 3 فاز لدى ${utility.shortName} (+${threePhaseUpgradeCostJod} د.أ)`
+        : contractualPhase === '3_phase'
+          ? `يعمل على طور واحد متوازن من اشتراكك 3 فاز (${inverterCapacityKw} kW ≤ ${utility.technicalConstraints.singlePhaseMaxAcKw} kW)`
+          : `متوافق تماماً مع اشتراك 1 فاز (عاكس ${inverterCapacityKw} kW ≤ ${utility.technicalConstraints.singlePhaseMaxAcKw} kW AC)`;
+
+  // Annual Energy = Installed Capacity (kWp) × Exact Incident POA (kWh/m²) × Calculated 7-Loss PR
+  const annualGenerationKwh = Math.round(
+    core.systemSizeKwp * specificYieldPoaExact * pureSystemPr
+  );
   const monthlyGenerationKwh = Math.round(annualGenerationKwh / 12);
 
   const billingCalc = computeNetBillingAnnualSavings({
@@ -1598,12 +2120,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     systemArchitecture,
   });
 
-  const actualPaybackYears =
-    billingCalc.annualSavingsJod > 0
-      ? Number((core.estimatedCostAvgJod / billingCalc.annualSavingsJod).toFixed(1))
-      : core.paybackYears;
-
-  // Compute On-Grid vs. Hybrid comparison snapshot for the results comparison card
+  // Compute On-Grid vs. Hybrid comparison snapshot independently (BUG-01 fix: each uses its own generation!)
   const onGridCompareRatio =
     systemArchitecture === 'on_grid'
       ? selfConsumptionRatioPct
@@ -1617,33 +2134,42 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const onGridCore = calculateJordanSolarSystem({
     mode: input.inputMode,
     value: baseInputValue,
+    auxiliaryFeesJod: input.inputMode === 'bill' ? auxFeesJod : 0,
     psh: governorate.psh,
+    specificIrradiationPoaKwhM2: specificYieldPoaKwhPerKwp,
     sector: input.sector,
     mounting: input.mountingType,
     panelWattage: input.panelWattage,
     effectivePrOverride: effectivePr,
+    pureSystemPrOverride: pureSystemPr,
     coverageTargetPct,
     billingScheme,
     selfConsumptionRatioPct: onGridCompareRatio,
     systemArchitecture: 'on_grid',
+    contractualPhase,
   });
+  const onGridAnnualGenKwh = Math.round(
+    onGridCore.systemSizeKwp * specificYieldPoaKwhPerKwp * pureSystemPr
+  );
   const onGridSavings = computeNetBillingAnnualSavings({
     monthlyKwh: core.monthlyKwh,
     monthlyBillJod: core.monthlyBillJod,
-    annualGenerationKwh,
+    annualGenerationKwh: onGridAnnualGenKwh,
     sector: input.sector,
     billingScheme,
     selfConsumptionRatioPct: onGridCompareRatio,
     systemArchitecture: 'on_grid',
   });
+  const onGridYr1NetSavings =
+    onGridSavings.annualSavingsJod - Math.round(onGridCore.systemSizeKwp * ANNUAL_OM_PER_KWP_JOD);
   const onGridPaybackYears =
-    onGridSavings.annualSavingsJod > 0
-      ? Number((onGridCore.estimatedCostAvgJod / onGridSavings.annualSavingsJod).toFixed(1))
-      : onGridCore.paybackYears;
+    onGridYr1NetSavings > 0
+      ? Number((onGridCore.estimatedCostAvgJod / onGridYr1NetSavings).toFixed(1))
+      : null;
 
   const hybridCompareBatteryKwh =
     systemArchitecture === 'hybrid' ? batteryKwh : recommendedBattery;
-  const hybridCompareUsableKwh = computeBatteryUsableKwh(hybridCompareBatteryKwh);
+  const hybridCompareUsableKwh = computeBatteryUsableKwh(hybridCompareBatteryKwh, batteryDodPct);
   const hybridCompareRatio = Math.max(
     85,
     computeHybridSelfSufficiencyPct(core.monthlyKwh, hybridCompareUsableKwh, input.sector)
@@ -1651,30 +2177,39 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const hybridCore = calculateJordanSolarSystem({
     mode: input.inputMode,
     value: baseInputValue,
+    auxiliaryFeesJod: input.inputMode === 'bill' ? auxFeesJod : 0,
     psh: governorate.psh,
+    specificIrradiationPoaKwhM2: specificYieldPoaKwhPerKwp,
     sector: input.sector,
     mounting: input.mountingType,
     panelWattage: input.panelWattage,
     effectivePrOverride: effectivePr,
+    pureSystemPrOverride: pureSystemPr,
     coverageTargetPct,
     billingScheme,
     selfConsumptionRatioPct: hybridCompareRatio,
     systemArchitecture: 'hybrid',
     batteryKwh: hybridCompareBatteryKwh,
+    contractualPhase,
   });
+  const hybridAnnualGenKwh = Math.round(
+    hybridCore.systemSizeKwp * specificYieldPoaKwhPerKwp * pureSystemPr
+  );
   const hybridSavings = computeNetBillingAnnualSavings({
     monthlyKwh: core.monthlyKwh,
     monthlyBillJod: core.monthlyBillJod,
-    annualGenerationKwh,
+    annualGenerationKwh: hybridAnnualGenKwh,
     sector: input.sector,
     billingScheme,
     selfConsumptionRatioPct: hybridCompareRatio,
     systemArchitecture: 'hybrid',
   });
+  const hybridYr1NetSavings =
+    hybridSavings.annualSavingsJod - Math.round(hybridCore.systemSizeKwp * ANNUAL_OM_PER_KWP_JOD);
   const hybridPaybackYears =
-    hybridSavings.annualSavingsJod > 0
-      ? Number((hybridCore.estimatedCostAvgJod / hybridSavings.annualSavingsJod).toFixed(1))
-      : hybridCore.paybackYears;
+    hybridYr1NetSavings > 0
+      ? Number((hybridCore.estimatedCostAvgJod / hybridYr1NetSavings).toFixed(1))
+      : null;
 
   const onGridComparison: OnGridVsHybridComparison = {
     onGridCostAvgJod: onGridCore.estimatedCostAvgJod,
@@ -1690,21 +2225,14 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       (hybridCompareUsableKwh / Math.max(0.85, Math.min(1.25, (core.monthlyKwh / 720) * 0.72))).toFixed(1)
     ),
     costDeltaJod: Math.max(0, hybridCore.estimatedCostAvgJod - onGridCore.estimatedCostAvgJod),
-    paybackDeltaYears: Number(
-      Math.max(0, hybridPaybackYears - onGridPaybackYears).toFixed(1)
-    ),
+    paybackDeltaYears:
+      hybridPaybackYears !== null && onGridPaybackYears !== null
+        ? Number(Math.max(0, hybridPaybackYears - onGridPaybackYears).toFixed(1))
+        : null,
   };
 
   const monthlySavingsJod = Math.round((billingCalc.annualSavingsJod / 12) * 10) / 10;
   const postSolarMonthlyBillJod = Math.min(core.monthlyBillJod, billingCalc.postSolarMonthlyBillJod);
-
-  const paybackWholeYears = Math.floor(actualPaybackYears);
-  let paybackRemainingMonths = Math.round((actualPaybackYears - paybackWholeYears) * 12);
-  let adjustedWholeYears = paybackWholeYears;
-  if (paybackRemainingMonths === 12) {
-    adjustedWholeYears += 1;
-    paybackRemainingMonths = 0;
-  }
 
   const annualBillJod = core.monthlyBillJod * 12;
 
@@ -1742,8 +2270,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
           input.municipalityAr ?? input.siteLocation?.municipalityAr,
           input.siteLocation?.weather?.winterDesignMinTempC
         );
-  const dcCableLengthM = Math.max(2, Math.round(input.dcCableLengthM ?? 25));
-  const acCableLengthM = Math.max(2, Math.round(input.acCableLengthM ?? 20));
+  const dcCableLengthM = Math.max(2, Math.round(finiteOr(input.dcCableLengthM, 25)));
+  const acCableLengthM = Math.max(2, Math.round(finiteOr(input.acCableLengthM, 20)));
   const electricalDesign = calculateDynamicElectricalDesign({
     panelCount: core.panelCount,
     panelWattage: input.panelWattage,
@@ -1752,6 +2280,8 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     isThreePhaseSystem,
     tMinSiteC,
     cellSummerMaxTempC,
+    inverterBrandId: input.inverterBrandId,
+    pvModuleBrandId: input.pvModuleBrandId,
     vocStc: input.vocStcOverride,
     vmpStc: input.vmpStcOverride,
     betaVocPctPerC: input.betaVocPctPerCOverride,
@@ -1771,22 +2301,50 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     mountingType: input.mountingType,
   });
 
+  const fin = input.financialAssumptions;
+  const discountRateDec = finiteOr(fin?.discountRatePct, DISCOUNT_RATE * 100) / 100;
+  const inflationRateDec = finiteOr(fin?.inflationRatePct, INFLATION_RATE * 100) / 100;
+  const escalationRateDec = finiteOr(fin?.tariffEscalationPct, BASE_TARIFF_ESCALATION * 100) / 100;
+  const degradationRateDec =
+    finiteOr(
+      fin?.annualDegradationPct,
+      pvCatalog ? pvCatalog.annualDegradationPct : ANNUAL_DEGRADATION_RATE * 100
+    ) / 100;
+  const annualOmPerKwp = finiteOr(fin?.annualOmPerKwpJod, ANNUAL_OM_PER_KWP_JOD);
+
   const baseSimulation = run25YearCashFlow(
     core.estimatedCostAvgJod,
     billingCalc.annualSavingsJod,
     core.systemSizeKwp,
     inverterCapacityKw,
     annualGenerationKwh,
-    BASE_TARIFF_ESCALATION,
+    escalationRateDec,
     hasBatteries,
     batteryKwh,
     annualBillJod,
-    batteryReplacementYear
+    batteryReplacementYear,
+    inflationRateDec,
+    discountRateDec,
+    degradationRateDec,
+    annualOmPerKwp,
+    hybridInverterExtraCostJod
   );
+
+  // Strictly report null when 25-year net cashflows fail to recover CapEx (no Year-1 naive fallback)
+  const actualPaybackYears = baseSimulation.simplePaybackYears;
+
+  const safePaybackForSplit = actualPaybackYears ?? 0;
+  const paybackWholeYears = Math.floor(safePaybackForSplit);
+  let paybackRemainingMonths = Math.round((safePaybackForSplit - paybackWholeYears) * 12);
+  let adjustedWholeYears = paybackWholeYears;
+  if (paybackRemainingMonths === 12) {
+    adjustedWholeYears += 1;
+    paybackRemainingMonths = 0;
+  }
 
   const scenarioConfigs = [
     { id: 'flat', labelAr: 'ثبات التعرفة الكهربائية (0% سنوياً)', rate: 0 },
-    { id: 'base', labelAr: 'السيناريو الأساسي (+2% سنوياً)', rate: 0.02 },
+    { id: 'base', labelAr: 'السيناريو الأساسي (+2% سنوياً)', rate: escalationRateDec },
     { id: 'high', labelAr: 'ارتفاع التعرفة أو الاستهلاك (+4.5% سنوياً)', rate: 0.045 },
   ];
 
@@ -1801,17 +2359,20 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
       hasBatteries,
       batteryKwh,
       annualBillJod,
-      batteryReplacementYear
+      batteryReplacementYear,
+      inflationRateDec,
+      discountRateDec,
+      degradationRateDec,
+      annualOmPerKwp,
+      hybridInverterExtraCostJod
     );
-    const yr1Net = sim.cashFlow[1]?.annualSavingsJod || billingCalc.annualSavingsJod;
-    const scenarioPayback =
-      yr1Net > 0 ? Number((core.estimatedCostAvgJod / yr1Net).toFixed(1)) : core.paybackYears;
 
     return {
       id: cfg.id,
       labelAr: cfg.labelAr,
       tariffEscalationPct: Number((cfg.rate * 100).toFixed(1)),
-      paybackYears: scenarioPayback,
+      paybackYears: sim.simplePaybackYears,
+      discountedPaybackYears: sim.discountedPaybackYears,
       npv25YearsJod: sim.npv25YearsJod,
       irrPercent: sim.irrPercent,
       totalSavings25YearsJod: sim.totalSavings25YearsJod,
@@ -1829,6 +2390,10 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     core.estimatedCostAvgJod > 0
       ? Math.round((twentyFiveYearNetProfitJod / core.estimatedCostAvgJod) * 100)
       : 0;
+  const annualRoiPct =
+    core.estimatedCostAvgJod > 0
+      ? Number((((billingCalc.annualSavingsJod - baseSimulation.annualOmCost) / core.estimatedCostAvgJod) * 100).toFixed(1))
+      : 0;
 
   return {
     ...core,
@@ -1836,13 +2401,23 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     paybackYears: actualPaybackYears,
     governorate,
     utility,
+    utilityCompliance,
     panelWattage: input.panelWattage,
     performanceRatio: effectivePr,
+    pureSystemPr,
+    pureSystemPrPct,
+    specificYieldPoaKwhPerKwp,
+    calibratedSpecificYieldKwhPerKwp,
+    pvgisDeviationPct,
+    gsaDeviationPct,
     billingScheme,
     loadProfileId: defaultLoadProfileId,
     selfConsumptionRatioPct,
     coverageTargetPct,
     systemArchitecture,
+    contractualPhase,
+    phaseMismatchAlertAr,
+    phaseContractStatusAr,
     inverterCapacityKw,
     dcAcRatio,
     isThreePhaseSystem,
@@ -1884,7 +2459,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     siteLocation: input.siteLocation ?? null,
     monthlyGenerationKwh,
     annualGenerationKwh,
-    annualDegradationRatePct: Number((ANNUAL_DEGRADATION_RATE * 100).toFixed(1)),
+    annualDegradationRatePct: Number((degradationRateDec * 100).toFixed(2)),
     effectiveTariffJodPerKwh:
       core.monthlyKwh > 0
         ? Number((core.monthlyBillJod / core.monthlyKwh).toFixed(3))
@@ -1893,12 +2468,18 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     postSolarMonthlyBillJod,
     paybackWholeYears: adjustedWholeYears,
     paybackRemainingMonths,
+    simplePaybackYears: baseSimulation.simplePaybackYears,
+    discountedPaybackYears: baseSimulation.discountedPaybackYears,
+    discountedPaybackYear: baseSimulation.discountedPaybackYear,
     breakEvenYear: baseSimulation.breakEvenYear,
     treesEquivalent: Math.round(core.co2SavedTonsPerYear * 46),
     npv25YearsJod: baseSimulation.npv25YearsJod,
     irrPercent: baseSimulation.irrPercent,
+    lcoeJodPerKwh: baseSimulation.lcoeJodPerKwh,
+    lcoeFilsPerKwh: baseSimulation.lcoeFilsPerKwh,
     twentyFiveYearNetProfitJod,
     roi25YearsPercentage,
+    annualRoiPct,
     year25EfficiencyPct: baseSimulation.year25EfficiencyPct,
     totalDegradationImpactJod: baseSimulation.totalDegradationImpactJod,
     marketPriceIndex,
@@ -2053,22 +2634,83 @@ export function getMonthlyProductionSimulation(
   systemSizeKwp: number,
   psh: number,
   monthlyConsumptionKwh: number,
-  effectivePr = PERFORMANCE_RATIO
+  effectivePr = DEFAULT_SOLAR_PR,
+  governorateId?: string
 ): MonthlyProductionPoint[] {
-  return JORDAN_MONTHLY_SEASONALITY.map((m, idx) => {
-    const dailyKwh = systemSizeKwp * psh * effectivePr * m.factor;
-    const estimatedGenerationKwh = Math.round(dailyKwh * m.days);
-    const estimatedConsumptionKwh = Math.round(monthlyConsumptionKwh);
+  const safeKwp = Math.max(0, finiteOr(systemSizeKwp, 0));
+  const safePsh = Math.max(0, finiteOr(psh, 5.45));
+  const safePr = Math.max(0.1, Math.min(0.95, finiteOr(effectivePr, DEFAULT_SOLAR_PR)));
+  const safeConsumption = Math.max(0, finiteOr(monthlyConsumptionKwh, 0));
+  const gov = governorateId
+    ? JORDAN_GOVERNORATES.find((g) => g.id === governorateId)
+    : undefined;
+
+  const estimatedConsumptionKwh = Math.round(safeConsumption);
+  const rawEntries = JORDAN_MONTH_NAMES_AR.map((nameAr, idx) => {
+    const days = DAYS_IN_MONTH[idx];
+    const monthlyOptimalPoa = gov?.monthlyOptimalPoaKwhM2?.[idx];
+    const avgMonthlyPoa = gov ? gov.annualOptimalPoaKwhM2 / 12 : safePsh * (365 / 12);
+    const seasonFactor =
+      typeof monthlyOptimalPoa === 'number' && avgMonthlyPoa > 0
+        ? Number((monthlyOptimalPoa / avgMonthlyPoa).toFixed(2))
+        : JORDAN_MONTHLY_SEASONALITY[idx].factor;
+
+    const rawGenKwh =
+      typeof monthlyOptimalPoa === 'number'
+        ? safeKwp * monthlyOptimalPoa * safePr
+        : safeKwp * safePsh * safePr * seasonFactor * days;
+
     return {
       monthIndex: idx + 1,
-      monthNameAr: m.nameAr,
-      seasonFactor: m.factor,
-      daysInMonth: m.days,
-      estimatedGenerationKwh,
-      estimatedConsumptionKwh,
-      netBalanceKwh: estimatedGenerationKwh - estimatedConsumptionKwh,
+      monthNameAr: nameAr,
+      seasonFactor,
+      daysInMonth: days,
+      rawGenKwh,
     };
   });
+
+  // Largest-remainder integer apportionment so 12 rounded months sum to the exact unrounded annual total (zero cumulative drift)
+  const targetAnnualKwh =
+    gov && typeof gov.annualOptimalPoaKwhM2 === 'number'
+      ? Math.round(safeKwp * gov.annualOptimalPoaKwhM2 * safePr)
+      : Math.round(rawEntries.reduce((s, r) => s + r.rawGenKwh, 0));
+
+  const rawTotal = rawEntries.reduce((s, r) => s + r.rawGenKwh, 0);
+  const scaleToAnnual = rawTotal > 0 ? (safeKwp * (gov ? gov.annualOptimalPoaKwhM2 * safePr : rawTotal / safeKwp)) / rawTotal : 1;
+
+  const floored = rawEntries.map((r) => {
+    const scaled = r.rawGenKwh * scaleToAnnual;
+    const base = Math.floor(scaled);
+    return {
+      ...r,
+      base,
+      frac: scaled - base,
+    };
+  });
+
+  const baseSum = floored.reduce((s, r) => s + r.base, 0);
+  const delta = targetAnnualKwh - baseSum;
+  if (delta > 0) {
+    const sorted = [...floored].sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < delta && i < sorted.length; i++) {
+      sorted[i].base += 1;
+    }
+  } else if (delta < 0) {
+    const sorted = [...floored].sort((a, b) => a.frac - b.frac);
+    for (let i = 0; i < Math.abs(delta) && i < sorted.length; i++) {
+      if (sorted[i].base > 0) sorted[i].base -= 1;
+    }
+  }
+
+  return floored.map((item) => ({
+    monthIndex: item.monthIndex,
+    monthNameAr: item.monthNameAr,
+    seasonFactor: item.seasonFactor,
+    daysInMonth: item.daysInMonth,
+    estimatedGenerationKwh: item.base,
+    estimatedConsumptionKwh,
+    netBalanceKwh: item.base - estimatedConsumptionKwh,
+  }));
 }
 
 export function formatJod(amount: number): string {
@@ -2110,12 +2752,11 @@ export function calculateColdVocStringSizing(params: {
 }): ColdVocStringSizingResult {
   const { panelCount, vocStc, betaVocPctPerC, tMinC, inverterMaxDcV } = params;
   const betaDecimal = betaVocPctPerC / 100; // e.g., -0.0025
-  const vocColdPerPanel = Number(
-    (vocStc * (1 + betaDecimal * (tMinC - 25))).toFixed(2)
-  );
+  const rawVocColdPerPanel = vocStc * (1 + betaDecimal * (tMinC - 25));
+  const vocColdPerPanel = Number(rawVocColdPerPanel.toFixed(2));
   // 2% design headroom below inverter Vmax
   const effectiveMaxV = inverterMaxDcV * 0.98;
-  const maxPanelsPerStringSafe = Math.max(1, Math.floor(effectiveMaxV / vocColdPerPanel));
+  const maxPanelsPerStringSafe = Math.max(1, Math.floor(effectiveMaxV / Math.max(1e-6, rawVocColdPerPanel)));
 
   let numberOfStrings = Math.max(1, Math.ceil(panelCount / maxPanelsPerStringSafe));
   // Prefer balanced even strings when panelCount >= 12
@@ -2124,7 +2765,7 @@ export function calculateColdVocStringSizing(params: {
   }
   const recommendedPanelsPerString = Math.ceil(panelCount / numberOfStrings);
   const totalStringVocColdV = Number(
-    (recommendedPanelsPerString * vocColdPerPanel).toFixed(1)
+    (recommendedPanelsPerString * rawVocColdPerPanel).toFixed(1)
   );
   const safetyMarginPct = Number(
     (((inverterMaxDcV - totalStringVocColdV) / inverterMaxDcV) * 100).toFixed(1)

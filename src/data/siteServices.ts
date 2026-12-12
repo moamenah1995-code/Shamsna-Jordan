@@ -2,6 +2,7 @@ export type SiteServiceId =
   | 'calculator'
   | 'pro-calculator'
   | 'battery-calculator'
+  | 'tilt-optimizer'
   | 'engineer'
   | 'bos-components'
   | 'report'
@@ -96,7 +97,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'الحاسبة الهندسية والمالية المتطورة',
     shortLabelAr: 'الحاسبة الهندسية المتطورة',
-    capabilitiesLineAr: 'شرائح التعرفة · مقارنة On-Grid / Hybrid / Off-Grid · PR = 81%',
+    capabilitiesLineAr: 'شرائح التعرفة · مقارنة On-Grid / Hybrid / Off-Grid · PR ديناميكي (75%–85%)',
     summaryAr:
       'محرك حسابي مستقل للقطاعات السكنية والتجارية والصناعية (وفق بيانات PVGIS 5.3 و Global Solar Atlas) مع مقارنة تفصيلية لأنماط التشغيل.',
     outcomeAr: 'تحليل الشرائح وأنماط التشغيل',
@@ -114,8 +115,20 @@ export const SITE_SERVICES: SiteServiceItem[] = [
     outcomeAr: 'تحجيم حزمة البطاريات والعاكس وتقرير PDF',
   },
   {
-    id: 'methodology',
+    id: 'tilt-optimizer',
     orderLabel: '08',
+    audienceTrack: 'engineer',
+    audienceLabelAr: 'للمهندسين والمختصين',
+    titleAr: 'حاسبة زاوية الميل المثلى (شهرياً وموسمياً)',
+    shortLabelAr: 'زاوية الميل المثلى (Tilt)',
+    capabilitiesLineAr: 'زاوية شهرية · موسمي (2/4 فصول) · جميع المحافظات الـ 12 · زيادة توليد حتى +8%',
+    summaryAr:
+      'أداة فلكية وهندسية متقدمة لحساب زاوية الميل المثالية (Tilt Angle) شهرياً وموسمياً لجميع محافظات الأردن باستخدام نموذج Hay-Davies POA لزيادة الإنتاجية.',
+    outcomeAr: 'جدول الزوايا الشهرية وزيادة التوليد',
+  },
+  {
+    id: 'methodology',
+    orderLabel: '09',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'المرجع الهندسي والمعادلات وبيانات PVGIS 5.3',
@@ -127,7 +140,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'report',
-    orderLabel: '09',
+    orderLabel: '10',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'التقارير الهندسية المفصلة A4 ومعايير QA/QC',
@@ -139,7 +152,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'news',
-    orderLabel: '10',
+    orderLabel: '11',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'نشرة أخبار وأبحاث الطاقة الشمسية',

@@ -38,12 +38,12 @@ export const JordanMarketGuideSection: React.FC<{
           </>
         }
         subtitle="متوسط الأسعار الإرشادية لتوريد وتركيب أنظمة الطاقة الشمسية تسليم مفتاح في الأردن"
-        meta="0.55 – 1.40 JOD/Wp"
+        meta="0.55 – 1.40+ JOD/Wp"
       >
         <div className="bg-amber-50/75 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-slate-900">
           <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
           <span>
-            <strong>تنبيه:</strong> الأسعار قابلة للتغير حسب سعر الصرف وتوفر المخزون.
+            <strong>تنبيه:</strong> التسعير متدرج حسب القدرة بسبب التكاليف الثابتة ووفورات الحجم، وقابل للتغير حسب سعر الصرف وتوفر المخزون ونوع الهيكل.
           </span>
         </div>
 
@@ -51,48 +51,62 @@ export const JordanMarketGuideSection: React.FC<{
           <table className="w-full text-xs sm:text-sm text-right border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
-                <th className="py-3 px-4 font-extrabold">نوع النظام</th>
+                <th className="py-3 px-4 font-extrabold">فئة النظام</th>
                 <th className="py-3 px-4 font-extrabold whitespace-nowrap">
                   السعر التقريبي (دينار أردني / وات ذروة)
                 </th>
-                <th className="py-3 px-4 font-extrabold">ملاحظات</th>
+                <th className="py-3 px-4 font-extrabold">التفسير الهندسي</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-slate-700">
               <tr className="hover:bg-slate-50/70 transition-colors">
                 <td className="py-3.5 px-4 font-bold text-slate-900">
-                  نظام منزلي صغير (<span dir="ltr" className="font-mono-num">3-5 kW</span>)
+                  أنظمة صغيرة (<span dir="ltr" className="font-mono-num">&lt; 3 kW</span>)
+                </td>
+                <td
+                  dir="ltr"
+                  className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-rose-800 text-right whitespace-nowrap"
+                >
+                  0.75 – 0.90 JOD/Wp
+                </td>
+                <td className="py-3.5 px-4 leading-relaxed">
+                  أعلى تكلفة للواط بسبب المصاريف الثابتة (المخطط، التركيب، القواطع، الفحص).
+                </td>
+              </tr>
+              <tr className="hover:bg-slate-50/70 transition-colors">
+                <td className="py-3.5 px-4 font-bold text-slate-900">
+                  أنظمة منزلية قياسية (<span dir="ltr" className="font-mono-num">3 – 10 kW</span>)
                 </td>
                 <td
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-amber-800 text-right whitespace-nowrap"
                 >
-                  0.65 - 0.75 JOD/Wp
+                  0.65 – 0.75 JOD/Wp
                 </td>
-                <td className="py-3.5 px-4 leading-relaxed">يشمل التركيب والضمان والربط.</td>
+                <td className="py-3.5 px-4 leading-relaxed">يشمل الألواح، العاكس، الهياكل، الكوابل، الحماية والربط الرسمي.</td>
               </tr>
               <tr className="hover:bg-slate-50/70 transition-colors">
                 <td className="py-3.5 px-4 font-bold text-slate-900">
-                  نظام تجاري/صناعي (<span dir="ltr" className="font-mono-num">&gt;50 kW</span>)
+                  أنظمة كبيرة وتجارية/صناعية (<span dir="ltr" className="font-mono-num">&gt; 10 kW</span>)
                 </td>
                 <td
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-emerald-800 text-right whitespace-nowrap"
                 >
-                  0.55 - 0.65 JOD/Wp
+                  0.55 – 0.65 JOD/Wp
                 </td>
-                <td className="py-3.5 px-4 leading-relaxed">اقتصاديات الحجم تخفض التكلفة.</td>
+                <td className="py-3.5 px-4 leading-relaxed">اقتصاديات الحجم تخفض تكلفة كل واط بشكل ملموس.</td>
               </tr>
               <tr className="hover:bg-slate-50/70 transition-colors">
-                <td className="py-3.5 px-4 font-bold text-slate-900">نظام هايبرد (مع بطاريات)</td>
+                <td className="py-3.5 px-4 font-bold text-slate-900">نظام هجين (Hybrid + بطاريات LiFePO4)</td>
                 <td
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-slate-900 text-right whitespace-nowrap"
                 >
-                  1.10 - 1.40 JOD/Wp
+                  1.10 – 1.40+ JOD/Wp
                 </td>
                 <td className="py-3.5 px-4 leading-relaxed">
-                  يعتمد بشكل كبير على سعة البطاريات.
+                  يعتمد بشكل كبير على سعة التخزين (kWh) وجهد البطارية (LV / HV).
                 </td>
               </tr>
             </tbody>
@@ -130,9 +144,9 @@ export const JordanMarketGuideSection: React.FC<{
                 <span>
                   نوصي باستخدام ألواح{' '}
                   <strong dir="ltr" className="font-mono-num text-slate-900">
-                    Mono-crystalline PERC Half-Cut
+                    Tier-1 Mono-PERC / N-Type TOPCon
                   </strong>{' '}
-                  بكفاءة لا تقل عن <strong className="font-mono-num text-emerald-800">20%</strong>.
+                  بكفاءة لا تقل عن <strong className="font-mono-num text-emerald-800">19%</strong> (والموصى به حديثاً <strong className="font-mono-num text-emerald-800">≥ 20%–22.5%</strong>).
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -150,12 +164,12 @@ export const JordanMarketGuideSection: React.FC<{
                 <span>
                   <strong className="text-slate-900">المواصفات القياسية:</strong> قدرة{' '}
                   <span dir="ltr" className="font-mono-num font-bold">
-                    450W - 550W
+                    550W – 620W
                   </span>
-                  ، ضمان منتج <strong className="font-mono-num">12 سنة</strong>، ضمان أداء{' '}
+                  ، ضمان منتج <strong className="font-mono-num">12–15 سنة</strong>، ضمان أداء{' '}
                   <strong className="font-mono-num">25 سنة</strong> (
                   <span dir="ltr" className="font-mono-num font-bold text-emerald-800">
-                    80.2%
+                    ≥ 80.2%
                   </span>{' '}
                   من القدرة الأصلية).
                 </span>
@@ -175,14 +189,20 @@ export const JordanMarketGuideSection: React.FC<{
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
+                  <strong className="text-slate-900">الحد الأدنى الإلزامي:</strong> كفاءة تحويل{' '}
+                  <strong className="font-mono-num text-emerald-800">&gt; 96%</strong>، درجة حماية{' '}
+                  <strong dir="ltr" className="font-mono-num text-slate-900">IP65</strong>، ومعتمد لدى{' '}
+                  <strong dir="ltr" className="font-mono-num text-slate-900">EMRC / JEPCO / IDECO / EDCO</strong>.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
                   <strong className="text-slate-900">
-                    <span dir="ltr" className="font-mono-num">
-                      String Inverters
-                    </span>{' '}
-                    (الأكثر شيوعاً):
+                    <span dir="ltr" className="font-mono-num">String Inverters</span>:
                   </strong>{' '}
                   <span dir="ltr" className="font-mono-num font-bold text-slate-900">
-                    Huawei (SUN2000 series), Sungrow, GoodWe, Growatt
+                    Huawei (SUN2000), Sungrow, GoodWe, Growatt
                   </span>
                   .
                 </span>
@@ -191,34 +211,58 @@ export const JordanMarketGuideSection: React.FC<{
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   <strong className="text-slate-900">
-                    <span dir="ltr" className="font-mono-num">
-                      Microinverters
-                    </span>{' '}
-                    (للأسقف المعقدة):
+                    <span dir="ltr" className="font-mono-num">Hybrid &amp; Microinverters</span>:
                   </strong>{' '}
                   <span dir="ltr" className="font-mono-num font-bold text-slate-900">
-                    Enphase, Hoymiles
-                  </span>
-                  .
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  <strong className="text-slate-900">
-                    <span dir="ltr" className="font-mono-num">
-                      Hybrid Inverters
-                    </span>
-                    :
-                  </strong>{' '}
-                  <span dir="ltr" className="font-mono-num font-bold text-slate-900">
-                    Deye, Solis, Huawei
+                    Deye, Solis, Huawei, Enphase, Hoymiles
                   </span>
                   .
                 </span>
               </li>
             </ul>
           </div>
+        </div>
+
+        {/* ج) الكوابل والحماية والتأريض */}
+        <div className="mt-4 bg-slate-900 text-slate-100 rounded-xl p-5 space-y-2.5 text-xs sm:text-sm leading-relaxed">
+          <div className="font-extrabold text-amber-300">
+            ج) الكوابل الشمسية، الحماية الكهربائية، والتأريض (كود الكهرباء الأردني)
+          </div>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-200">
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>كوابل DC الشمسية (UV-Resistant XLPO):</strong> مقطع{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">6mm²</span> للمسافات{' '}
+                <span dir="ltr" className="font-mono-num">&lt; 10m</span>، ومقطع{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">10mm²</span> للمسافات{' '}
+                <span dir="ltr" className="font-mono-num">&gt; 10m</span> للحد من هبوط الجهد.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>أجهزة الحماية الإلزامية:</strong> قواطع عزل{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">DC/AC Isolators</span>، مانعات ارتفاع الجهد{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">SPD Type 2</span>، وقاطع تفاضلي{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">ELCB / RCCB</span>.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>التأريض والحماية من الصواعق:</strong> بئر تأريض مستقل بمقاومة{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">&lt; 5 Ω</span>، ومانعة صواعق (Lightning Protection) للأسطح المرتفعة أو المكشوفة.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong>لوحات التحذير القياسية:</strong> ملصقات واضحة تشير إلى وجود{' '}
+                <span dir="ltr" className="font-mono-num font-bold text-white">Dual Power Supply</span> (مصدر تغذية مزدوج) عند اللوحة الرئيسية والعداد.
+              </span>
+            </li>
+          </ul>
         </div>
       </AccordionCard>
 
@@ -332,11 +376,11 @@ const LICENSING_STEPS = [
 ];
 
 const REQUIRED_DOCUMENTS = [
-  'صورة هوية شخصية (للأفراد) / سجل تجاري (للشركات).',
-  'سند ملكية العقار أو عقد إيجار موثق.',
-  'فاتورة كهرباء حديثة.',
-  'مخطط تمديدات كهربائية واحد خط (Single Line Diagram) موقع من مهندس مختص.',
-  'شهادات مطابقة للمعدات (Datasheets) معتمدة للألواح والعاكس، ودراسة ظل مبسطة.',
+  'صورة هوية شخصية سارية (للأفراد) / سجل تجاري ورخصة مهن (للشركات).',
+  'سند ملكية العقار الحديث (قوشان) أو عقد إيجار موثق مع موافقة المالك.',
+  'أحدث فاتورة كهرباء توضح رقم العداد والاشتراك والاستهلاك (kWh).',
+  'مخطط أحادي الخط (Stamped SLD) موقع ومختوم من مهندس كهرباء/طاقة معتمد في نقابة المهندسين الأردنيين.',
+  'موافقة شبكة التوزيع المبدئية وكتالوجات/شهادات مطابقة الألواح والعاكس المعتمدة (EMRC).',
 ];
 
 export const JordanLicensingProcedureSection: React.FC<{

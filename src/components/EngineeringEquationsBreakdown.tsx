@@ -15,7 +15,7 @@ export interface EngineeringEquationsProps {
   annualGenerationKwh: number;
   annualSavingsJod: number;
   annualOmCostJod: number;
-  paybackYears: number;
+  paybackYears: number | null;
   roi25YearsPercentage?: number;
   effectiveTariffJodPerKwh: number;
   pvBenchmarkJodPerWp: number;
@@ -26,6 +26,8 @@ export interface EngineeringEquationsProps {
   isOffGrid?: boolean;
   isElevatedMounting?: boolean;
   compact?: boolean;
+  specificYieldPoaKwhPerKwp?: number;
+  pureSystemPr?: number;
 }
 
 export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> = ({
@@ -51,6 +53,8 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
   isOffGrid = false,
   isElevatedMounting = false,
   compact = false,
+  specificYieldPoaKwhPerKwp,
+  pureSystemPr,
 }) => {
   // Equation A variables
   const eDailyTotal = Number((monthlyKwh / 30).toFixed(1));
@@ -95,9 +99,17 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
     totalCostJod > 0
       ? Number((((annualSavingsJod - annualOmCostJod) / totalCostJod) * 100).toFixed(1))
       : 0;
-  const calculatedPayback =
-    annualSavingsJod > 0 ? Number((totalCostJod / annualSavingsJod).toFixed(1)) : paybackYears;
-  const dailySolarGenerationKwh = Number((systemSizeKwp * performanceRatio * psh).toFixed(1));
+  const calculatedPayback: number | null =
+    annualSavingsJod > annualOmCostJod
+      ? Number((totalCostJod / Math.max(1, annualSavingsJod - annualOmCostJod)).toFixed(1))
+      : paybackYears;
+  const paybackLabelAr =
+    calculatedPayback !== null ? `${formatNumber(calculatedPayback, 1)} سنة` : 'تتجاوز 25 سنة';
+  const effectivePoaAnnual = specificYieldPoaKwhPerKwp ?? Math.round(psh * 365 * 1.11);
+  const activePurePr = pureSystemPr ?? performanceRatio;
+  const dailySolarGenerationKwh = Number(
+    ((systemSizeKwp * effectivePoaAnnual * activePurePr) / 365).toFixed(1)
+  );
 
   return (
     <div className="space-y-4">
@@ -117,31 +129,31 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
       <div className="bg-slate-900 text-white border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-extrabold text-amber-300">
-            النموذج الفيزيائي لتقدير الإنتاج اليومي والطاقة السنوية (Mathematical Model)
+            النموذج الفيزيائي للإنتاج (PVGIS POA &amp; 7-Loss Dynamic PR)
           </span>
           <span className="font-mono-num text-slate-300 tabular-nums">
-            <span dir="ltr">H_sun = {formatNumber(psh, 1)} PSH (PVGIS 5.3)</span> ·{' '}
-            <span dir="ltr">PR = {performanceRatio}</span>
+            <span dir="ltr">H_POA = {formatJod(effectivePoaAnnual)} kWh/m²/yr</span> ·{' '}
+            <span dir="ltr">Pure PR = {activePurePr}</span>
           </span>
         </div>
 
         <div dir="ltr" className="grid grid-cols-1 md:grid-cols-2 gap-3 text-left">
           <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 space-y-1">
             <div className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-300">
-              E_daily = P_peak × PR × H_sun
+              E_annual = P_peak × H_POA × Pure_PR
             </div>
             <div className="font-mono-num text-[11px] text-slate-300 tabular-nums">
-              {formatNumber(systemSizeKwp, 1)} kWp × {performanceRatio} × {formatNumber(psh, 1)} ={' '}
-              <strong className="text-emerald-400">{dailySolarGenerationKwh} kWh/day</strong>
+              {formatNumber(systemSizeKwp, 1)} kWp × {formatJod(effectivePoaAnnual)} × {activePurePr} ≈{' '}
+              <strong className="text-emerald-400">{formatJod(annualGenerationKwh)} kWh/year</strong>
             </div>
           </div>
           <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 space-y-1">
             <div className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-300">
-              E_annual = E_daily × 365
+              PR = 1 − Σ(7 Losses) · E_daily = E_annual / 365
             </div>
             <div className="font-mono-num text-[11px] text-slate-300 tabular-nums">
-              {dailySolarGenerationKwh} kWh/day × 365 ≈{' '}
-              <strong className="text-emerald-400">{formatJod(annualGenerationKwh)} kWh/year</strong>
+              {formatJod(annualGenerationKwh)} ÷ 365 ≈{' '}
+              <strong className="text-emerald-400">{dailySolarGenerationKwh} kWh/day</strong> (PSH {formatNumber(psh, 2)})
             </div>
           </div>
         </div>
@@ -295,7 +307,7 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
               Payback = Total_Cost / Annual_Savings · ROI = (Savings − O&amp;M) / Cost
             </span>
           }
-          meta={`${formatNumber(calculatedPayback, 1)} سنة · ROI ${annualNetRoiPct}%/سنة`}
+          meta={`${paybackLabelAr} · ROI ${annualNetRoiPct}%/سنة`}
           contentClassName="p-4 sm:p-5 space-y-3"
         >
           <div
@@ -303,7 +315,7 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
             className="bg-slate-900 text-emerald-300 font-mono-num text-[11px] sm:text-xs font-bold rounded-xl p-3 text-left leading-relaxed space-y-1 overflow-x-auto"
           >
             <div>Annual_Savings = Annual_Generation × Tariff_rate</div>
-            <div>Payback_Period = Total_Cost / Annual_Savings</div>
+            <div>Payback_Period = Total_Cost / (Annual_Savings - O&amp;M_Costs)</div>
             <div>ROI = (Annual_Savings - O&amp;M_Costs) / Total_Cost × 100%</div>
           </div>
 
@@ -318,9 +330,9 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
             <li>
               <strong dir="ltr" className="font-mono-num text-slate-900">Payback_Period:</strong>{' '}
               <span dir="ltr" className="font-mono-num">
-                {formatJod(totalCostJod)} ÷ {formatJod(annualSavingsJod)}
+                {formatJod(totalCostJod)} ÷ {formatJod(Math.max(0, annualSavingsJod - annualOmCostJod))}
               </span>{' '}
-              = <strong className="font-mono-num text-amber-800">{formatNumber(calculatedPayback, 1)} سنة</strong>
+              = <strong className="font-mono-num text-amber-800">{paybackLabelAr}</strong>
             </li>
             <li>
               <strong dir="ltr" className="font-mono-num text-slate-900">ROI (سنوي):</strong>{' '}

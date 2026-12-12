@@ -75,6 +75,7 @@ import {
 import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
 import { GovernorateGhiPshComparisonChart } from './GovernorateGhiPshComparisonChart';
 import { TemperatureCoefficientSummerChart } from './TemperatureCoefficientSummerChart';
+import { InverterMarketComparisonPanel } from './InverterMarketComparisonPanel';
 const RoofSolarMapAnalyzer = lazy(() =>
   import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
 );
@@ -1863,88 +1864,16 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
               </div>
             </div>
 
-            {/* 3.2 Inverters Comparison Table */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display font-extrabold text-base text-slate-900">
-                  2. العواكس (Inverters) — مقارنة الجودة، التوافق والوكلاء في الأردن
-                </h3>
-                <span className="text-xs font-mono-num text-slate-500">
-                  المختار: {selectedInverter.brand}
-                </span>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-right min-w-[780px]">
-                  <thead className="bg-slate-50 text-slate-700 border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3 font-bold">العلامة والموديل</th>
-                      <th className="py-2.5 px-3 font-bold">الأنظمة المدعومة</th>
-                      <th className="py-2.5 px-3 font-bold">الكفاءة وجهد الدخل</th>
-                      <th className="py-2.5 px-3 font-bold">الجودة / الحداثة / السعر</th>
-                      <th className="py-2.5 px-3 font-bold">الوكلاء والمميزات بالأردن</th>
-                      <th className="py-2.5 px-3 font-bold text-center">الاعتماد</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {JORDAN_INVERTERS_CATALOG.map((inv) => {
-                      const active = selectedInverter.id === inv.id;
-                      const compatible = inv.supportedArchitectures.includes(
-                        result.systemArchitecture
-                      );
-                      return (
-                        <tr
-                          key={inv.id}
-                          className={`${active ? 'bg-amber-50/70' : 'hover:bg-slate-50/70'} ${
-                            !compatible ? 'opacity-50' : ''
-                          }`}
-                        >
-                          <td className="py-3 px-3">
-                            <div className="font-bold text-slate-900">{inv.brand}</div>
-                            <div className="text-[11px] text-slate-500">{inv.modelSeries}</div>
-                            <div className="text-[11px] text-slate-600">{inv.originAr}</div>
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="font-semibold text-slate-800">{inv.phaseSupportAr}</div>
-                            <div className="font-mono-num text-[11px] text-amber-800">
-                              {inv.supportedArchitectures.join(' · ')}
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 font-mono-num">
-                            <div className="font-bold text-emerald-700">{inv.maxEfficiencyPct}%</div>
-                            <div className="text-slate-600">Max DC: {inv.maxDcInputVoltageV}V</div>
-                          </td>
-                          <td className="py-3 px-3 font-mono-num">
-                            <div>جودة: {inv.qualityScore}/10 · حداثة: {inv.modernityScore}/10</div>
-                            <div className="text-slate-600">{inv.priceTierAr}</div>
-                          </td>
-                          <td className="py-3 px-3 max-w-xs">
-                            <div className="font-semibold text-slate-900">{inv.jordanAgentsAr}</div>
-                            <div className="text-[11px] text-slate-600 mt-0.5">{inv.highlightsAr}</div>
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <button
-                              type="button"
-                              disabled={!compatible}
-                              onClick={() => setSelectedInverterId(inv.id)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                                !compatible
-                                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                  : active
-                                    ? 'bg-slate-900 text-white cursor-pointer'
-                                    : 'bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer'
-                              }`}
-                            >
-                              {!compatible ? 'غير متوافق' : active ? 'معتمد ✓' : 'اختيار'}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            {/* 3.2 Inverters Comparison & Efficiency Benchmark */}
+            <InverterMarketComparisonPanel
+              inverterCapacityKw={result.inverterCapacityKw}
+              isThreePhaseSystem={result.isThreePhaseSystem}
+              systemArchitecture={result.systemArchitecture}
+              selectedInverterId={selectedInverter.id}
+              systemSizeKwp={result.systemSizeKwp}
+              annualYieldKwhBaseline={result.annualGenerationKwh}
+              onSelectInverter={(inv) => setSelectedInverterId(inv.id)}
+            />
 
             {/* 3.3 Batteries Comparison (LV 48V vs HV 150-800V vs Lead-Acid) */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">

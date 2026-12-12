@@ -18,6 +18,7 @@ import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { HomeOverviewPage } from './components/HomeOverviewPage';
 import { Navbar } from './components/Navbar';
+import { NotFoundPage } from './components/NotFoundPage';
 import { QuoteRequestPage } from './components/QuoteRequestPage';
 import { SEOHead } from './components/SEOHead';
 import { ServiceSectionDetailPage } from './components/ServiceSectionDetailPage';
@@ -56,7 +57,7 @@ const SystemInstallationGuidePage = lazy(() =>
 );
 
 const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
-  inputMode: 'bill',
+  inputMode: 'kwh',
   monthlyBillJod: 120,
   monthlyKwh: 950,
   governorateId: 'amman',
@@ -130,7 +131,7 @@ const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
 
   const matchedCostPage = seoSlug ? findSeoPageByPath(`/${seoSlug}`) : null;
   if (!matchedCostPage) {
-    return <Navigate to="/" replace />;
+    return <NotFoundPage attemptedPath={seoSlug ? `/${seoSlug}` : undefined} />;
   }
 
   return (
@@ -243,20 +244,43 @@ function AppContent() {
 
   const isHomeRoute = location.pathname === '/';
   const isSectionsRoute = location.pathname === '/sections';
-  const isInstallGuideRoute = location.pathname === '/install-guide';
+  const isInstallGuideRoute =
+    location.pathname === '/install-guide' || location.pathname === '/installation';
+  const isEquipmentRoute = location.pathname === '/equipment';
   const isQuoteRoute = location.pathname === '/quote';
   const isAboutRoute = location.pathname === '/about' || location.pathname === '/contact';
   const isServicesDirectoryRoute = location.pathname === '/services';
   const cleanSegment = location.pathname.replace(/^\/+|\/+$/g, '');
   const activeServiceId = location.pathname.startsWith('/services/')
     ? findSiteServiceById(location.pathname.replace('/services/', '').split('/')[0])?.id ?? null
-    : findSiteServiceById(cleanSegment)?.id ?? null;
+    : isEquipmentRoute
+      ? 'bos-components'
+      : findSiteServiceById(cleanSegment)?.id ?? null;
 
   const isEngineerRoute =
     location.pathname === '/engineer' || activeServiceId === 'engineer';
   const isProCalculatorRoute =
     location.pathname === '/pro-calculator' || activeServiceId === 'pro-calculator';
   const isCityLandingRoute = location.pathname.startsWith('/solar/');
+
+  const isMatchedCostOrGovAlias =
+    !cleanSegment.includes('/') &&
+    cleanSegment.length > 0 &&
+    (GOVERNORATE_SEO_PAGES.some((g) => g.slug === cleanSegment) ||
+      Boolean(findSeoPageByPath(`/${cleanSegment}`)));
+  const isKnownRoute =
+    isHomeRoute ||
+    isSectionsRoute ||
+    isInstallGuideRoute ||
+    isEquipmentRoute ||
+    isQuoteRoute ||
+    isAboutRoute ||
+    isServicesDirectoryRoute ||
+    Boolean(activeServiceId) ||
+    Boolean(activeSeoPage) ||
+    isCityLandingRoute ||
+    isMatchedCostOrGovAlias ||
+    location.pathname.startsWith('/services/');
 
   const activeServiceMeta = activeServiceId ? findSiteServiceById(activeServiceId) : null;
 
@@ -298,21 +322,23 @@ function AppContent() {
                   ? activeSeoPage.metaDescription
                   : DEFAULT_SEO_META.metaDescription;
 
-  const headCanonicalPath = activeServiceId
-    ? `/${activeServiceId}`
-    : isInstallGuideRoute
-      ? '/install-guide'
-      : isSectionsRoute
-        ? '/sections'
-        : isQuoteRoute
-          ? '/quote'
-          : isAboutRoute
-            ? '/about'
-            : isServicesDirectoryRoute
-            ? '/services'
-            : activeSeoPage
-              ? activeSeoPage.path
-              : '/';
+  const headCanonicalPath = isEquipmentRoute
+    ? '/equipment'
+    : activeServiceId
+      ? `/${activeServiceId}`
+      : isInstallGuideRoute
+        ? '/installation'
+        : isSectionsRoute
+          ? '/sections'
+          : isQuoteRoute
+            ? '/quote'
+            : isAboutRoute
+              ? '/about'
+              : isServicesDirectoryRoute
+                ? '/services'
+                : activeSeoPage
+                  ? activeSeoPage.path
+                  : '/';
 
   const headFaqs = useMemo(
     () =>
@@ -368,7 +394,7 @@ function AppContent() {
   }, [navigate]);
 
   const handleNavigateInstallGuide = useCallback(() => {
-    navigate('/install-guide');
+    navigate('/installation');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigate]);
 
@@ -387,7 +413,8 @@ function AppContent() {
 
   const handleNavigateServiceSection = useCallback(
     (serviceId: SiteServiceId, query?: string) => {
-      navigate(query ? `/${serviceId}?${query}` : `/${serviceId}`);
+      const basePath = serviceId === 'bos-components' ? '/equipment' : `/${serviceId}`;
+      navigate(query ? `${basePath}?${query}` : basePath);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate]
@@ -406,7 +433,7 @@ function AppContent() {
 
   return (
     <>
-      {!isCityLandingRoute && (
+      {!isCityLandingRoute && isKnownRoute && (
         <SEOHead
           title={headTitle}
           description={headDescription}
@@ -505,6 +532,23 @@ function AppContent() {
             />
 
             <Route
+              path="/installation"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SystemInstallationGuidePage
+                    input={input}
+                    onChangeInput={handleChangeInput}
+                    result={result}
+                    onBackToSections={handleNavigateSections}
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                    onOpenReportModal={() => setIsReportModalOpen(true)}
+                    onOpenQuotePage={handleNavigateQuote}
+                  />
+                </Suspense>
+              }
+            />
+
+            <Route
               path="/install-guide"
               element={
                 <Suspense fallback={<RouteLoadingFallback />}>
@@ -518,6 +562,29 @@ function AppContent() {
                     onOpenQuotePage={handleNavigateQuote}
                   />
                 </Suspense>
+              }
+            />
+
+            <Route
+              path="/equipment"
+              element={
+                <ServiceSectionDetailPage
+                  serviceId="bos-components"
+                  onSelectService={handleNavigateServiceSection}
+                  onBackToServices={handleNavigateServices}
+                  onBackToSections={handleNavigateSections}
+                  onBackHome={() => handleNavigateSeoPath('/')}
+                  input={input}
+                  onChangeInput={handleChangeInput}
+                  result={result}
+                  activeTab={activeTab}
+                  onTabChange={setActiveTab}
+                  onOpenLeadModal={() => setIsLeadModalOpen(true)}
+                  onOpenReportModal={() => setIsReportModalOpen(true)}
+                  onNavigateSeoPath={handleNavigateSeoPath}
+                  isReportUnlocked={isPremiumUnlocked}
+                  reportClientName={reportPersonalization.customerName || undefined}
+                />
               }
             />
 
@@ -621,7 +688,7 @@ function AppContent() {
               }
             />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage attemptedPath={location.pathname} />} />
           </Routes>
         </main>
 

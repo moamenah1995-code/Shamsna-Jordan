@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -144,6 +144,66 @@ const SEO_META_BY_PATH: Record<
     description:
       'حساب تكلفة منظومة طاقة شمسية 10 كيلوواط في الأردن للمنازل الكبيرة والمنشآت التجارية، متطلبات عداد 3 فاز، وخيار البطاريات الهجينة LiFePO4.',
     canonicalPath: '/cost-10kw-jordan',
+  },
+  '/calculator': {
+    title: 'الحاسبة الشمسية الفورية في الأردن (kWh & قراءة الفاتورة) | شمسنا الأردن',
+    description:
+      'احسب حجم منظومة الطاقة الشمسية وتكلفتها الدقيقة بالدينار وفترة الاسترداد المخصومة حسب الاستهلاك الفعلي kWh وتعرفة JEPCO وIDECO وEDCO.',
+    canonicalPath: '/calculator',
+  },
+  '/equipment': {
+    title: 'دليل المعدات والقطع القياسية للطاقة الشمسية في الأردن | شمسنا الأردن',
+    description:
+      'معايير اختيار الألواح Tier-1، العواكس IP65 المعتمدة، مقاطع الكوابل 6mm² و10mm²، قواطع الحماية SPD/DC/AC، ونظام التأريض القياسي في الأردن.',
+    canonicalPath: '/equipment',
+  },
+  '/bos-components': {
+    title: 'مكونات المنظومة وقطع الحماية (BOS) في الأردن | شمسنا الأردن',
+    description:
+      'دليل المكونات الأساسية للمنظومة الشمسية: الألواح، العواكس، الكوابل، القواطع، التأريض، والأسعار المتدرجة حسب السعة.',
+    canonicalPath: '/equipment',
+  },
+  '/installation': {
+    title: 'دليل تركيب الطاقة الشمسية والتراخيص والسلامة في الأردن | شمسنا الأردن',
+    description:
+      'خطوات تركيب الأنظمة الشمسية، الوثائق المطلوبة لدى JEPCO وIDECO وEDCO، وفحص الكفاءة والظلال والربط ثنائي الاتجاه.',
+    canonicalPath: '/installation',
+  },
+  '/install-guide': {
+    title: 'المرشد المباشر لتركيب الطاقة الشمسية في الأردن | شمسنا الأردن',
+    description:
+      'خطوات عملية لتركيب الأنظمة الشمسية في الأردن من التقييم الأولي حتى العداد الثنائي.',
+    canonicalPath: '/installation',
+  },
+  '/battery-calculator': {
+    title: 'حاسبة بطاريات الليثيوم LiFePO4 للأنظمة الهجينة والمستقلة | شمسنا الأردن',
+    description:
+      'احسب سعة بطاريات الليثيوم بالكيلوواط ساعة (kWh) وعدد الوحدات لنظام Hybrid أو Off-Grid مع عمق التفريغ DoD وساعات الاستقلالية.',
+    canonicalPath: '/battery-calculator',
+  },
+  '/tilt-optimizer': {
+    title: 'حاسبة زاوية الميل المثلى (Tilt & Azimuth) لمحافظات الأردن | شمسنا الأردن',
+    description:
+      'أداة تفاعلية لحساب زاوية الميل المثالية شهرياً وموسمياً وسنوياً لجميع محافظات الأردن لتعظيم الإنتاج الشمسي.',
+    canonicalPath: '/tilt-optimizer',
+  },
+  '/methodology': {
+    title: 'المنهجية الهندسية ومعادلات PVGIS والأسعار المتدرجة | شمسنا الأردن',
+    description:
+      'توثيق المعادلات الهندسية، نموذج الخسائر الحرارية والغبار، التدفقات النقدية لـ 25 سنة، ودليل الأسعار المتدرجة في الأردن.',
+    canonicalPath: '/methodology',
+  },
+  '/about': {
+    title: 'من نحن والإشراف الهندسي والاتصال | شمسنا الأردن',
+    description:
+      'تعرف على الإشراف الهندسي لمنصة شمسنا الأردن بقيادة م. مؤمنة أحمد العليمات، بيانات التواصل، ومعايير الدقة والشفافية.',
+    canonicalPath: '/about',
+  },
+  '/services': {
+    title: 'خدمات وأدوات منصة شمسنا الأردن | شمسنا الأردن',
+    description:
+      'دليل أدوات الزوار والمهندسين: الحاسبات، محاكي الظلال ثلاثي الأبعاد، حاسبة البطاريات، زاوية الميل المثلى، ودليل التراخيص.',
+    canonicalPath: '/services',
   },
   '/engineer': {
     title: 'نظام المهندس المختص لتصميم وتركيب الطاقة الشمسية في الأردن | شمسنا الأردن',
@@ -1422,6 +1482,171 @@ async function startServer() {
     return inFlightNewsFetch;
   }
 
+  // Jordanian Electricity Bill Image OCR & kWh Extraction via Gemini Vision
+  app.post('/api/bill/extract', async (req, res) => {
+    const imageBase64 = String(req.body?.imageBase64 ?? '');
+    const mimeType = String(req.body?.mimeType ?? '');
+
+    if (!imageBase64 || !mimeType) {
+      return res.status(400).json({ error: 'يرجى إرفاق صورة فاتورة الكهرباء أولاً.' });
+    }
+
+    const imgCheck = validateReceiptImageBuffer(imageBase64, mimeType);
+    if (!imgCheck.ok) {
+      return res.status(400).json({ error: imgCheck.error });
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'خدمة قراءة الفواتير الذكية غير مفعلة حالياً لعدم توفر مفتاح الخدمة على الخادم. يرجى إدخال كمية الاستهلاك (kWh) يدوياً.',
+      });
+    }
+
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType,
+                data: cleanBase64,
+              },
+            },
+            {
+              text:
+                'أنت مهندس طاقة شمسية خبير بفواتير الكهرباء الأردنية (JEPCO، IDECO، EDCO). ' +
+                'استخرج بدقة من صورة الفاتورة: كمية الاستهلاك الشهري بالكيلوواط ساعة (monthlyKwh) من خانة الاستهلاك/الكمية (وليس رقم العداد التراكمي)، ' +
+                'إجمالي قيمة الفاتورة بالدينار (billJod)، ' +
+                'مجموع الرسوم الإضافية غير الكهربائية إن وُجدت مثل النفايات وفلس الريف والتلفزيون والإنارة (auxiliaryFeesJod)، ' +
+                'نوع التعرفة (منزلي مدعوم residential_subsidized، منزلي غير مدعوم residential_unsubsidized، تجاري commercial، صناعي industrial، أو unknown)، ' +
+                'وشركة التوزيع (JEPCO / IDECO / EDCO / unknown). ' +
+                'إذا لم تكن الفاتورة واضحة أرجع 0 للقيم غير المقروءة مع confidence=low وملاحظة عربية واضحة.',
+            },
+          ],
+        },
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              monthlyKwh: {
+                type: Type.NUMBER,
+                description: 'Monthly electricity consumption in kWh (0 if unreadable).',
+              },
+              billJod: {
+                type: Type.NUMBER,
+                description: 'Total bill payable amount in JOD (0 if unreadable).',
+              },
+              auxiliaryFeesJod: {
+                type: Type.NUMBER,
+                description: 'Sum of non-energy municipal/waste/TV/rural fees in JOD (0 if absent).',
+              },
+              tariffSectorGuess: {
+                type: Type.STRING,
+                description:
+                  'One of: residential_subsidized, residential_unsubsidized, commercial, industrial, unknown',
+              },
+              utilityIdGuess: {
+                type: Type.STRING,
+                description: 'One of: JEPCO, IDECO, EDCO, unknown',
+              },
+              billingMonthAr: {
+                type: Type.STRING,
+                description: 'Billing month/period in Arabic if visible, else empty string.',
+              },
+              confidence: {
+                type: Type.STRING,
+                description: 'One of: high, medium, low',
+              },
+              notesAr: {
+                type: Type.STRING,
+                description: 'Short Arabic engineering note explaining what was read from the bill.',
+              },
+            },
+            required: [
+              'monthlyKwh',
+              'billJod',
+              'auxiliaryFeesJod',
+              'tariffSectorGuess',
+              'utilityIdGuess',
+              'billingMonthAr',
+              'confidence',
+              'notesAr',
+            ],
+          },
+        },
+      });
+
+      const rawText = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawText) as {
+        monthlyKwh?: number;
+        billJod?: number;
+        auxiliaryFeesJod?: number;
+        tariffSectorGuess?: string;
+        utilityIdGuess?: string;
+        billingMonthAr?: string;
+        confidence?: string;
+        notesAr?: string;
+      };
+
+      const monthlyKwh =
+        typeof parsed.monthlyKwh === 'number' && Number.isFinite(parsed.monthlyKwh) && parsed.monthlyKwh > 0
+          ? Math.round(parsed.monthlyKwh)
+          : null;
+      const billJod =
+        typeof parsed.billJod === 'number' && Number.isFinite(parsed.billJod) && parsed.billJod > 0
+          ? Number(parsed.billJod.toFixed(2))
+          : null;
+      const auxiliaryFeesJod =
+        typeof parsed.auxiliaryFeesJod === 'number' &&
+        Number.isFinite(parsed.auxiliaryFeesJod) &&
+        parsed.auxiliaryFeesJod >= 0
+          ? Number(parsed.auxiliaryFeesJod.toFixed(2))
+          : 0;
+
+      const allowedSectors = new Set([
+        'residential_subsidized',
+        'residential_unsubsidized',
+        'commercial',
+        'industrial',
+      ]);
+      const allowedUtilities = new Set(['JEPCO', 'IDECO', 'EDCO']);
+
+      return res.json({
+        ok: true,
+        monthlyKwh,
+        billJod,
+        auxiliaryFeesJod,
+        tariffSectorGuess: allowedSectors.has(String(parsed.tariffSectorGuess))
+          ? parsed.tariffSectorGuess
+          : 'unknown',
+        utilityIdGuess: allowedUtilities.has(String(parsed.utilityIdGuess))
+          ? parsed.utilityIdGuess
+          : 'unknown',
+        billingMonthAr: String(parsed.billingMonthAr ?? '').slice(0, 60),
+        confidence:
+          parsed.confidence === 'high' || parsed.confidence === 'medium' ? parsed.confidence : 'low',
+        notesAr:
+          String(parsed.notesAr ?? '').trim().slice(0, 260) ||
+          'تمت قراءة بيانات الفاتورة؛ يرجى مطابقة رقم الاستهلاك (kWh) بصرياً قبل الاعتماد.',
+      });
+    } catch (err: unknown) {
+      if (isGeminiQuotaError(err)) {
+        return res.status(429).json({
+          error: 'تم استهلاك الحد المؤقت لخدمة قراءة الفواتير. يرجى إدخال الاستهلاك (kWh) يدوياً أو المحاولة بعد قليل.',
+        });
+      }
+      console.error('Error in POST /api/bill/extract:', err instanceof Error ? err.message : err);
+      return res.status(502).json({
+        error: 'تعذر تحليل صورة الفاتورة حالياً. تأكد من وضوح الصورة وإضاءتها أو أدخل قيمة kWh مباشرة.',
+      });
+    }
+  });
+
   app.get('/api/solar-news', async (req, res) => {
     const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const categoryParam = String(req.query.category ?? 'all');
@@ -1476,8 +1701,16 @@ async function startServer() {
 
     const canonicalPaths = [
       '/',
+      '/calculator',
       '/pro-calculator',
       '/engineer',
+      '/equipment',
+      '/installation',
+      '/battery-calculator',
+      '/tilt-optimizer',
+      '/methodology',
+      '/about',
+      '/services',
       ...JORDAN_GOV_CENTROIDS.map((g) => `/solar/${g.id}`),
       '/cost-3kw-jordan',
       '/cost-5kw-jordan',

@@ -38,12 +38,14 @@ import {
 import { JordanGovernoratesClimateCharts } from './JordanGovernoratesClimateCharts';
 import { HomeownerMarketGuideSection } from './HomeownerMarketGuideSection';
 import { AccordionCard } from './AccordionCard';
+import { EngineeringAuditReportView } from './EngineeringAuditReportView';
 
 type ReferenceTabId =
   | 'equations'
   | 'solar_data'
   | 'equipment'
   | 'licensing'
+  | 'audit'
   | 'clients'
   | 'visitor_equipment'
   | 'visitor_licensing';
@@ -59,6 +61,7 @@ const ENGINEER_TABS: Array<{ id: ReferenceTabId; label: string; icon: React.Reac
   { id: 'solar_data', label: '2. الإشعاع والحرارة (PVGIS 5.3)', icon: <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
   { id: 'equipment', label: '3. المواصفات والحماية والحساسية', icon: <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
   { id: 'licensing', label: '4. قيود التوزيع والفحص الموقعي', icon: <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
+  { id: 'audit', label: '5. التدقيق والتحقق الرياضي الحي', icon: <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> },
 ];
 
 const ALL_TABS = [...VISITOR_TABS, ...ENGINEER_TABS];
@@ -449,9 +452,9 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
                     <div className="font-extrabold text-slate-900">3. عوامل التصحيح المطبقة</div>
                     <ul className="space-y-1 text-slate-700 leading-relaxed">
-                      <li>• Performance Ratio: <strong className="font-mono-num">0.78</strong> (افتراضي)</li>
-                      <li>• معامل الحرارة: <strong dir="ltr" className="font-mono-num">-0.35% / -0.4%/°C</strong></li>
-                      <li>• الغبار <strong className="font-mono-num">5%</strong> · عدم التطابق <strong className="font-mono-num">2%</strong> · الكابلات <strong className="font-mono-num">2%</strong></li>
+                      <li>• Performance Ratio: <strong className="font-mono-num">75%–85%</strong> (ديناميكي حسب الموقع)</li>
+                      <li>• معامل الحرارة: <strong dir="ltr" className="font-mono-num">-0.30% إلى -0.35%/°C</strong></li>
+                      <li>• الغبار <strong className="font-mono-num">4%–6%</strong> · عدم التطابق <strong className="font-mono-num">1%–2%</strong> · الكابلات <strong className="font-mono-num">1.5%–2%</strong></li>
                     </ul>
                   </div>
 
@@ -471,11 +474,11 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 icon={<Gauge className="w-4 h-4 text-amber-600" aria-hidden="true" />}
                 title={
                   <>
-                    تفصيل نسبة الأداء (<span dir="ltr" className="font-mono-num">Performance Ratio - PR = 78%</span>)
+                    تفصيل نسبة الأداء (<span dir="ltr" className="font-mono-num">Dynamic Performance Ratio — PR</span>)
                   </>
                 }
-                subtitle="مجموع الفواقد الهندسية الواقعية للأنظمة المتصلة بالشبكة في مناخ الأردن"
-                meta="خسائر ~22% · صافي 78%"
+                subtitle="مجموع الفواقد الهندسية الواقعية (تُحسب ديناميكياً حسب الحرارة والغبار والظلال في كل محافظة)"
+                meta="خسائر 15%–25% · صافي 75%–85%"
               >
                 <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-xs sm:text-sm text-right border-collapse">
@@ -489,8 +492,8 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                     <tbody className="divide-y divide-slate-200 text-slate-700">
                       <tr>
                         <td className="py-3 px-4 font-bold text-slate-900">خسائر الحرارة (Temperature Losses)</td>
-                        <td dir="ltr" className="py-3 px-4 font-mono-num font-bold text-rose-700 text-right whitespace-nowrap">6% - 8%</td>
-                        <td className="py-3 px-4">معامل حرارة الألواح (-0.35%/°C) وارتفاع درجات الحرارة صيفاً.</td>
+                        <td dir="ltr" className="py-3 px-4 font-mono-num font-bold text-rose-700 text-right whitespace-nowrap">6% - 10%</td>
+                        <td className="py-3 px-4">معامل حرارة الألواح وحرارة الجو (أعلى في العقبة/الأغوار مقارنة بإربد/عجلون).</td>
                       </tr>
                       <tr>
                         <td className="py-3 px-4 font-bold text-slate-900">خسائر الغبار والأوساخ (Soiling Losses)</td>
@@ -500,24 +503,24 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                       <tr>
                         <td className="py-3 px-4 font-bold text-slate-900">خسائر العاكس (Inverter Efficiency)</td>
                         <td dir="ltr" className="py-3 px-4 font-mono-num font-bold text-slate-900 text-right whitespace-nowrap">2% - 3%</td>
-                        <td className="py-3 px-4">كفاءة التحويل الأوروبية ~97.5%.</td>
+                        <td className="py-3 px-4">كفاءة التحويل الأوروبية ~96%–98.4%.</td>
                       </tr>
                       <tr>
                         <td className="py-3 px-4 font-bold text-slate-900">خسائر الكابلات والتوصيلات (Wiring)</td>
                         <td dir="ltr" className="py-3 px-4 font-mono-num font-bold text-slate-900 text-right whitespace-nowrap">1.5% - 2%</td>
-                        <td className="py-3 px-4">المقاومة الكهربائية في كوابل DC و AC.</td>
+                        <td className="py-3 px-4">المقاومة الكهربائية في كوابل DC (6mm²/10mm²) و AC.</td>
                       </tr>
                       <tr>
-                        <td className="py-3 px-4 font-bold text-slate-900">عدم التطابق والظل الجزئي (Mismatch)</td>
-                        <td dir="ltr" className="py-3 px-4 font-mono-num font-bold text-slate-900 text-right whitespace-nowrap">1% - 2%</td>
-                        <td className="py-3 px-4">فروقات طفيفة بين الألواح أو ظلال عابرة.</td>
+                        <td className="py-3 px-4 font-bold text-slate-900">عدم التطابق والظل الجزئي (Mismatch &amp; Shading)</td>
+                        <td dir="ltr" className="py-3 px-4 font-mono-num font-bold text-slate-900 text-right whitespace-nowrap">1% - 20%</td>
+                        <td className="py-3 px-4">فروقات طفيفة بين الألواح + أي معامل تظليل يحدده المستخدم أو المحاكي ثلاثي الأبعاد.</td>
                       </tr>
                     </tbody>
                     <tfoot>
                       <tr className="bg-slate-900 text-white">
-                        <td className="py-3 px-4 font-extrabold">الإجمالي التقريبي للخسائر</td>
-                        <td dir="ltr" className="py-3 px-4 font-mono-num font-extrabold text-amber-400 text-right">~22%</td>
-                        <td className="py-3 px-4 font-semibold text-emerald-300">أداء فعلي صافي ≈ 78%</td>
+                        <td className="py-3 px-4 font-extrabold">النطاق النموذجي الصافي (PR بدون ظل)</td>
+                        <td dir="ltr" className="py-3 px-4 font-mono-num font-extrabold text-amber-400 text-right">15% – 25%</td>
+                        <td className="py-3 px-4 font-semibold text-emerald-300">أداء فعلي ديناميكي ≈ 75% – 85%</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -620,6 +623,8 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               gridFeesJod={result.gridConnectionFeeJod + result.threePhaseUpgradeCostJod}
               isOffGrid={result.systemArchitecture === 'off_grid'}
               isElevatedMounting={input.mountingType === 'elevated'}
+              specificYieldPoaKwhPerKwp={result.specificYieldPoaKwhPerKwp}
+              pureSystemPr={result.pureSystemPr}
             />
 
             {/* Direct Comparison Table (Collapsible) */}
@@ -758,6 +763,9 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         )}
 
+        {/* TAB 5: Executable Engineering Validation & Audit Report */}
+        {activeTab === 'audit' && <EngineeringAuditReportView />}
+
         {/* VISITOR TAB 1: Pricing & Financial Feasibility */}
         {activeTab === 'clients' && (
           <div className="space-y-5">
@@ -799,7 +807,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-4 space-y-1">
                   <div className="text-slate-400">فترة استرداد التكلفة</div>
                   <div className="font-mono-num tabular-nums text-lg font-extrabold text-white">
-                    {formatNumber(result.paybackYears, 1)} سنة
+                    {result.paybackYears !== null ? `${formatNumber(result.paybackYears, 1)} سنة` : '> 25 سنة'}
                   </div>
                 </div>
               </div>

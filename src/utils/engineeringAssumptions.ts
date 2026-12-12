@@ -10,21 +10,21 @@ export interface DustZonePreset {
 export const DUST_ZONE_PRESETS: DustZonePreset[] = [
   {
     id: 'urban_regular',
-    labelAr: 'تنظيف دوري شهري (5%)',
-    lossPct: 5.0,
-    noteAr: 'مناطق سكنية/تجارية مع غسيل شهري منتظم للألواح',
+    labelAr: 'تنظيف دوري شهري (4.5%)',
+    lossPct: 4.5,
+    noteAr: 'مناطق سكنية/تجارية أو جبلية شمال الأردن مع غسيل منتظم',
   },
   {
     id: 'standard_jordan',
-    labelAr: 'المعدل القياسي بالأردن (6.5%)',
-    lossPct: 6.5,
+    labelAr: 'المعدل القياسي بالأردن (6.0%)',
+    lossPct: 6.0,
     noteAr: 'تنظيف فصلي (كل 3–4 أشهر) ومناخ غبار متوسط',
   },
   {
     id: 'high_dust',
-    labelAr: 'مناطق صحراوية/غبار كثيف (9–10%)',
-    lossPct: 9.0,
-    noteAr: 'قرب الطرق السريعة أو البادية والمناطق الصناعية مع تنظيف متباعد',
+    labelAr: 'مناطق صحراوية/غبار كثيف (8.5%)',
+    lossPct: 8.5,
+    noteAr: 'قرب البادية والطرق السريعة والمناطق الصناعية مع غبار مرتفع',
   },
 ];
 
@@ -49,15 +49,32 @@ export interface EngineeringAssumptionsInput {
   avgDaytimeCellTempC: number;
   summerMaxAmbientTempC: number;
   roofOrientationMode?: 'south' | 'east_west' | 'flat';
+  mountingType?: 'rooftop' | 'elevated' | 'ground';
+  roofStructureType?: 'concrete' | 'sandwich_panel' | 'tile' | 'ground';
   tiltDeg?: number;
   azimuthDeg?: number;
-  panelTempCoeffPmaxPctPerC?: number; // default -0.40%/°C
-  cellSummerMaxTempC?: number; // default 65°C
-  cableLossPct?: number; // 2-3%, default 2.5%
-  inverterLossPct?: number; // 3-5%, default 3.5%
-  dustLossPct?: number; // 5-10%, default 6.0%
-  mismatchLossPct?: number; // 2-3%, default 2.5%
-  shadingLossPct?: number; // 0-40%, default 0%
+  panelTempCoeffPmaxPctPerC?: number; // default -0.36%/°C (Jordan modern mono/TOPCon baseline)
+  cellSummerMaxTempC?: number; // default max(62, summerMaxAmbientTempC + 25)
+  cableLossPct?: number; // Wiring loss (DC + AC), default 2.0%
+  inverterLossPct?: number; // 100 - Euro efficiency, default 2.5%
+  dustLossPct?: number; // Governorate-calibrated soiling loss, default 5.8%
+  mismatchLossPct?: number; // Array mismatch + LID, default 2.0%
+  shadingLossPct?: number; // Site shading, default 0%
+  availabilityLossPct?: number; // Grid outage & scheduled maintenance, default 1.2%
+}
+
+export interface PrLossBreakdownItem {
+  id:
+    | 'temperature'
+    | 'soiling'
+    | 'mismatch'
+    | 'wiring'
+    | 'inverter'
+    | 'shading'
+    | 'availability';
+  labelAr: string;
+  lossPct: number;
+  engineeringBasisAr: string;
 }
 
 export interface EngineeringAssumptionsResult {
@@ -73,7 +90,7 @@ export interface EngineeringAssumptionsResult {
   isTiltWithinOptimalBand: boolean;
   tiltLossPct: number;
 
-  // 2. Azimuth (True South 180°)
+  // 2. Azimuth (True South 180°) & POA Geometric Factor
   optimalAzimuthDeg: 180;
   activeAzimuthDeg: number;
   azimuthDeviationDeg: number;
@@ -83,32 +100,45 @@ export interface EngineeringAssumptionsResult {
   orientationEfficiencyPct: number;
   orientationLossPct: number;
 
-  // 3. Temperature Coefficient (-0.4%/°C above 25°C)
+  // 3. Temperature Coefficient & Mounting Ventilation Thermal Model
   panelTempCoeffPmaxPctPerC: number;
   avgAnnualAmbientTempC: number;
   avgDaytimeCellTempC: number;
+  mountingCellDeltaC: number;
   summerMaxAmbientTempC: number;
   cellSummerMaxTempC: number;
   annualThermalLossPct: number;
   summerPeakThermalLossPct: number;
 
-  // 4. System Losses
-  cableLossPct: number; // 2 - 3%
-  inverterLossPct: number; // 3 - 5%
-  inverterEfficiencyPct: number; // 95 - 97%
-  dustLossPct: number; // 5 - 10%
-  mismatchLossPct: number; // 2 - 3%
-  shadingLossPct: number; // 0 - 40%
+  // 4. Explicit 7-Component IEC 61724 System Losses
+  cableLossPct: number; // Wiring losses (%)
+  inverterLossPct: number; // Inverter conversion losses (%)
+  inverterEfficiencyPct: number; // 100 - inverterLossPct (%)
+  dustLossPct: number; // Soiling losses (%)
+  mismatchLossPct: number; // Mismatch + LID losses (%)
+  shadingLossPct: number; // Shading losses (%)
+  availabilityLossPct: number; // Grid downtime & availability losses (%)
+  cleanTotalLossesPct: number; // Sum of 6 non-shading losses (%)
+  totalSystemLossesPct: number; // Sum of all 7 losses (%)
+  prLossBreakdown: PrLossBreakdownItem[];
 
-  // 5. Combined Performance Ratio (PR = 0.75 - 0.80 nominal clean unshaded)
-  cleanNominalPr: number;
+  // 5. Dynamic Performance Ratio (PR = 1 - مجموع الخسائر)
+  cleanNominalPr: number; // Unshaded PR = 1 - cleanTotalLossesPct / 100
   cleanNominalPrPct: number;
-  effectivePr: number;
+  nonThermalSystemFactor: number;
+  pureSystemPr: number; // Dynamic PR = 1 - totalSystemLossesPct / 100
+  pureSystemPrPct: number;
+  effectivePr: number; // Combined geometric orientation × pureSystemPr (vs optimal South POA)
   effectivePrPct: number;
 }
 
+function finiteOr(val: number | undefined | null, fallback: number): number {
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
 export function describeAzimuthDirectionAr(azimuthDeg: number): string {
-  const norm = ((azimuthDeg % 360) + 360) % 360;
+  const safeAz = finiteOr(azimuthDeg, 180);
+  const norm = ((safeAz % 360) + 360) % 360;
   if (Math.abs(norm - 180) <= 7) return 'الجنوب الحقيقي (180° — مثالي)';
   if (norm > 155 && norm < 180) return 'جنوب مائل للشرق';
   if (norm > 180 && norm < 205) return 'جنوب مائل للغرب';
@@ -131,13 +161,16 @@ export function calculatePlaneOfArrayOrientation(params: {
   azimuthLossPct: number;
   orientationLossPct: number;
 } {
-  const { azimuthDeg, tiltDeg, optimalTiltDeg, roofOrientationMode } = params;
+  const azimuthDeg = finiteOr(params.azimuthDeg, 180);
+  const tiltDeg = finiteOr(params.tiltDeg, 30);
+  const optimalTiltDeg = Math.max(5, Math.min(55, finiteOr(params.optimalTiltDeg, 30)));
+  const roofOrientationMode = params.roofOrientationMode;
 
   const azDiff = Math.abs((((azimuthDeg - 180) + 540) % 360) - 180);
   const clampedTilt = Math.max(0, Math.min(65, tiltDeg));
   const tiltDiff = clampedTilt - optimalTiltDeg;
 
-  // Quadratic POA tilt loss calibrated to PVGIS 5.3 Jordan (~30-32°N)
+  // Quadratic POA tilt loss calibrated to PVGIS 5.3 Jordan (~29.5-32.5°N)
   const tiltPenalty = Math.min(0.22, 0.000115 * tiltDiff * tiltDiff);
 
   // Dual-pitched East/West symmetrical mounting at ~10-15° yields ~95% combined (-5%)
@@ -180,8 +213,8 @@ export function calculatePlaneOfArrayOrientation(params: {
 export function computeEngineeringAssumptions(
   input: EngineeringAssumptionsInput
 ): EngineeringAssumptionsResult {
-  const lat = Number(input.latitudeDeg.toFixed(2));
-  const optimalAnnualTiltDeg = input.optimalTiltDeg;
+  const lat = Number(Math.max(25, Math.min(35, finiteOr(input.latitudeDeg, 31.95))).toFixed(2));
+  const optimalAnnualTiltDeg = Math.max(15, Math.min(45, Math.round(finiteOr(input.optimalTiltDeg, 30))));
   const optimalRangeMinDeg = Math.max(15, Math.round(lat - 7));
   const optimalRangeMaxDeg = Math.min(42, Math.round(lat + 3));
   const winterOptimalTiltDeg = Math.min(48, Math.round(lat + 10));
@@ -211,14 +244,31 @@ export function computeEngineeringAssumptions(
     roofOrientationMode: mode,
   });
 
-  // Temperature coefficient (-0.40%/°C standard above 25°C)
-  const rawCoeff = input.panelTempCoeffPmaxPctPerC ?? -0.4;
-  const panelTempCoeffPmaxPctPerC = Number((-Math.min(0.6, Math.max(0.2, Math.abs(rawCoeff)))).toFixed(2));
-  const avgDaytimeCellTempC = Math.max(25, Math.round(input.avgDaytimeCellTempC));
-  const cellSummerMaxTempC = Math.max(
-    45,
-    Math.round(input.cellSummerMaxTempC ?? Math.max(62, input.summerMaxAmbientTempC + 25))
+  // Mounting ventilation effect on PV cell operating temperature (Sandia / Faiman thermal model)
+  // Open-rack elevated/ground mounts gain ~3.5°C convective cooling; close-mounted sandwich panel runs ~4°C hotter
+  const mountingCellDeltaC =
+    input.roofStructureType === 'sandwich_panel'
+      ? 4.0
+      : input.mountingType === 'elevated' ||
+          input.mountingType === 'ground' ||
+          input.roofStructureType === 'ground'
+        ? -3.5
+        : 0;
+
+  // Temperature coefficient (-0.36%/°C calibrated Jordan crystalline baseline, -0.29%/°C N-Type TOPCon)
+  const rawCoeff = finiteOr(input.panelTempCoeffPmaxPctPerC, -0.36);
+  const absCoeff = Math.abs(rawCoeff) <= 0.02 ? Math.abs(rawCoeff) * 100 : Math.abs(rawCoeff);
+  const panelTempCoeffPmaxPctPerC = Number((-Math.min(0.6, Math.max(0.2, absCoeff))).toFixed(2));
+
+  const avgAnnualAmbientTempC = Number(finiteOr(input.avgAnnualAmbientTempC, 18.5).toFixed(1));
+  const summerMaxAmbientTempC = Number(finiteOr(input.summerMaxAmbientTempC, 39).toFixed(1));
+  const baseDaytimeCell = finiteOr(input.avgDaytimeCellTempC, 45);
+  const avgDaytimeCellTempC = Math.max(25, Math.round(baseDaytimeCell + mountingCellDeltaC));
+  const baseSummerCell = finiteOr(
+    input.cellSummerMaxTempC,
+    Math.max(62, summerMaxAmbientTempC + 25)
   );
+  const cellSummerMaxTempC = Math.max(45, Math.round(baseSummerCell + mountingCellDeltaC));
 
   const annualThermalLossPct = Number(
     (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, avgDaytimeCellTempC - 25)).toFixed(1)
@@ -227,36 +277,103 @@ export function computeEngineeringAssumptions(
     (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, cellSummerMaxTempC - 25)).toFixed(1)
   );
 
-  // Explicit system losses in standard engineering ranges
+  // Explicit 7-factor IEC 61724 system losses (all configurable & bounded)
   const cableLossPct = Number(
-    Math.max(1.5, Math.min(4.0, input.cableLossPct ?? 2.5)).toFixed(1)
+    Math.max(0.5, Math.min(6.0, finiteOr(input.cableLossPct, 2.0))).toFixed(1)
   );
   const inverterLossPct = Number(
-    Math.max(2.0, Math.min(6.0, input.inverterLossPct ?? 3.5)).toFixed(1)
+    Math.max(1.0, Math.min(8.0, finiteOr(input.inverterLossPct, 2.5))).toFixed(1)
   );
   const dustLossPct = Number(
-    Math.max(2.0, Math.min(12.0, input.dustLossPct ?? 6.0)).toFixed(1)
+    Math.max(1.5, Math.min(15.0, finiteOr(input.dustLossPct, 5.8))).toFixed(1)
   );
   const mismatchLossPct = Number(
-    Math.max(1.5, Math.min(4.0, input.mismatchLossPct ?? 2.5)).toFixed(1)
+    Math.max(0.5, Math.min(5.0, finiteOr(input.mismatchLossPct, 2.0))).toFixed(1)
   );
   const shadingLossPct = Number(
-    Math.max(0, Math.min(40, input.shadingLossPct ?? 0)).toFixed(1)
+    Math.max(0, Math.min(45.0, finiteOr(input.shadingLossPct, 0))).toFixed(1)
+  );
+  const availabilityLossPct = Number(
+    Math.max(0.2, Math.min(5.0, finiteOr(input.availabilityLossPct, 1.2))).toFixed(1)
   );
 
-  // Multiplicative IEC 61724 Performance Ratio:
-  // Clean Nominal PR = η_temp × η_cable × η_inverter × η_dust × η_mismatch
-  const cleanNominalPrRaw =
-    (1 - annualThermalLossPct / 100) *
-    (1 - cableLossPct / 100) *
-    (1 - inverterLossPct / 100) *
-    (1 - dustLossPct / 100) *
-    (1 - mismatchLossPct / 100);
-  const cleanNominalPr = Number(Math.max(0.65, Math.min(0.86, cleanNominalPrRaw)).toFixed(3));
+  const prLossBreakdown: PrLossBreakdownItem[] = [
+    {
+      id: 'temperature',
+      labelAr: 'خسائر الحرارة (Temperature Losses)',
+      lossPct: annualThermalLossPct,
+      engineeringBasisAr: `حرارة الخلية النهارية ${avgDaytimeCellTempC}°C فوق معيار 25°C × معامل ${panelTempCoeffPmaxPctPerC}%/°C`,
+    },
+    {
+      id: 'soiling',
+      labelAr: 'خسائر الغبار والأتربة (Soiling Losses)',
+      lossPct: dustLossPct,
+      engineeringBasisAr: 'تراكم الغبار والأمطار ومعامل التنظيف الدوري للمحافظة',
+    },
+    {
+      id: 'mismatch',
+      labelAr: 'خسائر عدم التطابق والتدهور المبكر (Mismatch & LID)',
+      lossPct: mismatchLossPct,
+      engineeringBasisAr: 'تفاوت خصائص I-V بين الألواح والتدهور الضوئي الأولي',
+    },
+    {
+      id: 'wiring',
+      labelAr: 'خسائر الكابلات والتوصيلات (Wiring Losses DC + AC)',
+      lossPct: cableLossPct,
+      engineeringBasisAr: 'هبوط الجهد الفعلي على كابلات DC و AC ومعامل الحرارة',
+    },
+    {
+      id: 'inverter',
+      labelAr: 'خسائر العاكس والتحويل (Inverter Losses)',
+      lossPct: inverterLossPct,
+      engineeringBasisAr: `كفاءة تحويل العاكس الأوروبية الفعلية (${(100 - inverterLossPct).toFixed(1)}%)`,
+    },
+    {
+      id: 'shading',
+      labelAr: 'خسائر الظلال الموقعية (Shading Losses)',
+      lossPct: shadingLossPct,
+      engineeringBasisAr:
+        shadingLossPct > 0
+          ? 'فقد ناتج عن العوائق المجاورة أو التصوينة أو محاكي 3D'
+          : 'لا توجد عوائق مظللة ضمن نطاق التصميم',
+    },
+    {
+      id: 'availability',
+      labelAr: 'خسائر التوفر وانقطاع الشبكة (Availability Losses)',
+      lossPct: availabilityLossPct,
+      engineeringBasisAr: 'فصل الصيانة الدورية أو انقطاعات الشبكة / الحماية ضد الجهد',
+    },
+  ];
 
-  const effectivePrRaw =
-    cleanNominalPr * poa.orientationFactor * (1 - shadingLossPct / 100);
-  const effectivePr = Number(Math.max(0.4, Math.min(0.85, effectivePrRaw)).toFixed(3));
+  // Dynamic Additive Performance Ratio Model: PR = 1 - مجموع الخسائر السبعة
+  const cleanTotalLossesPct = Number(
+    (
+      annualThermalLossPct +
+      dustLossPct +
+      mismatchLossPct +
+      cableLossPct +
+      inverterLossPct +
+      availabilityLossPct
+    ).toFixed(1)
+  );
+  const totalSystemLossesPct = Number((cleanTotalLossesPct + shadingLossPct).toFixed(1));
+
+  const cleanNominalPrRaw = 1 - cleanTotalLossesPct / 100;
+  const cleanNominalPr = Number(Math.max(0.55, Math.min(0.92, cleanNominalPrRaw)).toFixed(3));
+
+  const pureSystemPrRaw = 1 - totalSystemLossesPct / 100;
+  const pureSystemPr = Number(Math.max(0.25, Math.min(0.92, pureSystemPrRaw)).toFixed(3));
+
+  const nonThermalSystemFactor = Number(
+    (
+      1 -
+      (dustLossPct + mismatchLossPct + cableLossPct + inverterLossPct + availabilityLossPct) / 100
+    ).toFixed(4)
+  );
+
+  // Combined yield factor relative to optimal South POA baseline = orientationFactor × pureSystemPr
+  const effectivePrRaw = poa.orientationFactor * pureSystemPr;
+  const effectivePr = Number(Math.max(0.2, Math.min(0.92, effectivePrRaw)).toFixed(4));
 
   const azDiff = Math.abs((((activeAzimuthDeg - 180) + 540) % 360) - 180);
 
@@ -283,9 +400,10 @@ export function computeEngineeringAssumptions(
     orientationLossPct: poa.orientationLossPct,
 
     panelTempCoeffPmaxPctPerC,
-    avgAnnualAmbientTempC: input.avgAnnualAmbientTempC,
+    avgAnnualAmbientTempC,
     avgDaytimeCellTempC,
-    summerMaxAmbientTempC: input.summerMaxAmbientTempC,
+    mountingCellDeltaC,
+    summerMaxAmbientTempC,
     cellSummerMaxTempC,
     annualThermalLossPct,
     summerPeakThermalLossPct,
@@ -296,9 +414,16 @@ export function computeEngineeringAssumptions(
     dustLossPct,
     mismatchLossPct,
     shadingLossPct,
+    availabilityLossPct,
+    cleanTotalLossesPct,
+    totalSystemLossesPct,
+    prLossBreakdown,
 
     cleanNominalPr,
     cleanNominalPrPct: Math.round(cleanNominalPr * 100),
+    nonThermalSystemFactor,
+    pureSystemPr,
+    pureSystemPrPct: Math.round(pureSystemPr * 100),
     effectivePr,
     effectivePrPct: Math.round(effectivePr * 100),
   };
