@@ -21,15 +21,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Install and build
         run: |
-          npm ci || npm install
-          npm run build
+          bun install --frozen-lockfile || bun install
+          bun run build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
