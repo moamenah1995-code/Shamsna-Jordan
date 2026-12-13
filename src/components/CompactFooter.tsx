@@ -13,7 +13,12 @@ export const CompactFooter: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-800 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-slate-200">
             <span className="inline-flex items-center gap-2">
-              <BrandLogo variant="icon" sizeClass="w-7 h-7" alt="شعار شمسنا الأردن" />
+              <BrandLogo
+                variant="icon"
+                sizeClass="w-7 h-7"
+                loading="lazy"
+                alt="شعار شمسنا الأردن"
+              />
               <span>
                 الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
               </span>

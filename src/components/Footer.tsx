@@ -52,7 +52,7 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-800 text-xs">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-300">
               <span className="inline-flex items-center gap-2">
-                <BrandLogo variant="icon" sizeClass="w-7 h-7" alt="شعار شمسنا الأردن" />
+                <BrandLogo variant="icon" sizeClass="w-7 h-7" loading="lazy" alt="شعار شمسنا الأردن" />
                 <span>
                   الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
                 </span>
@@ -132,7 +132,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Column 1 (5 cols): Brand Identity & Engineering Supervision */}
         <div className="lg:col-span-5 space-y-4">
           <div className="flex items-center gap-3.5">
-            <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="شعار شمسنا الأردن" />
+            <BrandLogo variant="seal" sizeClass="w-14 h-14" loading="lazy" alt="شعار شمسنا الأردن" />
             <div>
               <Link
                 to="/"

@@ -108,8 +108,11 @@ function renderPageHtml(templateHtml: string, page: StaticSeoPageMeta): string {
 
   if (canonicalPath === '/') {
     const heroPreloadTag =
-      '    <link rel="preload" as="image" type="image/webp" imagesrcset="/assets/images/hero-rooftop-480.webp 480w, /assets/images/hero-rooftop-680.webp 680w, /assets/images/hero-rooftop-960.webp 960w" imagesizes="(max-width: 1024px) calc(100vw - 2rem), 560px" fetchpriority="high" />\n  </head>';
-    html = html.replace('</head>', heroPreloadTag);
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <link rel="preload" as="image" type="image/webp" imagesrcset="/assets/images/hero-rooftop-480.webp 480w, /assets/images/hero-rooftop-680.webp 680w, /assets/images/hero-rooftop-960.webp 960w" imagesizes="(max-width: 1024px) calc(100vw - 2rem), 560px" fetchpriority="high" />';
+    html = html.replace(
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+      heroPreloadTag
+    );
   }
 
   html = html.replace(/<div id="root"><\/div>/i, buildStaticFallbackBody(page));

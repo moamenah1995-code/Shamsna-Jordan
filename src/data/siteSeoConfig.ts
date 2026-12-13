@@ -1,4 +1,10 @@
-export const CANONICAL_SITE_ORIGIN = 'https://engpvjo.com';
+import {
+  CANONICAL_SITE_ORIGIN,
+  normalizeSitePath,
+  resolveClientCanonicalOrigin,
+} from './siteUrlUtils.ts';
+
+export { CANONICAL_SITE_ORIGIN, normalizeSitePath, resolveClientCanonicalOrigin };
 
 export interface StaticSeoPageMeta {
   canonicalPath: string;
@@ -588,41 +594,7 @@ for (const page of STATIC_SITE_PAGES) {
   }
 }
 
-/**
- * Normalizes browser or server paths:
- * - strips query strings & hashes
- * - strips `/index.html` or `.html` suffixes
- * - removes trailing slashes (except `/`)
- */
-export function normalizeSitePath(pathname: string): string {
-  const withoutQuery = pathname.split('?')[0].split('#')[0] || '/';
-  let clean = withoutQuery.trim();
-  if (!clean.startsWith('/')) {
-    clean = `/${clean}`;
-  }
-  if (clean === '/index.html' || clean === '/index') {
-    return '/';
-  }
-  if (clean.endsWith('/index.html')) {
-    clean = clean.slice(0, -'/index.html'.length) || '/';
-  } else if (clean.endsWith('.html')) {
-    clean = clean.slice(0, -'.html'.length) || '/';
-  }
-  clean = clean.replace(/\/+$/, '') || '/';
-  return clean;
-}
-
 export function findStaticSeoPageByPath(pathname: string): StaticSeoPageMeta | null {
   const normalized = normalizeSitePath(pathname);
   return STATIC_PAGE_BY_PATH.get(normalized) ?? null;
-}
-
-export function resolveClientCanonicalOrigin(): string {
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return window.location.origin;
-    }
-  }
-  return CANONICAL_SITE_ORIGIN;
 }

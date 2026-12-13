@@ -217,6 +217,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     alt="منظومة ألواح شمسية مركبة على سطح منزل حجري في عمّان، الأردن"
                     width={960}
                     height={717}
+                    loading="eager"
                     decoding="sync"
                     fetchPriority="high"
                     onError={() => setHeroImgFailed(true)}

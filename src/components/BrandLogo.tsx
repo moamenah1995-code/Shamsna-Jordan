@@ -13,6 +13,8 @@ interface BrandLogoProps {
   sizeClass?: string;
   className?: string;
   alt?: string;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
@@ -20,6 +22,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   sizeClass = 'w-9 h-9',
   className = '',
   alt = 'شعار شمسنا الأردن — هندسة وحسابات الطاقة الشمسية في الأردن',
+  loading = 'eager',
+  fetchPriority = 'auto',
 }) => {
   const [hasError, setHasError] = useState(false);
 
@@ -57,7 +61,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         alt={alt}
         width={intrinsicDim}
         height={intrinsicDim}
-        loading="eager"
+        loading={loading}
+        fetchPriority={fetchPriority}
         decoding="async"
         onError={() => setHasError(true)}
         className={imageClasses}

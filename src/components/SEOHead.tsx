@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import {
   normalizeSitePath,
   resolveClientCanonicalOrigin,
-} from '../data/siteSeoConfig';
+} from '../data/siteUrlUtils';
 
 export interface SEOHeadFaqItem {
   question: string;

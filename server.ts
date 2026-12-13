@@ -1676,12 +1676,45 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir, { index: false, maxAge: '7d' }));
+    const hashedAssetRe = /\/assets\/.*-[A-Za-z0-9_-]{6,}\.(js|css|webp|woff2?|svg|png|jpe?g)$/;
+    const staticAssetRe = /\.(js|css|webp|avif|png|jpe?g|svg|ico|woff2?)$/i;
+
+    app.use(
+      express.static(distDir, {
+        index: false,
+        etag: true,
+        lastModified: true,
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.endsWith('/sw.js') || normalized.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          } else if (normalized.endsWith('/sitemap.xml') || normalized.endsWith('/robots.txt')) {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          } else if (hashedAssetRe.test(normalized)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (staticAssetRe.test(normalized)) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=31536000, stale-while-revalidate=86400'
+            );
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+          }
+        },
+      })
+    );
+
     app.get('*', (req, res) => {
       const origin = resolveOrigin(req);
       const rawHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
       const withSeo = injectSeoMetaIntoHtml(rawHtml, req.path, origin);
-      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withSeo);
+      res
+        .status(200)
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'public, max-age=0, must-revalidate',
+        })
+        .end(withSeo);
     });
   }
 

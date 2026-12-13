@@ -196,9 +196,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <img
                   src={heroJordanSolarImg}
                   alt="منظومة ألواح شمسية حديثة مركبة على سطح منزل حجري في عمّان، الأردن"
-                  width={1200}
-                  height={675}
-                  decoding="async"
+                  width={960}
+                  height={536}
+                  loading="eager"
+                  decoding="sync"
                   fetchPriority="high"
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}

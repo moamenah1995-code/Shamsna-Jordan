@@ -6,7 +6,7 @@ import { Navbar } from './components/Navbar';
 import { SEOHead } from './components/SEOHead';
 import { SolarAdvisorLauncher } from './components/SolarAdvisorLauncher';
 import type { AudienceTrack, SiteServiceId } from './data/siteServices';
-import { findStaticSeoPageByPath, normalizeSitePath } from './data/siteSeoConfig';
+import { HOME_SEO_META, normalizeSitePath } from './data/siteUrlUtils';
 
 const SecondaryAppShell = lazy(() =>
   import('./components/SecondaryAppShell').then((m) => ({ default: m.SecondaryAppShell }))
@@ -26,16 +26,13 @@ function HomeRouteShell() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const homeMeta = useMemo(() => findStaticSeoPageByPath('/'), []);
   const homeServiceContext = useMemo(
     () => ({
       name: 'شمسنا الأردن للدراسات الهندسية وتقييم أنظمة الطاقة الشمسية',
-      description:
-        homeMeta?.description ??
-        'حاسبة الطاقة الشمسية في الأردن للمنازل والمصانع: احسب تكلفة التركيب بالدينار، أسعار الألواح والبطاريات، نظام صافي الفوترة، وفترة الاسترداد لدى JEPCO وIDECO وEDCO.',
+      description: HOME_SEO_META.description,
       areaServed: 'Jordan',
     }),
-    [homeMeta]
+    []
   );
 
   const navigateWithScroll = useCallback(
@@ -72,10 +69,7 @@ function HomeRouteShell() {
   return (
     <>
       <SEOHead
-        title={
-          homeMeta?.title ??
-          'شمسنا الأردن | حاسبة الطاقة الشمسية وتكلفة التركيب وصافي الفوترة'
-        }
+        title={HOME_SEO_META.title}
         description={homeServiceContext.description}
         canonicalPath="/"
         serviceContext={homeServiceContext}

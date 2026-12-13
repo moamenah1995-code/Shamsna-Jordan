@@ -562,6 +562,10 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                           <img
                             src={card.image}
                             alt={card.titleAr}
+                            width={960}
+                            height={717}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
@@ -1301,6 +1305,10 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                     <img
                       src={staticSatelliteUrl}
                       alt={`صورة فضائية للسطح عند الإحداثيات ${activeLat.toFixed(5)}, ${activeLng.toFixed(5)}`}
+                      width={640}
+                      height={420}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setSnapshotError(true)}
                       className="w-full h-full object-cover min-h-[220px]"
