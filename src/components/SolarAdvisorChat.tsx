@@ -40,6 +40,7 @@ interface ChatMessage {
 
 interface SolarAdvisorChatProps {
   result: FullSolarFeasibilityResult;
+  defaultOpen?: boolean;
 }
 
 type ScriptOptionId = 'how_it_works' | 'sources_standards' | 'is_free' | 'private_consultation';
@@ -89,8 +90,11 @@ const MAIN_MENU_OPTIONS: ScriptOption[] = [
   },
 ];
 
-export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) => {
-  const [isOpen, setIsOpen] = useState(false);
+export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({
+  result,
+  defaultOpen = false,
+}) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [showAutoWelcome, setShowAutoWelcome] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem('shams_chat_welcome_dismissed') !== '1';
@@ -294,10 +298,10 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
                 <button
                   type="button"
                   onClick={dismissAutoWelcome}
-                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -m-1.5 flex items-center justify-center text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer"
                   aria-label="إخفاء رسالة الترحيب"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
@@ -361,16 +365,16 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
               <button
                 type="button"
                 onClick={handleResetToMainMenu}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 title="العودة إلى القائمة الرئيسية"
               >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>القائمة</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-200 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
                 aria-label="إغلاق المحادثة"
               >
                 <X className="w-4 h-4" />
@@ -380,14 +384,14 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
 
           {/* Grounding Mode Selector */}
           <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center gap-1.5 text-[11px] shrink-0">
-            <span className="text-slate-500 font-semibold ml-1">نطاق المساعدة:</span>
+            <span className="text-slate-600 font-semibold ml-1">نطاق المساعدة:</span>
             <button
               type="button"
               onClick={() => setGroundingMode('auto')}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[36px] px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                 groundingMode === 'auto'
                   ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
               استشارة ذكية
@@ -395,10 +399,10 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
             <button
               type="button"
               onClick={() => setGroundingMode('maps')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                 groundingMode === 'maps'
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  ? 'bg-amber-700 text-white'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
               <MapPin className="w-3 h-3" />
@@ -407,10 +411,10 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
             <button
               type="button"
               onClick={() => setGroundingMode('search')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                 groundingMode === 'search'
                   ? 'bg-emerald-700 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
               <Globe className="w-3 h-3" />
@@ -441,7 +445,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
                         href={msg.contactActions.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition-colors"
                       >
                         <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>📱 واتساب: {msg.contactActions.whatsappLabel}</span>
@@ -574,12 +578,12 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({ result }) =>
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="اختر من القائمة أو اكتب رقم الخيار (1-4) أو سؤالك..."
-              className="flex-1 bg-slate-50 border border-slate-300 focus:border-amber-600 focus:outline-none rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400"
+              className="flex-1 bg-slate-50 border border-slate-300 focus:border-amber-600 focus:outline-none rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-500"
             />
             <button
               type="submit"
               disabled={!draft.trim() || isSending}
-              className="p-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white transition-colors cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-50 text-white transition-colors cursor-pointer shrink-0"
               aria-label="إرسال"
             >
               <Send className="w-4 h-4" />

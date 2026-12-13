@@ -112,9 +112,9 @@ export const Footer: React.FC<FooterProps> = ({
                 للمشاريع الكبيرة (&gt; 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس طاقة متجددة مختص لإعداد الدراسة الموقعية والتصميم التنفيذي.
               </strong>
             </p>
-            <p className="text-slate-500">
+            <p className="text-slate-300">
               مصادر البيانات: PVGIS 5.3 (1994–2023) · Global Solar Atlas · هيئة تنظيم قطاع الطاقة والمعادن (EMRC) · شركات التوزيع الأردنية ·{' '}
-              <strong className="text-slate-300">تاريخ آخر تحديث: ديسمبر 2026</strong>.
+              <strong className="text-white">تاريخ آخر تحديث: ديسمبر 2026</strong>.
             </p>
           </div>
         </div>
@@ -529,9 +529,9 @@ export const Footer: React.FC<FooterProps> = ({
                 <span dir="ltr" className="font-mono-num text-slate-300">+962 77 079 5947</span> ·{' '}
                 <span dir="ltr" className="font-mono-num text-slate-300">moamenah1995@gmail.com</span>).
               </p>
-              <p className="text-slate-500">
+              <p className="text-slate-300">
                 مصادر البيانات وتحديثاتها: PVGIS 5.3 (متوسط 1994–2023) · Global Solar Atlas · تعرفة EMRC · اشتراطات JEPCO / IDECO / EDCO ·{' '}
-                <strong className="text-slate-300">تاريخ آخر تحديث: ديسمبر 2026</strong>.
+                <strong className="text-white">تاريخ آخر تحديث: ديسمبر 2026</strong>.
               </p>
             </div>
             <div className="shrink-0 font-semibold text-slate-300 tabular-nums">

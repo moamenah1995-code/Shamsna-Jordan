@@ -13,9 +13,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import onGridRooftopImg from '../assets/images/jordan_ongrid_rooftop_1796558217323.jpg';
-import hybridBatteryImg from '../assets/images/jordan_hybrid_battery_1796558218063.jpg';
-import commercialHangarImg from '../assets/images/jordan_commercial_hangar_1796558219014.jpg';
+import onGridRooftopImg from '../assets/images/jordan_ongrid_rooftop_1796558217323.webp';
+import hybridBatteryImg from '../assets/images/jordan_hybrid_battery_1796558218063.webp';
+import commercialHangarImg from '../assets/images/jordan_commercial_hangar_1796558219014.webp';
 import { JORDAN_GOVERNORATES } from '../data/jordanSolarData';
 
 interface RealSystemCard {
@@ -101,6 +101,8 @@ export const RealSolarSystemsShowcase: React.FC = () => {
                     <img
                       src={card.image}
                       alt={card.alt}
+                      width={960}
+                      height={717}
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"

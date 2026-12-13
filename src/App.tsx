@@ -1,774 +1,135 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  BrowserRouter,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router-dom';
-import type { ReportPersonalization } from './components/DetailedSolarReport';
-import { AboutContactPage } from './components/AboutContactPage';
-import { DistributionGuideSection } from './components/DistributionGuideSection';
-import { EngineeringReportSection } from './components/EngineeringReportSection';
-import { EngineeringTrustSection } from './components/EngineeringTrustSection';
-import { FaqSection } from './components/FaqSection';
-import { Footer } from './components/Footer';
-import { HeroSection } from './components/HeroSection';
+import { Suspense, lazy, useCallback, useMemo } from 'react';
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
+import { CompactFooter } from './components/CompactFooter';
 import { HomeOverviewPage } from './components/HomeOverviewPage';
 import { Navbar } from './components/Navbar';
-import { NotFoundPage } from './components/NotFoundPage';
-import { QuoteRequestPage } from './components/QuoteRequestPage';
 import { SEOHead } from './components/SEOHead';
-import { ServiceSectionDetailPage } from './components/ServiceSectionDetailPage';
-import { ServicesDirectoryPage } from './components/ServicesDirectoryPage';
-import { SiteSectionsPage } from './components/SiteSectionsPage';
-import { SolarAdvisorChat } from './components/SolarAdvisorChat';
-import { CalculatorResultTab, SolarCalculator } from './components/SolarCalculator';
-import { SolarNewsSection } from './components/SolarNewsSection';
-import { JORDAN_SOLAR_FAQS } from './data/jordanSolarData';
-import { AudienceTrack, SITE_SERVICES, SiteServiceId, findSiteServiceById } from './data/siteServices';
-import {
-  DEFAULT_SEO_META,
-  GOVERNORATE_SEO_PAGES,
-  findSeoPageByPath,
-} from './data/seoPages';
+import { SolarAdvisorLauncher } from './components/SolarAdvisorLauncher';
+import type { AudienceTrack, SiteServiceId } from './data/siteServices';
 import { findStaticSeoPageByPath, normalizeSitePath } from './data/siteSeoConfig';
-import { CalculatorInput, calculateSolarFeasibility } from './utils/calculatorEngine';
 
-const DetailedSolarReport = lazy(() =>
-  import('./components/DetailedSolarReport').then((m) => ({ default: m.DetailedSolarReport }))
-);
-const ReportOrderModal = lazy(() =>
-  import('./components/ReportOrderModal').then((m) => ({ default: m.ReportOrderModal }))
-);
-const LeadQuoteModal = lazy(() =>
-  import('./components/LeadQuoteModal').then((m) => ({ default: m.LeadQuoteModal }))
-);
-const GovernorateLandingPage = lazy(() =>
-  import('./components/GovernorateLandingPage').then((m) => ({
-    default: m.GovernorateLandingPage,
-  }))
-);
-const SystemInstallationGuidePage = lazy(() =>
-  import('./components/SystemInstallationGuidePage').then((m) => ({
-    default: m.SystemInstallationGuidePage,
-  }))
+const SecondaryAppShell = lazy(() =>
+  import('./components/SecondaryAppShell').then((m) => ({ default: m.SecondaryAppShell }))
 );
 
-const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
-  inputMode: 'kwh',
-  monthlyBillJod: 120,
-  monthlyKwh: 950,
-  governorateId: 'amman',
-  sector: 'residential_subsidized',
-  mountingType: 'rooftop',
-  panelWattage: 610,
-  billingScheme: 'net_billing',
-  selfConsumptionRatioPct: 18,
-  coverageTargetPct: 100,
-  systemArchitecture: 'on_grid',
-  azimuthDeg: 180,
-  tiltDeg: 30,
-  shadingLossPct: 0,
-  availableRoofAreaM2: null,
-  siteLocation: null,
-  municipalityAr: 'أمانة عمّان الكبرى',
-  roofStructureType: 'concrete',
-  contractualPhase: '1_phase',
-  obstacles: ['parapet', 'water_tank'],
-  roofOrientationMode: 'south',
-  hasPartialShading: false,
-  daytimeHeaterOrPump: false,
-  waterHeaterType: 'solar_heater',
-  loadProfileId: 'residential_evening',
-  dcCableLengthM: 25,
-  acCableLengthM: 20,
-  batteryDodPct: 90,
-};
-
-const RouteLoadingFallback = () => (
-  <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
-    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-semibold text-slate-600">
-      جاري تحميل الصفحة...
+const PageLoadingFallback = () => (
+  <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-16">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-semibold text-slate-700">
+        جاري تحميل الصفحة...
+      </div>
     </div>
   </div>
 );
 
-interface LegacyOrCostRouteProps {
-  onScrollToCalculator: () => void;
-  onOpenReportModal: () => void;
-  onNavigateSeoPath: (path: string) => void;
-  input: CalculatorInput;
-  onChangeInput: (patch: Partial<CalculatorInput>) => void;
-  result: ReturnType<typeof calculateSolarFeasibility>;
-  activeTab: CalculatorResultTab;
-  onTabChange: (tab: CalculatorResultTab) => void;
-  onOpenLeadModal: () => void;
-  isReportUnlocked?: boolean;
-  reportClientName?: string;
-}
-
-const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
-  onScrollToCalculator,
-  onOpenReportModal,
-  onNavigateSeoPath,
-  input,
-  onChangeInput,
-  result,
-  activeTab,
-  onTabChange,
-  onOpenLeadModal,
-  isReportUnlocked = true,
-  reportClientName,
-}) => {
-  const { seoSlug } = useParams<{ seoSlug: string }>();
-  const isGovernorateSlug = GOVERNORATE_SEO_PAGES.some((g) => g.slug === seoSlug);
-
-  if (isGovernorateSlug && seoSlug) {
-    return <Navigate to={`/solar/${seoSlug}`} replace />;
-  }
-
-  const matchedCostPage = seoSlug ? findSeoPageByPath(`/${seoSlug}`) : null;
-  if (!matchedCostPage) {
-    return <NotFoundPage attemptedPath={seoSlug ? `/${seoSlug}` : undefined} />;
-  }
-
-  return (
-    <>
-      <HeroSection
-        onScrollToCalculator={onScrollToCalculator}
-        onOpenReportModal={onOpenReportModal}
-        activeSeoPage={matchedCostPage}
-        onNavigateSeoPath={onNavigateSeoPath}
-        onNavigateEngineer={() => onNavigateSeoPath('/engineer')}
-      />
-
-      <SolarCalculator
-        input={input}
-        onChangeInput={onChangeInput}
-        result={result}
-        activeTab={activeTab}
-        onTabChange={onTabChange}
-        onOpenLeadModal={onOpenLeadModal}
-        onOpenReportModal={onOpenReportModal}
-        isReportUnlocked={isReportUnlocked}
-        reportClientName={reportClientName}
-      />
-
-      <EngineeringReportSection
-        result={result}
-        onOpenReportModal={onOpenReportModal}
-      />
-
-      <EngineeringTrustSection onOpenReportModal={onOpenReportModal} />
-
-      <DistributionGuideSection
-        selectedGovernorateId={input.governorateId}
-        onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
-        onNavigateSeoPath={onNavigateSeoPath}
-      />
-
-      <SolarNewsSection />
-
-      <FaqSection activeSeoPage={matchedCostPage} />
-    </>
-  );
-};
-
-const ServiceSectionLegacyRedirect: React.FC = () => {
-  const { sectionId } = useParams<{ sectionId: string }>();
-  const matched = findSiteServiceById(sectionId);
-  return <Navigate to={matched ? `/${matched.id}` : '/services'} replace />;
-};
-
-function AppContent() {
+function HomeRouteShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const normalizedPathname = useMemo(
-    () => normalizeSitePath(location.pathname),
-    [location.pathname]
-  );
-  const normalizedLocation = useMemo(
-    () => ({ ...location, pathname: normalizedPathname }),
-    [location, normalizedPathname]
-  );
 
-  const activeSeoPage = useMemo(
-    () => findSeoPageByPath(normalizedPathname),
-    [normalizedPathname]
-  );
-
-  const [input, setInput] = useState<CalculatorInput>(() => {
-    const initialSeo = findSeoPageByPath(normalizedPathname);
-    return initialSeo
-      ? { ...DEFAULT_CALCULATOR_INPUT, ...initialSeo.presetInput }
-      : DEFAULT_CALCULATOR_INPUT;
-  });
-
-  const [activeTab, setActiveTab] = useState<CalculatorResultTab>('summary');
-  const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
-  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [isReportViewerOpen, setIsReportViewerOpen] = useState(false);
-  const isPremiumUnlocked = true;
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
-  const [reportPersonalization, setReportPersonalization] = useState<ReportPersonalization>(() => {
-    try {
-      const saved = localStorage.getItem('shams_report_personalization');
-      if (saved) return JSON.parse(saved) as ReportPersonalization;
-    } catch {
-      // Ignore storage error
-    }
-    return {
-      customerName: '',
-      neighborhood: '',
-      phone: '',
-      accessMode: 'free',
-      referenceCode: 'RPT-JO-100001',
-    };
-  });
-
-  useEffect(() => {
-    const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
-  }, []);
-
-  // Sync preset input when route changes via React Router
-  useEffect(() => {
-    if (activeSeoPage) {
-      setInput((prev) => ({ ...prev, ...activeSeoPage.presetInput }));
-    }
-  }, [activeSeoPage]);
-
-  // Smooth scroll to anchored section if hash is present
-  useEffect(() => {
-    if (location.hash === '#solar-news') {
-      setTimeout(() => {
-        document.getElementById('solar-news')?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    }
-  }, [location.hash, location.pathname]);
-
-  const isHomeRoute = normalizedPathname === '/';
-  const isSectionsRoute = normalizedPathname === '/sections';
-  const isInstallGuideRoute =
-    normalizedPathname === '/install-guide' || normalizedPathname === '/installation';
-  const isEquipmentRoute = normalizedPathname === '/equipment';
-  const isQuoteRoute = normalizedPathname === '/quote';
-  const isAboutRoute = normalizedPathname === '/about' || normalizedPathname === '/contact';
-  const isServicesDirectoryRoute = normalizedPathname === '/services';
-  const cleanSegment = normalizedPathname.replace(/^\/+|\/+$/g, '');
-  const activeServiceId = normalizedPathname.startsWith('/services/')
-    ? findSiteServiceById(normalizedPathname.replace('/services/', '').split('/')[0])?.id ?? null
-    : isEquipmentRoute
-      ? 'bos-components'
-      : findSiteServiceById(cleanSegment)?.id ?? null;
-
-  const isEngineerRoute =
-    normalizedPathname === '/engineer' || activeServiceId === 'engineer';
-  const isProCalculatorRoute =
-    normalizedPathname === '/pro-calculator' || activeServiceId === 'pro-calculator';
-  const isCityLandingRoute = normalizedPathname.startsWith('/solar/');
-
-  const isMatchedCostOrGovAlias =
-    !cleanSegment.includes('/') &&
-    cleanSegment.length > 0 &&
-    (GOVERNORATE_SEO_PAGES.some((g) => g.slug === cleanSegment) ||
-      Boolean(findSeoPageByPath(`/${cleanSegment}`)));
-  const isKnownRoute =
-    isHomeRoute ||
-    isSectionsRoute ||
-    isInstallGuideRoute ||
-    isEquipmentRoute ||
-    isQuoteRoute ||
-    isAboutRoute ||
-    isServicesDirectoryRoute ||
-    Boolean(activeServiceId) ||
-    Boolean(activeSeoPage) ||
-    isCityLandingRoute ||
-    isMatchedCostOrGovAlias ||
-    normalizedPathname.startsWith('/services/');
-
-  const activeServiceMeta = activeServiceId ? findSiteServiceById(activeServiceId) : null;
-  const staticRouteSeoMeta = useMemo(
-    () => findStaticSeoPageByPath(normalizedPathname),
-    [normalizedPathname]
-  );
-
-  const headTitle = staticRouteSeoMeta
-    ? staticRouteSeoMeta.title
-    : activeServiceMeta
-      ? `${activeServiceMeta.titleAr} | شمسنا الأردن`
-      : isInstallGuideRoute
-        ? 'تركيب النظام — المرشد الهندسي المباشر | شمسنا الأردن'
-        : isSectionsRoute
-          ? 'أقسام الموقع | شمسنا الأردن'
-          : isQuoteRoute
-            ? 'طلب عروض أسعار | شمسنا الأردن'
-            : isAboutRoute
-              ? 'من نحن واتصل بنا | شمسنا الأردن'
-              : isServicesDirectoryRoute
-                ? 'خدمات الموقع | شمسنا الأردن'
-                : isProCalculatorRoute
-                  ? 'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية | شمسنا الأردن'
-                  : isEngineerRoute
-                    ? 'نظام المهندس الشمسي المتكامل في الأردن | شمسنا الأردن'
-                    : activeSeoPage
-                      ? activeSeoPage.metaTitle
-                      : DEFAULT_SEO_META.metaTitle;
-
-  const headDescription = staticRouteSeoMeta
-    ? staticRouteSeoMeta.description
-    : activeServiceMeta
-      ? activeServiceMeta.summaryAr
-      : isInstallGuideRoute
-        ? 'المرشد المباشر لتركيب أنظمة الطاقة الشمسية في الأردن: اختيار نوع النظام، الحساب من الفاتورة أو الاستهلاك، الموقع والبلدية وشركة الكهرباء والسخان الشمسي، خرائط جوجل والظلال، ومواصفات وأسعار كل قطعة.'
-        : isSectionsRoute
-          ? 'أقسام موقع شمسنا الأردن: تركيب النظام، خدمات الموقع، الحاسبة الشمسية، نظام المهندس، أخبار المهندس، وطلب عروض أسعار.'
-          : isQuoteRoute
-            ? 'اطلب 3 عروض أسعار مجانية لنظام الطاقة الشمسية الخاص بك من شركات تركيب معتمدة في محافظتك.'
-            : isServicesDirectoryRoute
-              ? 'اختر الخدمة المطلوبة في منصة شمسنا الأردن: الحاسبة الفورية وتقويم الصيانة، نظام المهندس، الحاسبة المتطورة، مكونات النظام، التقارير، شركات التوزيع، الأخبار، الأسئلة الشائعة، والمنهجية.'
-              : isProCalculatorRoute
-                ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
-                : isEngineerRoute
-                  ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
-                  : activeSeoPage
-                    ? activeSeoPage.metaDescription
-                    : DEFAULT_SEO_META.metaDescription;
-
-  const headCanonicalPath = staticRouteSeoMeta
-    ? staticRouteSeoMeta.canonicalPath
-    : isEquipmentRoute
-      ? '/equipment'
-      : activeServiceId
-        ? `/${activeServiceId}`
-        : isInstallGuideRoute
-          ? '/installation'
-          : isSectionsRoute
-            ? '/sections'
-            : isQuoteRoute
-              ? '/quote'
-              : isAboutRoute
-                ? '/about'
-                : isServicesDirectoryRoute
-                  ? '/services'
-                  : activeSeoPage
-                    ? activeSeoPage.path
-                    : '/';
-
-  const headFaqs = useMemo(
-    () =>
-      activeSeoPage && activeSeoPage.faqs.length > 0
-        ? activeSeoPage.faqs
-        : JORDAN_SOLAR_FAQS,
-    [activeSeoPage]
-  );
-
-  const headServiceContext = useMemo(
+  const homeMeta = useMemo(() => findStaticSeoPageByPath('/'), []);
+  const homeServiceContext = useMemo(
     () => ({
-      name: isProCalculatorRoute
-        ? 'الحاسبة الهندسية والمالية المستقلة للطاقة الشمسية في الأردن – شمسنا الأردن'
-        : isEngineerRoute
-          ? 'نظام المهندس المختص لدراسة وتصميم وتركيب الطاقة الشمسية في الأردن'
-          : 'شمسنا الأردن للدراسات الهندسية وتقييم أنظمة الطاقة الشمسية',
-      description: headDescription,
+      name: 'شمسنا الأردن للدراسات الهندسية وتقييم أنظمة الطاقة الشمسية',
+      description:
+        homeMeta?.description ??
+        'حاسبة الطاقة الشمسية في الأردن للمنازل والمصانع: احسب تكلفة التركيب بالدينار، أسعار الألواح والبطاريات، نظام صافي الفوترة، وفترة الاسترداد لدى JEPCO وIDECO وEDCO.',
       areaServed: 'Jordan',
     }),
-    [isProCalculatorRoute, isEngineerRoute, headDescription]
+    [homeMeta]
   );
 
-  const result = useMemo(() => calculateSolarFeasibility(input), [input]);
-
-  const handleChangeInput = useCallback((patch: Partial<CalculatorInput>) => {
-    setInput((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const scrollToCalculator = useCallback(() => {
-    const el = document.getElementById('calculator');
-    el?.scrollIntoView({ behavior: 'smooth' });
-  }, []);
-
-  const handleNavigateSeoPath = useCallback(
+  const navigateWithScroll = useCallback(
     (path: string) => {
-      const normalized = path.startsWith('/') ? path : `/${path}`;
-      navigate(normalized);
-      const matched = findSeoPageByPath(normalized);
-      if (matched) {
-        setInput((prev) => ({ ...prev, ...matched.presetInput }));
-        setActiveTab('summary');
-      } else if (normalized === '/') {
-        setInput((prev) => ({ ...prev, governorateId: 'amman' }));
-      }
+      navigate(path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate]
   );
 
-  const handleNavigateSections = useCallback(() => {
-    navigate('/sections');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigate]);
-
   const handleNavigateInstallGuide = useCallback(() => {
-    navigate('/installation');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigate]);
+    navigateWithScroll('/installation');
+  }, [navigateWithScroll]);
 
   const handleNavigateServices = useCallback(
     (track?: AudienceTrack) => {
-      navigate(track ? `/services?track=${track}` : '/services');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateWithScroll(track ? `/services?track=${track}` : '/services');
     },
-    [navigate]
+    [navigateWithScroll]
   );
 
   const handleNavigateQuote = useCallback(() => {
-    navigate('/quote');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigate]);
+    navigateWithScroll('/quote');
+  }, [navigateWithScroll]);
 
   const handleNavigateServiceSection = useCallback(
     (serviceId: SiteServiceId, query?: string) => {
       const basePath = serviceId === 'bos-components' ? '/equipment' : `/${serviceId}`;
-      navigate(query ? `${basePath}?${query}` : basePath);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateWithScroll(query ? `${basePath}?${query}` : basePath);
     },
-    [navigate]
+    [navigateWithScroll]
   );
-
-  const handleOpenReportViewer = (personalization: ReportPersonalization) => {
-    setReportPersonalization(personalization);
-    try {
-      localStorage.setItem('shams_report_personalization', JSON.stringify(personalization));
-    } catch {
-      // Ignore storage error
-    }
-    setIsReportModalOpen(false);
-    setIsReportViewerOpen(true);
-  };
 
   return (
     <>
-      {!isCityLandingRoute && isKnownRoute && (
-        <SEOHead
-          title={headTitle}
-          description={headDescription}
-          canonicalPath={headCanonicalPath}
-          faqs={headFaqs}
-          serviceContext={headServiceContext}
-        />
-      )}
+      <SEOHead
+        title={
+          homeMeta?.title ??
+          'شمسنا الأردن | حاسبة الطاقة الشمسية وتكلفة التركيب وصافي الفوترة'
+        }
+        description={homeServiceContext.description}
+        canonicalPath="/"
+        serviceContext={homeServiceContext}
+      />
       <div className="no-print min-h-screen flex flex-col bg-slate-50 text-slate-900">
-        {gmpQuotaExceeded && (
-          <div
-            dir="ltr"
-            className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm"
-          >
-            <span>
-              Google Maps Platform quota reached. If you are the app owner, visit{' '}
-              <a
-                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline font-semibold text-amber-950 hover:text-amber-800"
-              >
-                maps developer site
-              </a>{' '}
-              for instructions to update your account.
-            </span>
-          </div>
-        )}
-
         <Navbar
           onOpenQuotePage={handleNavigateQuote}
-          onNavigateHome={() => handleNavigateSeoPath('/')}
+          onNavigateHome={() => navigateWithScroll('/')}
           onNavigateInstallGuide={handleNavigateInstallGuide}
           onNavigateServices={handleNavigateServices}
           onNavigateServiceSection={handleNavigateServiceSection}
-          currentPath={normalizedPathname}
+          currentPath="/"
           currentSearch={location.search}
-          activeServiceId={activeServiceId}
-          isEngineerRoute={isEngineerRoute}
+          activeServiceId={null}
+          isEngineerRoute={false}
         />
 
         <main className="flex-1">
-          <Routes location={normalizedLocation}>
-            <Route
-              path="/"
-              element={
-                <HomeOverviewPage
-                  onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
-                  onOpenInstallGuide={handleNavigateInstallGuide}
-                  onOpenEngineer={() => handleNavigateServiceSection('engineer')}
-                  onOpenMethodology={(tab) => {
-                    navigate(tab ? `/methodology?tab=${tab}` : '/methodology');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onOpenServices={handleNavigateServices}
-                  onOpenServiceSection={handleNavigateServiceSection}
-                  onOpenQuotePage={handleNavigateQuote}
-                  onOpenAboutContact={() => handleNavigateSeoPath('/about')}
-                />
-              }
-            />
-
-            <Route
-              path="/about"
-              element={
-                <AboutContactPage
-                  onBackHome={() => handleNavigateSeoPath('/')}
-                  onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
-                  onOpenQuotePage={handleNavigateQuote}
-                />
-              }
-            />
-
-            <Route
-              path="/contact"
-              element={
-                <AboutContactPage
-                  onBackHome={() => handleNavigateSeoPath('/')}
-                  onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
-                  onOpenQuotePage={handleNavigateQuote}
-                />
-              }
-            />
-
-            <Route
-              path="/sections"
-              element={
-                <SiteSectionsPage
-                  onOpenInstallGuide={handleNavigateInstallGuide}
-                  onOpenServices={handleNavigateServices}
-                  onOpenServiceSection={handleNavigateServiceSection}
-                  onOpenQuotePage={handleNavigateQuote}
-                  onBackHome={() => handleNavigateSeoPath('/')}
-                />
-              }
-            />
-
-            <Route
-              path="/installation"
-              element={
-                <Suspense fallback={<RouteLoadingFallback />}>
-                  <SystemInstallationGuidePage
-                    input={input}
-                    onChangeInput={handleChangeInput}
-                    result={result}
-                    onBackToSections={handleNavigateSections}
-                    onBackHome={() => handleNavigateSeoPath('/')}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                    onOpenQuotePage={handleNavigateQuote}
-                  />
-                </Suspense>
-              }
-            />
-
-            <Route
-              path="/install-guide"
-              element={
-                <Suspense fallback={<RouteLoadingFallback />}>
-                  <SystemInstallationGuidePage
-                    input={input}
-                    onChangeInput={handleChangeInput}
-                    result={result}
-                    onBackToSections={handleNavigateSections}
-                    onBackHome={() => handleNavigateSeoPath('/')}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                    onOpenQuotePage={handleNavigateQuote}
-                  />
-                </Suspense>
-              }
-            />
-
-            <Route
-              path="/equipment"
-              element={
-                <ServiceSectionDetailPage
-                  serviceId="bos-components"
-                  onSelectService={handleNavigateServiceSection}
-                  onBackToServices={handleNavigateServices}
-                  onBackToSections={handleNavigateSections}
-                  onBackHome={() => handleNavigateSeoPath('/')}
-                  input={input}
-                  onChangeInput={handleChangeInput}
-                  result={result}
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                  onOpenLeadModal={() => setIsLeadModalOpen(true)}
-                  onOpenReportModal={() => setIsReportModalOpen(true)}
-                  onNavigateSeoPath={handleNavigateSeoPath}
-                  isReportUnlocked={isPremiumUnlocked}
-                  reportClientName={reportPersonalization.customerName || undefined}
-                />
-              }
-            />
-
-            <Route
-              path="/quote"
-              element={
-                <QuoteRequestPage
-                  result={result}
-                  mountingType={input.mountingType}
-                  onBackToSections={handleNavigateSections}
-                  onBackHome={() => handleNavigateSeoPath('/')}
-                  onOpenCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
-                />
-              }
-            />
-
-            <Route
-              path="/services"
-              element={
-                <ServicesDirectoryPage
-                  onSelectService={handleNavigateServiceSection}
-                  onOpenInstallGuide={handleNavigateInstallGuide}
-                  onOpenMethodologyClients={() => {
-                    navigate('/methodology?tab=clients');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onOpenQuotePage={handleNavigateQuote}
-                  onBackToSections={handleNavigateSections}
-                  onBackHome={() => handleNavigateSeoPath('/')}
-                />
-              }
-            />
-
-            {SITE_SERVICES.map((svc) => (
-              <Route
-                key={svc.id}
-                path={`/${svc.id}`}
-                element={
-                  <ServiceSectionDetailPage
-                    serviceId={svc.id}
-                    onSelectService={handleNavigateServiceSection}
-                    onBackToServices={handleNavigateServices}
-                    onBackToSections={handleNavigateSections}
-                    onBackHome={() => handleNavigateSeoPath('/')}
-                    input={input}
-                    onChangeInput={handleChangeInput}
-                    result={result}
-                    activeTab={activeTab}
-                    onTabChange={setActiveTab}
-                    onOpenLeadModal={() => setIsLeadModalOpen(true)}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                    onNavigateSeoPath={handleNavigateSeoPath}
-                    isReportUnlocked={isPremiumUnlocked}
-                    reportClientName={reportPersonalization.customerName || undefined}
-                  />
-                }
-              />
-            ))}
-
-            <Route
-              path="/services/:sectionId"
-              element={<ServiceSectionLegacyRedirect />}
-            />
-
-            <Route
-              path="/solar/:citySlug"
-              element={
-                <Suspense fallback={<RouteLoadingFallback />}>
-                  <GovernorateLandingPage
-                    input={input}
-                    onChangeInput={handleChangeInput}
-                    result={result}
-                    activeTab={activeTab}
-                    onTabChange={setActiveTab}
-                    onOpenLeadModal={() => setIsLeadModalOpen(true)}
-                    onOpenReportModal={() => setIsReportModalOpen(true)}
-                    onNavigateSeoPath={handleNavigateSeoPath}
-                    isReportUnlocked={isPremiumUnlocked}
-                    reportClientName={reportPersonalization.customerName || undefined}
-                  />
-                </Suspense>
-              }
-            />
-
-            <Route
-              path="/:seoSlug"
-              element={
-                <LegacyOrCostRoute
-                  onScrollToCalculator={scrollToCalculator}
-                  onOpenReportModal={() => setIsReportModalOpen(true)}
-                  onNavigateSeoPath={handleNavigateSeoPath}
-                  input={input}
-                  onChangeInput={handleChangeInput}
-                  result={result}
-                  activeTab={activeTab}
-                  onTabChange={setActiveTab}
-                  onOpenLeadModal={() => setIsLeadModalOpen(true)}
-                  isReportUnlocked={isPremiumUnlocked}
-                  reportClientName={reportPersonalization.customerName || undefined}
-                />
-              }
-            />
-
-            <Route path="*" element={<NotFoundPage attemptedPath={location.pathname} />} />
-          </Routes>
+          <HomeOverviewPage
+            onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
+            onOpenInstallGuide={handleNavigateInstallGuide}
+            onOpenEngineer={() => handleNavigateServiceSection('engineer')}
+            onOpenMethodology={(tab) =>
+              navigateWithScroll(tab ? `/methodology?tab=${tab}` : '/methodology')
+            }
+            onOpenServices={handleNavigateServices}
+            onOpenServiceSection={handleNavigateServiceSection}
+            onOpenQuotePage={handleNavigateQuote}
+            onOpenAboutContact={() => navigateWithScroll('/about')}
+          />
         </main>
 
-        <Footer
-          onOpenLeadModal={handleNavigateQuote}
-          onOpenReportModal={() => setIsReportModalOpen(true)}
-          onNavigateSeoPath={handleNavigateSeoPath}
-          onNavigateSections={handleNavigateSections}
-          onNavigateServiceSection={handleNavigateServiceSection}
-          onNavigateServices={handleNavigateServices}
-          isPremiumUnlocked={isPremiumUnlocked}
-          compactHome={isHomeRoute}
-        />
-
-        {isLeadModalOpen && (
-          <Suspense fallback={null}>
-            <LeadQuoteModal
-              isOpen={isLeadModalOpen}
-              onClose={() => setIsLeadModalOpen(false)}
-              result={result}
-              mountingType={input.mountingType}
-            />
-          </Suspense>
-        )}
-
-        {isReportModalOpen && (
-          <Suspense fallback={null}>
-            <ReportOrderModal
-              isOpen={isReportModalOpen}
-              onClose={() => setIsReportModalOpen(false)}
-              result={result}
-              onOpenReportViewer={handleOpenReportViewer}
-            />
-          </Suspense>
-        )}
-
-        <SolarAdvisorChat result={result} />
+        <CompactFooter />
+        <SolarAdvisorLauncher />
       </div>
-
-      {isReportViewerOpen && (
-        <Suspense
-          fallback={
-            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl px-6 py-4 text-sm font-bold text-slate-900">
-                جاري تجهيز التقرير الهندسي المفصل (PDF)...
-              </div>
-            </div>
-          }
-        >
-          <DetailedSolarReport
-            isOpen={isReportViewerOpen}
-            onClose={() => setIsReportViewerOpen(false)}
-            result={result}
-            sector={input.sector}
-            mountingType={input.mountingType}
-            personalization={reportPersonalization}
-            shadingSimConfig={input.shadingSimConfig}
-          />
-        </Suspense>
-      )}
     </>
+  );
+}
+
+function AppContent() {
+  const location = useLocation();
+  const normalizedPathname = useMemo(
+    () => normalizeSitePath(location.pathname),
+    [location.pathname]
+  );
+
+  if (normalizedPathname === '/') {
+    return <HomeRouteShell />;
+  }
+
+  return (
+    <Suspense fallback={<PageLoadingFallback />}>
+      <SecondaryAppShell />
+    </Suspense>
   );
 }
 

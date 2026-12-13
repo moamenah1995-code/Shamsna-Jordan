@@ -15,7 +15,6 @@ import {
   Sun,
   Wrench,
 } from 'lucide-react';
-import onGridRooftopImg from '../assets/images/jordan_ongrid_rooftop_1796558217323.jpg';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
 import { BrandLogo } from './BrandLogo';
 
@@ -163,7 +162,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight tracking-tight">
                     شمسنا الأردن
                   </h1>
-                  <p className="text-xs sm:text-sm font-semibold text-amber-700 mt-0.5">
+                  <p className="text-xs sm:text-sm font-semibold text-amber-800 mt-0.5">
                     هندسة وحسابات الطاقة الشمسية في الأردن
                   </p>
                 </div>
@@ -182,7 +181,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 <button
                   type="button"
                   onClick={onStartCalculator}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm sm:text-base font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3.5 text-sm sm:text-base font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
                 >
                   <Calculator className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <span>احسب نظامك في دقيقة</span>
@@ -192,14 +191,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 <button
                   type="button"
                   onClick={onOpenInstallGuide}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm sm:text-base font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3.5 text-sm sm:text-base font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
                 >
-                  <Wrench className="w-5 h-5 text-amber-700 shrink-0" aria-hidden="true" />
+                  <Wrench className="w-5 h-5 text-amber-800 shrink-0" aria-hidden="true" />
                   <span>خطوات التركيب والقطع</span>
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-slate-600 pt-1">
                 <span>مجاني 100% بدون تسجيل</span>
                 <span aria-hidden="true">·</span>
                 <span>تغطية المحافظات الـ 12</span>
@@ -212,30 +211,31 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
               <div className="relative h-72 sm:h-96 lg:h-full lg:min-h-[380px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
                 {!heroImgFailed ? (
                   <img
-                    src={onGridRooftopImg}
+                    src="/assets/images/hero-rooftop-960.webp"
+                    srcSet="/assets/images/hero-rooftop-480.webp 480w, /assets/images/hero-rooftop-680.webp 680w, /assets/images/hero-rooftop-960.webp 960w"
+                    sizes="(max-width: 1024px) calc(100vw - 2rem), 560px"
                     alt="منظومة ألواح شمسية مركبة على سطح منزل حجري في عمّان، الأردن"
-                    width={1200}
-                    height={900}
-                    decoding="async"
+                    width={960}
+                    height={717}
+                    decoding="sync"
                     fetchPriority="high"
-                    referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-amber-50 via-slate-100 to-emerald-50 p-6 text-center">
-                    <Sun className="w-12 h-12 text-amber-500 mb-3" aria-hidden="true" />
+                    <Sun className="w-12 h-12 text-amber-700 mb-3" aria-hidden="true" />
                     <p className="font-display font-bold text-slate-800">
                       شمسنا الأردن — منصة الطاقة الشمسية الهندسية
                     </p>
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent pointer-events-none" />
                 <div className="absolute bottom-0 inset-x-0 p-5 text-white">
                   <p className="text-xs text-amber-300 font-semibold mb-1">
                     بيانات الإشعاع: PVGIS 5.3 / Global Solar Atlas
                   </p>
-                  <p className="text-sm font-medium text-white/95">
+                  <p className="text-sm font-medium text-white">
                     تقديرات دقيقة متوافقة مع JEPCO و IDECO و EDCO
                   </p>
                 </div>
@@ -266,7 +266,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   role="tab"
                   aria-selected={activeTrack === 'visitor'}
                   onClick={() => setActiveTrack('visitor')}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTrack === 'visitor'
                       ? 'bg-amber-400 text-slate-950'
                       : 'text-slate-700 hover:bg-white hover:text-slate-900'
@@ -281,7 +281,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   role="tab"
                   aria-selected={activeTrack === 'engineer'}
                   onClick={() => setActiveTrack('engineer')}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTrack === 'engineer'
                       ? 'bg-slate-900 text-white'
                       : 'text-slate-700 hover:bg-white hover:text-slate-900'
@@ -318,29 +318,29 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                             >
                               <Icon className="w-5 h-5" aria-hidden="true" />
                             </div>
-                            <span className="font-mono-num text-xs font-bold text-slate-400">
+                            <span className="font-mono-num text-xs font-bold text-slate-600">
                               {path.num}
                             </span>
                           </div>
 
                           <div className="space-y-1.5">
-                            <div className="text-[11px] font-bold text-amber-800">
+                            <div className="text-xs font-bold text-amber-800">
                               {path.eyebrow}
                             </div>
                             <h3 className="font-display text-lg font-extrabold text-slate-900">
                               {path.title}
                             </h3>
-                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                               {path.desc}
                             </p>
                           </div>
                         </div>
 
-                        <div className="space-y-2.5 pt-3 border-t border-slate-200/80">
+                        <div className="space-y-1.5 pt-3 border-t border-slate-200/80">
                           <button
                             type="button"
                             onClick={path.onClick}
-                            className={`w-full inline-flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer ${
+                            className={`w-full inline-flex items-center justify-between min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer ${
                               path.featured
                                 ? 'bg-slate-900 text-white hover:bg-slate-800'
                                 : 'bg-white border border-slate-300 text-slate-900 hover:border-slate-900'
@@ -353,7 +353,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                           <button
                             type="button"
                             onClick={path.onSecondaryClick}
-                            className="w-full text-right text-xs font-semibold text-amber-800 hover:text-slate-900 underline underline-offset-4 px-1 cursor-pointer"
+                            className="w-full inline-flex items-center min-h-[44px] text-right text-xs font-semibold text-amber-800 hover:text-slate-900 underline underline-offset-4 px-2 py-2 rounded-lg hover:bg-amber-50/70 transition-colors cursor-pointer"
                           >
                             {path.secondaryLinkLabel} ←
                           </button>
@@ -364,46 +364,42 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 </div>
 
                 {/* Quiet Visitor Quick Links */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-600">
-                    <span className="font-bold text-slate-900">روابط سريعة لأصحاب المنازل:</span>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-slate-700">
+                    <span className="font-bold text-slate-900 px-1 py-2">روابط سريعة لأصحاب المنازل:</span>
                     <button
                       type="button"
                       onClick={() => openService('distribution')}
-                      className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-amber-700 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
-                      <Building2 className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                      <Building2 className="w-3.5 h-3.5 text-amber-800 shrink-0" aria-hidden="true" />
                       <span>شركات التوزيع في محافظتك</span>
                     </button>
-                    <span className="text-slate-300" aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => openService('faq')}
-                      className="font-semibold text-slate-700 hover:text-amber-700 cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
                       الأسئلة الشائعة
                     </button>
                     {onOpenQuotePage && (
-                      <>
-                        <span className="text-slate-300" aria-hidden="true">·</span>
-                        <button
-                          type="button"
-                          onClick={onOpenQuotePage}
-                          className="font-bold text-emerald-800 hover:text-emerald-900 cursor-pointer"
-                        >
-                          اطلب 3 عروض أسعار مجانية
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={onOpenQuotePage}
+                        className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-emerald-800 hover:text-emerald-950 hover:bg-white transition-colors cursor-pointer"
+                      >
+                        اطلب 3 عروض أسعار مجانية
+                      </button>
                     )}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => onOpenServices('visitor')}
-                    className="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg font-bold text-amber-800 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span>كل خدمات الزوار</span>
-                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -434,14 +430,18 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                             >
                               <Icon className="w-5 h-5" aria-hidden="true" />
                             </div>
-                            <span className="font-mono-num text-xs font-bold text-slate-400">
+                            <span
+                              className={`font-mono-num text-xs font-bold ${
+                                path.featured ? 'text-slate-300' : 'text-slate-600'
+                              }`}
+                            >
                               {path.num}
                             </span>
                           </div>
 
                           <div className="space-y-1">
                             <div
-                              className={`text-[11px] font-semibold ${
+                              className={`text-xs font-semibold ${
                                 path.featured ? 'text-amber-300' : 'text-amber-800'
                               }`}
                             >
@@ -451,14 +451,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                               className={`font-display text-base font-extrabold transition-colors ${
                                 path.featured
                                   ? 'text-white'
-                                  : 'text-slate-900 group-hover:text-amber-700'
+                                  : 'text-slate-900 group-hover:text-amber-800'
                               }`}
                             >
                               {path.title}
                             </h3>
                             <p
                               className={`text-xs leading-relaxed ${
-                                path.featured ? 'text-slate-300' : 'text-slate-600'
+                                path.featured ? 'text-slate-300' : 'text-slate-700'
                               }`}
                             >
                               {path.desc}
@@ -469,14 +469,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                         <div
                           className={`pt-3 border-t flex items-center justify-between text-xs font-extrabold ${
                             path.featured
-                              ? 'border-slate-800 text-amber-400'
+                              ? 'border-slate-800 text-amber-300'
                               : 'border-slate-200/70 text-slate-900'
                           }`}
                         >
                           <span>{path.cta}</span>
                           <ArrowLeft
                             className={`w-4 h-4 group-hover:translate-x-[-2px] transition-transform shrink-0 ${
-                              path.featured ? 'text-amber-400' : 'text-amber-700'
+                              path.featured ? 'text-amber-300' : 'text-amber-800'
                             }`}
                             aria-hidden="true"
                           />
@@ -487,29 +487,27 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 </div>
 
                 {/* Quiet Engineer Quick Links */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-600">
-                    <span className="font-bold text-slate-900">أدوات التحليل المتقدمة:</span>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-slate-700">
+                    <span className="font-bold text-slate-900 px-1 py-2">أدوات التحليل المتقدمة:</span>
                     <button
                       type="button"
                       onClick={() => openService('calculator', 'mode=engineer')}
-                      className="font-bold text-amber-800 hover:text-slate-900 cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-800 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer"
                     >
                       الحاسبة التحليلية (Voc البارد و IEC 60364)
                     </button>
-                    <span className="text-slate-300" aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => onOpenMethodology('solar_data')}
-                      className="font-semibold text-slate-700 hover:text-amber-700 cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
                       جداول PVGIS ومعامل الحرارة
                     </button>
-                    <span className="text-slate-300" aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => openService('news')}
-                      className="font-semibold text-slate-700 hover:text-amber-700 cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
                       أخبار وأبحاث الطاقة الشمسية
                     </button>
@@ -518,10 +516,10 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenServices('engineer')}
-                    className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-amber-700 cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg font-bold text-slate-900 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span>كل تحليلات المهندسين</span>
-                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -542,7 +540,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenMethodology('clients')}
-                    className="text-xs font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold text-amber-800 hover:text-slate-950 hover:bg-white underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     دليل الأسعار والجودة المبسط ←
                   </button>
@@ -550,25 +548,25 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">التسعير المتدرج (&lt;3 إلى &gt;10kW)</div>
+                    <div className="text-xs text-slate-600">التسعير المتدرج (&lt;3 إلى &gt;10kW)</div>
                     <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
                       0.55–0.90 JOD/Wp
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">منزلي قياسي (3–10 kW)</div>
+                    <div className="text-xs text-slate-600">منزلي قياسي (3–10 kW)</div>
                     <div dir="ltr" className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
                       0.65–0.75 JOD/Wp
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">استرداد ديناميكي</div>
+                    <div className="text-xs text-slate-600">استرداد ديناميكي</div>
                     <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
                       4 – 7 سنوات*
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">عمر الألواح</div>
+                    <div className="text-xs text-slate-600">عمر الألواح</div>
                     <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
                       25+ سنة
                     </div>
@@ -587,7 +585,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenMethodology('equations')}
-                    className="text-xs font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold text-amber-800 hover:text-slate-950 hover:bg-white underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     استعراض المعادلات وجداول PVGIS ←
                   </button>
@@ -595,25 +593,25 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">بيانات الإشعاع</div>
+                    <div className="text-xs text-slate-600">بيانات الإشعاع</div>
                     <div dir="ltr" className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
                       PVGIS 5.3
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">نسبة الأداء المعيارية</div>
+                    <div className="text-xs text-slate-600">نسبة الأداء المعيارية</div>
                     <div dir="ltr" className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
                       PR 75%–85%
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">فحص الجهد البارد</div>
+                    <div className="text-xs text-slate-600">فحص الجهد البارد</div>
                     <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
                       Cold Voc (-2°C)
                     </div>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-[11px] text-slate-500">مخرجات الدراسة</div>
+                    <div className="text-xs text-slate-600">مخرجات الدراسة</div>
                     <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
                       BOQ + 7 ص A4
                     </div>
@@ -624,7 +622,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
 
             <div className="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-6 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
                   <PhoneCall className="w-4 h-4" aria-hidden="true" />
                   <span>استشارة هندسية أو كشف ميداني</span>
                 </div>
@@ -636,20 +634,20 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <a
                   href="https://wa.me/962770795947"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 text-xs font-extrabold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
                   <span>واتساب مباشر</span>
                 </a>
                 <a
                   href="tel:+962770795947"
                   dir="ltr"
-                  className="font-mono-num px-3.5 py-2 text-xs font-bold text-amber-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center min-h-[44px] font-mono-num px-3.5 py-2.5 text-xs font-bold text-amber-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
                 >
                   +962 77 079 5947
                 </a>
@@ -657,7 +655,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAboutContact}
-                    className="text-xs font-semibold text-slate-300 hover:text-white underline underline-offset-4 mr-auto cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 underline underline-offset-4 mr-auto transition-colors cursor-pointer whitespace-nowrap"
                   >
                     من نحن
                   </button>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Compass, FileCheck2, FileSpreadsheet, Layers } from 'lucide-react';
-import reportPreviewImg from '../assets/images/report_engineering_preview_1795740566128.jpg';
+import reportPreviewImg from '../assets/images/report_engineering_preview_1795740566128.webp';
 import { FullSolarFeasibilityResult, formatJod, formatNumber } from '../utils/calculatorEngine';
 import { AccordionCard } from './AccordionCard';
 

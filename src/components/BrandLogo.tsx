@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Sun } from 'lucide-react';
 
-export const BRAND_LOGO_SRC =
-  '/assets/aistudio/4dd510bb-ec2c-45f9-9607-e979d8dc583b_e3e71a70.webp';
+export const BRAND_LOGO_SRC = '/assets/brand-logo-160.webp';
 
 interface BrandLogoProps {
   /**
@@ -47,6 +46,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         ? 'bg-[#fafaf8] border border-amber-300/80 rounded-xl p-1'
         : 'bg-[#fafaf8] border border-amber-300/70 rounded-xl';
 
+  const intrinsicDim = variant === 'full' ? 160 : 96;
+
   return (
     <span
       className={`inline-flex items-center justify-center overflow-hidden shrink-0 ${frameClasses} ${sizeClass} ${className}`}
@@ -54,6 +55,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <img
         src={BRAND_LOGO_SRC}
         alt={alt}
+        width={intrinsicDim}
+        height={intrinsicDim}
         loading="eager"
         decoding="async"
         onError={() => setHasError(true)}

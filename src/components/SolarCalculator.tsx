@@ -1,5 +1,6 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -90,6 +91,32 @@ export type CalculatorResultTab =
   | 'maintenance'
   | 'bos';
 
+const TAB_PANEL_VARIANTS = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir >= 0 ? -18 : 18,
+    y: 6,
+    scale: 0.992,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir >= 0 ? 14 : -14,
+    y: -4,
+    scale: 0.995,
+  }),
+};
+
+const TAB_PANEL_TRANSITION = {
+  duration: 0.22,
+  ease: [0.16, 1, 0.3, 1] as const,
+};
+
 interface SolarCalculatorProps {
   input: CalculatorInput;
   onChangeInput: (patch: Partial<CalculatorInput>) => void;
@@ -123,6 +150,76 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     modeParam === 'engineer' ? 'engineer' : 'simple'
   );
   const [showFullReportPreview, setShowFullReportPreview] = useState(false);
+
+  const resultTabs = useMemo(
+    () =>
+      [
+        { id: 'summary' as const, label: 'ملخص النظام' },
+        {
+          id: 'financial' as const,
+          label: calcMode === 'simple' ? 'التوفير المالي' : 'التحليل المالي',
+        },
+        { id: 'roof_map' as const, label: 'خريطة السطح' },
+        ...(calcMode === 'engineer'
+          ? [
+              { id: 'shading_sim' as const, label: 'محاكي الظلال 3D' },
+              { id: 'maintenance' as const, label: 'جدول الصيانة' },
+            ]
+          : []),
+        {
+          id: 'bos' as const,
+          label: calcMode === 'simple' ? 'القطع المناسبة' : 'مكونات النظام',
+        },
+      ] satisfies Array<{ id: CalculatorResultTab; label: string }>,
+    [calcMode]
+  );
+
+  const prevTabRef = useRef<CalculatorResultTab>(activeTab);
+  const [tabDirection, setTabDirection] = useState<number>(1);
+
+  useEffect(() => {
+    if (prevTabRef.current !== activeTab) {
+      const prevIdx = resultTabs.findIndex((t) => t.id === prevTabRef.current);
+      const nextIdx = resultTabs.findIndex((t) => t.id === activeTab);
+      if (prevIdx !== -1 && nextIdx !== -1) {
+        setTabDirection(nextIdx > prevIdx ? 1 : -1);
+      }
+      prevTabRef.current = activeTab;
+    }
+  }, [activeTab, resultTabs]);
+
+  const selectResultTab = (nextTab: CalculatorResultTab) => {
+    if (nextTab === activeTab) return;
+    const prevIdx = resultTabs.findIndex((t) => t.id === activeTab);
+    const nextIdx = resultTabs.findIndex((t) => t.id === nextTab);
+    if (prevIdx !== -1 && nextIdx !== -1) {
+      setTabDirection(nextIdx > prevIdx ? 1 : -1);
+    }
+    prevTabRef.current = activeTab;
+    onTabChange(nextTab);
+  };
+
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) => {
+    let targetIndex: number | null = null;
+    if (e.key === 'ArrowLeft') {
+      targetIndex = (currentIndex + 1) % resultTabs.length;
+    } else if (e.key === 'ArrowRight') {
+      targetIndex = (currentIndex - 1 + resultTabs.length) % resultTabs.length;
+    } else if (e.key === 'Home') {
+      targetIndex = 0;
+    } else if (e.key === 'End') {
+      targetIndex = resultTabs.length - 1;
+    }
+    if (targetIndex !== null) {
+      e.preventDefault();
+      const targetTab = resultTabs[targetIndex];
+      selectResultTab(targetTab.id);
+      document.getElementById(`calc-tab-${targetTab.id}`)?.focus();
+    }
+  };
   const [billOcrStatus, setBillOcrStatus] = useState<{
     loading: boolean;
     error: string | null;
@@ -1812,119 +1909,147 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
           </div>
 
           {/* Results Dashboard Column (Progressive Disclosure Tabs) */}
-          <div id="site-analyzer" className="lg:col-span-7 space-y-5 scroll-mt-20">
-            {/* Progressive Disclosure Tab Bar */}
-            <div
-              role="tablist"
-              aria-label="أقسام نتائج التحليل الشمسي"
-              className={`bg-white border border-slate-200 rounded-2xl p-1.5 grid gap-1.5 ${
-                calcMode === 'simple'
-                  ? 'grid-cols-2 sm:grid-cols-4'
-                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
-              }`}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'summary'}
-                onClick={() => onTabChange('summary')}
-                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'summary'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+          <MotionConfig reducedMotion="user">
+            <div id="site-analyzer" className="lg:col-span-7 space-y-5 scroll-mt-20">
+              {/* Progressive Disclosure Tab Bar with Spring Shared Pill Indicator */}
+              <div
+                role="tablist"
+                aria-label="أقسام نتائج التحليل الشمسي"
+                className={`bg-white border border-slate-200 rounded-2xl p-1.5 grid gap-1.5 shadow-2xs ${
+                  calcMode === 'simple'
+                    ? 'grid-cols-2 sm:grid-cols-4'
+                    : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
                 }`}
               >
-                <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">ملخص النظام</span>
-              </button>
+                {resultTabs.map((tab, idx) => {
+                  const isActive = activeTab === tab.id;
+                  const renderTabIcon = () => {
+                    switch (tab.id) {
+                      case 'summary':
+                        return (
+                          <Calculator
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive ? 'text-amber-400 scale-105' : 'group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                      case 'financial':
+                        return (
+                          <LineChartIcon
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive ? 'text-emerald-400 scale-105' : 'group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                      case 'roof_map':
+                        return (
+                          <MapPin
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive
+                                ? 'text-amber-400 scale-105'
+                                : 'text-amber-500 group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                      case 'shading_sim':
+                        return (
+                          <Sun
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive
+                                ? 'text-amber-400 scale-105'
+                                : 'text-amber-500 group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                      case 'maintenance':
+                        return (
+                          <Wrench
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive
+                                ? 'text-emerald-400 scale-105'
+                                : 'text-emerald-600 group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                      case 'bos':
+                        return (
+                          <Cable
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive
+                                ? 'text-amber-400 scale-105'
+                                : 'text-amber-500 group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                    }
+                  };
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'financial'}
-                onClick={() => onTabChange('financial')}
-                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'financial'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <LineChartIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {calcMode === 'simple' ? 'التوفير المالي' : 'التحليل المالي'}
-                </span>
-              </button>
+                  return (
+                    <motion.button
+                      key={tab.id}
+                      id={`calc-tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls={`calc-tabpanel-${tab.id}`}
+                      tabIndex={isActive ? 0 : -1}
+                      onClick={() => selectResultTab(tab.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      whileTap={{ scale: 0.97 }}
+                      whileHover={!isActive ? { y: -1 } : undefined}
+                      transition={{ duration: 0.16, ease: 'easeOut' }}
+                      className={`group/tab relative py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap overflow-hidden transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                        isActive
+                          ? 'text-white'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50/90'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="calc-result-active-tab-pill"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 460,
+                            damping: 34,
+                            mass: 0.78,
+                          }}
+                          className="absolute inset-0 bg-slate-900 rounded-xl shadow-sm"
+                          aria-hidden="true"
+                        >
+                          <span className="absolute bottom-0 inset-x-3 h-[2px] rounded-full bg-amber-400" />
+                        </motion.span>
+                      )}
+                      <span className="relative z-10 flex items-center justify-center gap-1.5 min-w-0">
+                        {renderTabIcon()}
+                        <span className="truncate">{tab.label}</span>
+                      </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'roof_map'}
-                onClick={() => onTabChange('roof_map')}
-                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'roof_map'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <MapPin className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="truncate">خريطة السطح</span>
-              </button>
-
-              {calcMode === 'engineer' && (
-                <>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'shading_sim'}
-                    onClick={() => onTabChange('shading_sim')}
-                    className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                      activeTab === 'shading_sim'
-                        ? 'bg-slate-900 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
+              <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
+                {/* TAB 1: System Summary & Grid/Net Billing Insights */}
+                {activeTab === 'summary' && (
+                  <motion.div
+                    key="summary"
+                    id="calc-tabpanel-summary"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-summary"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
                   >
-                    <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                    <span className="truncate">محاكي الظلال 3D</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'maintenance'}
-                    onClick={() => onTabChange('maintenance')}
-                    className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                      activeTab === 'maintenance'
-                        ? 'bg-slate-900 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Wrench className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                    <span className="truncate">جدول الصيانة</span>
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'bos'}
-                onClick={() => onTabChange('bos')}
-                className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'bos'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Cable className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-                <span className="truncate">
-                  {calcMode === 'simple' ? 'القطع المناسبة' : 'مكونات النظام'}
-                </span>
-              </button>
-            </div>
-
-            {/* TAB 1: System Summary & Grid/Net Billing Insights */}
-            {activeTab === 'summary' && (
-              <div className="space-y-5">
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
                     <div>
@@ -3069,12 +3194,24 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 />
 
                 {renderConversionBar()}
-              </div>
-            )}
+                  </motion.div>
+                )}
 
-            {/* TAB 2: Financial Projections (Homeowner Savings vs Engineer NPV/IRR) */}
-            {activeTab === 'financial' && (
-              <div className="space-y-5">
+                {/* TAB 2: Financial Projections (Homeowner Savings vs Engineer NPV/IRR) */}
+                {activeTab === 'financial' && (
+                  <motion.div
+                    key="financial"
+                    id="calc-tabpanel-financial"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-financial"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
+                  >
                 {calcMode === 'simple' ? (
                   <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
                     <div>
@@ -3168,82 +3305,131 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 </Suspense>
 
                 {renderConversionBar()}
-              </div>
-            )}
+                  </motion.div>
+                )}
 
-            {/* TAB 3: Interactive Google Maps Roof & Shade Analyzer */}
-            {activeTab === 'roof_map' && (
-              <div className="space-y-5">
-                <Suspense
-                  fallback={
-                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
-                      جاري تحميل خريطة تحليل السطح والأقمار الصناعية...
-                    </div>
-                  }
-                >
-                  <RoofSolarMapAnalyzer
-                    input={input}
-                    result={result}
-                    onChangeInput={onChangeInput}
-                    embedded
-                    onOpenShadingSimulator={() => onTabChange('shading_sim')}
-                  />
-                </Suspense>
-                {renderConversionBar()}
-              </div>
-            )}
+                {/* TAB 3: Interactive Google Maps Roof & Shade Analyzer */}
+                {activeTab === 'roof_map' && (
+                  <motion.div
+                    key="roof_map"
+                    id="calc-tabpanel-roof_map"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-roof_map"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                          جاري تحميل خريطة تحليل السطح والأقمار الصناعية...
+                        </div>
+                      }
+                    >
+                      <RoofSolarMapAnalyzer
+                        input={input}
+                        result={result}
+                        onChangeInput={onChangeInput}
+                        embedded
+                        onOpenShadingSimulator={() => selectResultTab('shading_sim')}
+                      />
+                    </Suspense>
+                    {renderConversionBar()}
+                  </motion.div>
+                )}
 
-            {/* TAB 4: Interactive Sun-Path & Roof Obstacles Shadow Simulator */}
-            {activeTab === 'shading_sim' && (
-              <div className="space-y-5">
-                <Suspense
-                  fallback={
-                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
-                      جاري تحميل محاكي الظلال ومسار الشمس...
-                    </div>
-                  }
-                >
-                  <RoofShadingSimulator
-                    input={input}
-                    result={result}
-                    onChangeInput={onChangeInput}
-                  />
-                </Suspense>
-                {renderConversionBar()}
-              </div>
-            )}
+                {/* TAB 4: Interactive Sun-Path & Roof Obstacles Shadow Simulator */}
+                {activeTab === 'shading_sim' && (
+                  <motion.div
+                    key="shading_sim"
+                    id="calc-tabpanel-shading_sim"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-shading_sim"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                          جاري تحميل محاكي الظلال ومسار الشمس...
+                        </div>
+                      }
+                    >
+                      <RoofShadingSimulator
+                        input={input}
+                        result={result}
+                        onChangeInput={onChangeInput}
+                      />
+                    </Suspense>
+                    {renderConversionBar()}
+                  </motion.div>
+                )}
 
-            {/* TAB 5: Governorate & Climate Periodic Maintenance Schedule */}
-            {activeTab === 'maintenance' && (
-              <div className="space-y-5">
-                <Suspense
-                  fallback={
-                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
-                      جاري توليد جدول الصيانة الدوري المخصص للمحافظة...
-                    </div>
-                  }
-                >
-                  <SolarMaintenanceSchedule input={input} result={result} />
-                </Suspense>
-                {renderConversionBar()}
-              </div>
-            )}
+                {/* TAB 5: Governorate & Climate Periodic Maintenance Schedule */}
+                {activeTab === 'maintenance' && (
+                  <motion.div
+                    key="maintenance"
+                    id="calc-tabpanel-maintenance"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-maintenance"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                          جاري توليد جدول الصيانة الدوري المخصص للمحافظة...
+                        </div>
+                      }
+                    >
+                      <SolarMaintenanceSchedule input={input} result={result} />
+                    </Suspense>
+                    {renderConversionBar()}
+                  </motion.div>
+                )}
 
-            {/* TAB 6: Balance of System (BOS) Components & Jordan Market Specs */}
-            {activeTab === 'bos' && (
-              <div className="space-y-5">
-                <Suspense
-                  fallback={
-                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
-                      جاري تحميل دليل مكونات النظام التكميلية...
-                    </div>
-                  }
-                >
-                  <SolarBosComponentsGuide input={input} result={result} compact />
-                </Suspense>
-                {renderConversionBar()}
-              </div>
-            )}
+                {/* TAB 6: Balance of System (BOS) Components & Jordan Market Specs */}
+                {activeTab === 'bos' && (
+                  <motion.div
+                    key="bos"
+                    id="calc-tabpanel-bos"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-bos"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                          جاري تحميل دليل مكونات النظام التكميلية...
+                        </div>
+                      }
+                    >
+                      <SolarBosComponentsGuide input={input} result={result} compact />
+                    </Suspense>
+                    {renderConversionBar()}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
             {/* Collapsible Inline A4 PDF Report Preview (Engineer Analytics Mode) or Quick Switch Card (Simple Visitor Mode) */}
             {calcMode === 'engineer' ? (
@@ -3307,7 +3493,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 </button>
               </div>
             )}
-          </div>
+            </div>
+          </MotionConfig>
         </div>
       </div>
     </section>

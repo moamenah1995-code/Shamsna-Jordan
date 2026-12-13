@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowDownLeft, CheckCircle2, RotateCcw, Sun, Wrench } from 'lucide-react';
-import heroJordanSolarImg from '../assets/images/hero_jordan_solar_1795740565162.jpg';
+import heroJordanSolarImg from '../assets/images/hero_jordan_solar_1795740565162.webp';
 import type { SeoPageConfig } from '../data/seoPages';
 import { BrandLogo } from './BrandLogo';
 
