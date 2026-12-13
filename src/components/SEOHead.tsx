@@ -1,4 +1,8 @@
 import React, { useEffect } from 'react';
+import {
+  normalizeSitePath,
+  resolveClientCanonicalOrigin,
+} from '../data/siteSeoConfig';
 
 export interface SEOHeadFaqItem {
   question: string;
@@ -57,12 +61,10 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   useEffect(() => {
     document.title = title;
 
-    const origin = window.location.origin;
-    const normalizedPath = canonicalPath
-      ? canonicalPath.startsWith('/')
-        ? canonicalPath
-        : `/${canonicalPath}`
-      : window.location.pathname || '/';
+    const origin = resolveClientCanonicalOrigin();
+    const normalizedPath = normalizeSitePath(
+      canonicalPath || window.location.pathname || '/'
+    );
     const canonicalHref = `${origin}${normalizedPath}`;
 
     upsertMeta('name', 'description', description);

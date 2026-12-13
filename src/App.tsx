@@ -34,6 +34,7 @@ import {
   GOVERNORATE_SEO_PAGES,
   findSeoPageByPath,
 } from './data/seoPages';
+import { findStaticSeoPageByPath, normalizeSitePath } from './data/siteSeoConfig';
 import { CalculatorInput, calculateSolarFeasibility } from './utils/calculatorEngine';
 
 const DetailedSolarReport = lazy(() =>
@@ -185,14 +186,22 @@ const ServiceSectionLegacyRedirect: React.FC = () => {
 function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
+  const normalizedPathname = useMemo(
+    () => normalizeSitePath(location.pathname),
+    [location.pathname]
+  );
+  const normalizedLocation = useMemo(
+    () => ({ ...location, pathname: normalizedPathname }),
+    [location, normalizedPathname]
+  );
 
   const activeSeoPage = useMemo(
-    () => findSeoPageByPath(location.pathname),
-    [location.pathname]
+    () => findSeoPageByPath(normalizedPathname),
+    [normalizedPathname]
   );
 
   const [input, setInput] = useState<CalculatorInput>(() => {
-    const initialSeo = findSeoPageByPath(location.pathname);
+    const initialSeo = findSeoPageByPath(normalizedPathname);
     return initialSeo
       ? { ...DEFAULT_CALCULATOR_INPUT, ...initialSeo.presetInput }
       : DEFAULT_CALCULATOR_INPUT;
@@ -242,26 +251,26 @@ function AppContent() {
     }
   }, [location.hash, location.pathname]);
 
-  const isHomeRoute = location.pathname === '/';
-  const isSectionsRoute = location.pathname === '/sections';
+  const isHomeRoute = normalizedPathname === '/';
+  const isSectionsRoute = normalizedPathname === '/sections';
   const isInstallGuideRoute =
-    location.pathname === '/install-guide' || location.pathname === '/installation';
-  const isEquipmentRoute = location.pathname === '/equipment';
-  const isQuoteRoute = location.pathname === '/quote';
-  const isAboutRoute = location.pathname === '/about' || location.pathname === '/contact';
-  const isServicesDirectoryRoute = location.pathname === '/services';
-  const cleanSegment = location.pathname.replace(/^\/+|\/+$/g, '');
-  const activeServiceId = location.pathname.startsWith('/services/')
-    ? findSiteServiceById(location.pathname.replace('/services/', '').split('/')[0])?.id ?? null
+    normalizedPathname === '/install-guide' || normalizedPathname === '/installation';
+  const isEquipmentRoute = normalizedPathname === '/equipment';
+  const isQuoteRoute = normalizedPathname === '/quote';
+  const isAboutRoute = normalizedPathname === '/about' || normalizedPathname === '/contact';
+  const isServicesDirectoryRoute = normalizedPathname === '/services';
+  const cleanSegment = normalizedPathname.replace(/^\/+|\/+$/g, '');
+  const activeServiceId = normalizedPathname.startsWith('/services/')
+    ? findSiteServiceById(normalizedPathname.replace('/services/', '').split('/')[0])?.id ?? null
     : isEquipmentRoute
       ? 'bos-components'
       : findSiteServiceById(cleanSegment)?.id ?? null;
 
   const isEngineerRoute =
-    location.pathname === '/engineer' || activeServiceId === 'engineer';
+    normalizedPathname === '/engineer' || activeServiceId === 'engineer';
   const isProCalculatorRoute =
-    location.pathname === '/pro-calculator' || activeServiceId === 'pro-calculator';
-  const isCityLandingRoute = location.pathname.startsWith('/solar/');
+    normalizedPathname === '/pro-calculator' || activeServiceId === 'pro-calculator';
+  const isCityLandingRoute = normalizedPathname.startsWith('/solar/');
 
   const isMatchedCostOrGovAlias =
     !cleanSegment.includes('/') &&
@@ -280,65 +289,75 @@ function AppContent() {
     Boolean(activeSeoPage) ||
     isCityLandingRoute ||
     isMatchedCostOrGovAlias ||
-    location.pathname.startsWith('/services/');
+    normalizedPathname.startsWith('/services/');
 
   const activeServiceMeta = activeServiceId ? findSiteServiceById(activeServiceId) : null;
+  const staticRouteSeoMeta = useMemo(
+    () => findStaticSeoPageByPath(normalizedPathname),
+    [normalizedPathname]
+  );
 
-  const headTitle = activeServiceMeta
-    ? `${activeServiceMeta.titleAr} | شمسنا الأردن`
-    : isInstallGuideRoute
-      ? 'تركيب النظام — المرشد الهندسي المباشر | شمسنا الأردن'
-      : isSectionsRoute
-        ? 'أقسام الموقع | شمسنا الأردن'
-        : isQuoteRoute
-          ? 'طلب عروض أسعار | شمسنا الأردن'
-          : isAboutRoute
-            ? 'من نحن واتصل بنا | شمسنا الأردن'
-            : isServicesDirectoryRoute
-            ? 'خدمات الموقع | شمسنا الأردن'
-            : isProCalculatorRoute
-              ? 'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية | شمسنا الأردن'
-              : isEngineerRoute
-                ? 'نظام المهندس الشمسي المتكامل في الأردن | شمسنا الأردن'
-                : activeSeoPage
-                  ? activeSeoPage.metaTitle
-                  : DEFAULT_SEO_META.metaTitle;
-
-  const headDescription = activeServiceMeta
-    ? activeServiceMeta.summaryAr
-    : isInstallGuideRoute
-      ? 'المرشد المباشر لتركيب أنظمة الطاقة الشمسية في الأردن: اختيار نوع النظام، الحساب من الفاتورة أو الاستهلاك، الموقع والبلدية وشركة الكهرباء والسخان الشمسي، خرائط جوجل والظلال، ومواصفات وأسعار كل قطعة.'
-      : isSectionsRoute
-        ? 'أقسام موقع شمسنا الأردن: تركيب النظام، خدمات الموقع، الحاسبة الشمسية، نظام المهندس، أخبار المهندس، وطلب عروض أسعار.'
-        : isQuoteRoute
-          ? 'اطلب 3 عروض أسعار مجانية لنظام الطاقة الشمسية الخاص بك من شركات تركيب معتمدة في محافظتك.'
-          : isServicesDirectoryRoute
-            ? 'اختر الخدمة المطلوبة في منصة شمسنا الأردن: الحاسبة الفورية وتقويم الصيانة، نظام المهندس، الحاسبة المتطورة، مكونات النظام، التقارير، شركات التوزيع، الأخبار، الأسئلة الشائعة، والمنهجية.'
-            : isProCalculatorRoute
-              ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
-              : isEngineerRoute
-                ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
-                : activeSeoPage
-                  ? activeSeoPage.metaDescription
-                  : DEFAULT_SEO_META.metaDescription;
-
-  const headCanonicalPath = isEquipmentRoute
-    ? '/equipment'
-    : activeServiceId
-      ? `/${activeServiceId}`
+  const headTitle = staticRouteSeoMeta
+    ? staticRouteSeoMeta.title
+    : activeServiceMeta
+      ? `${activeServiceMeta.titleAr} | شمسنا الأردن`
       : isInstallGuideRoute
-        ? '/installation'
+        ? 'تركيب النظام — المرشد الهندسي المباشر | شمسنا الأردن'
         : isSectionsRoute
-          ? '/sections'
+          ? 'أقسام الموقع | شمسنا الأردن'
           : isQuoteRoute
-            ? '/quote'
+            ? 'طلب عروض أسعار | شمسنا الأردن'
             : isAboutRoute
-              ? '/about'
+              ? 'من نحن واتصل بنا | شمسنا الأردن'
               : isServicesDirectoryRoute
-                ? '/services'
-                : activeSeoPage
-                  ? activeSeoPage.path
-                  : '/';
+                ? 'خدمات الموقع | شمسنا الأردن'
+                : isProCalculatorRoute
+                  ? 'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية | شمسنا الأردن'
+                  : isEngineerRoute
+                    ? 'نظام المهندس الشمسي المتكامل في الأردن | شمسنا الأردن'
+                    : activeSeoPage
+                      ? activeSeoPage.metaTitle
+                      : DEFAULT_SEO_META.metaTitle;
+
+  const headDescription = staticRouteSeoMeta
+    ? staticRouteSeoMeta.description
+    : activeServiceMeta
+      ? activeServiceMeta.summaryAr
+      : isInstallGuideRoute
+        ? 'المرشد المباشر لتركيب أنظمة الطاقة الشمسية في الأردن: اختيار نوع النظام، الحساب من الفاتورة أو الاستهلاك، الموقع والبلدية وشركة الكهرباء والسخان الشمسي، خرائط جوجل والظلال، ومواصفات وأسعار كل قطعة.'
+        : isSectionsRoute
+          ? 'أقسام موقع شمسنا الأردن: تركيب النظام، خدمات الموقع، الحاسبة الشمسية، نظام المهندس، أخبار المهندس، وطلب عروض أسعار.'
+          : isQuoteRoute
+            ? 'اطلب 3 عروض أسعار مجانية لنظام الطاقة الشمسية الخاص بك من شركات تركيب معتمدة في محافظتك.'
+            : isServicesDirectoryRoute
+              ? 'اختر الخدمة المطلوبة في منصة شمسنا الأردن: الحاسبة الفورية وتقويم الصيانة، نظام المهندس، الحاسبة المتطورة، مكونات النظام، التقارير، شركات التوزيع، الأخبار، الأسئلة الشائعة، والمنهجية.'
+              : isProCalculatorRoute
+                ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
+                : isEngineerRoute
+                  ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
+                  : activeSeoPage
+                    ? activeSeoPage.metaDescription
+                    : DEFAULT_SEO_META.metaDescription;
+
+  const headCanonicalPath = staticRouteSeoMeta
+    ? staticRouteSeoMeta.canonicalPath
+    : isEquipmentRoute
+      ? '/equipment'
+      : activeServiceId
+        ? `/${activeServiceId}`
+        : isInstallGuideRoute
+          ? '/installation'
+          : isSectionsRoute
+            ? '/sections'
+            : isQuoteRoute
+              ? '/quote'
+              : isAboutRoute
+                ? '/about'
+                : isServicesDirectoryRoute
+                  ? '/services'
+                  : activeSeoPage
+                    ? activeSeoPage.path
+                    : '/';
 
   const headFaqs = useMemo(
     () =>
@@ -469,14 +488,14 @@ function AppContent() {
           onNavigateInstallGuide={handleNavigateInstallGuide}
           onNavigateServices={handleNavigateServices}
           onNavigateServiceSection={handleNavigateServiceSection}
-          currentPath={location.pathname}
+          currentPath={normalizedPathname}
           currentSearch={location.search}
           activeServiceId={activeServiceId}
           isEngineerRoute={isEngineerRoute}
         />
 
         <main className="flex-1">
-          <Routes>
+          <Routes location={normalizedLocation}>
             <Route
               path="/"
               element={

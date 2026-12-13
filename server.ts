@@ -6,6 +6,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import {
+  CANONICAL_SITE_ORIGIN,
+  STATIC_SITE_PAGES,
+  findStaticSeoPageByPath,
+  normalizeSitePath,
+} from './src/data/siteSeoConfig';
 
 dotenv.config();
 
@@ -101,123 +107,23 @@ async function fetchSiteWeatherSnapshot(
 }
 
 // SEO metadata registry for server-side head injection on root & sub-routes
-const PUBLIC_FALLBACK_URL =
-  'https://ais-pre-aom2gdmefac3hjgotkf74p-1021427982661.europe-west2.run.app';
+const PUBLIC_FALLBACK_URL = CANONICAL_SITE_ORIGIN;
 
 const SEO_META_BY_PATH: Record<
   string,
-  { title: string; description: string; canonicalPath: string }
-> = {
-  '/': {
-    title: 'شمسنا الأردن | حاسبة الطاقة الشمسية وتكلفة التركيب وصافي الفوترة',
-    description:
-      'حاسبة الطاقة الشمسية في الأردن للمنازل والمصانع: احسب تكلفة التركيب بالدينار، أسعار الألواح والبطاريات، نظام صافي الفوترة، وفترة الاسترداد لدى JEPCO وIDECO وEDCO.',
-    canonicalPath: '/',
-  },
-  ...Object.fromEntries(
-    JORDAN_GOV_CENTROIDS.flatMap((g) => {
-      const entry = {
-        title: `حاسبة وتكلفة الطاقة الشمسية في ${g.nameAr} (2026) | شمسنا الأردن`,
-        description: `احسب حجم وتكلفة منظومة الطاقة الشمسية في ${g.nameAr} وفق إشعاع ${g.psh} ساعة ذروة وشرائح تعرفة ${g.utilityId} ونظام صافي الفوترة.`,
-        canonicalPath: `/solar/${g.id}`,
-      };
-      return [
-        [`/${g.id}`, entry],
-        [`/solar/${g.id}`, entry],
-      ];
-    })
-  ),
-  '/cost-3kw-jordan': {
-    title: 'تكلفة نظام طاقة شمسية 3 كيلوواط في الأردن 2026 | شمسنا الأردن',
-    description:
-      'سعر منظومة طاقة شمسية 3–3.6 كيلوواط في الأردن، عدد الألواح (610W)، المساحة المطلوبة، وفترة الاسترداد على عداد 1 فاز وفق نظام صافي الفوترة.',
-    canonicalPath: '/cost-3kw-jordan',
-  },
-  '/cost-5kw-jordan': {
-    title: 'تكلفة نظام طاقة شمسية 5 كيلوواط في الأردن 2026 | شمسنا الأردن',
-    description:
-      'كم سعر نظام طاقة شمسية 5 كيلوواط في الأردن؟ احسب عدد الألواح، تكلفة الإنفرتر، التوفير الشهري في صافي الفوترة، ومتطلبات 1 فاز مقابل 3 فاز.',
-    canonicalPath: '/cost-5kw-jordan',
-  },
-  '/cost-10kw-jordan': {
-    title: 'تكلفة نظام طاقة شمسية 10 كيلوواط في الأردن (3 فاز / هجين) | شمسنا الأردن',
-    description:
-      'حساب تكلفة منظومة طاقة شمسية 10 كيلوواط في الأردن للمنازل الكبيرة والمنشآت التجارية، متطلبات عداد 3 فاز، وخيار البطاريات الهجينة LiFePO4.',
-    canonicalPath: '/cost-10kw-jordan',
-  },
-  '/calculator': {
-    title: 'الحاسبة الشمسية الفورية في الأردن (kWh & قراءة الفاتورة) | شمسنا الأردن',
-    description:
-      'احسب حجم منظومة الطاقة الشمسية وتكلفتها الدقيقة بالدينار وفترة الاسترداد المخصومة حسب الاستهلاك الفعلي kWh وتعرفة JEPCO وIDECO وEDCO.',
-    canonicalPath: '/calculator',
-  },
-  '/equipment': {
-    title: 'دليل المعدات والقطع القياسية للطاقة الشمسية في الأردن | شمسنا الأردن',
-    description:
-      'معايير اختيار الألواح Tier-1، العواكس IP65 المعتمدة، مقاطع الكوابل 6mm² و10mm²، قواطع الحماية SPD/DC/AC، ونظام التأريض القياسي في الأردن.',
-    canonicalPath: '/equipment',
-  },
-  '/bos-components': {
-    title: 'مكونات المنظومة وقطع الحماية (BOS) في الأردن | شمسنا الأردن',
-    description:
-      'دليل المكونات الأساسية للمنظومة الشمسية: الألواح، العواكس، الكوابل، القواطع، التأريض، والأسعار المتدرجة حسب السعة.',
-    canonicalPath: '/equipment',
-  },
-  '/installation': {
-    title: 'دليل تركيب الطاقة الشمسية والتراخيص والسلامة في الأردن | شمسنا الأردن',
-    description:
-      'خطوات تركيب الأنظمة الشمسية، الوثائق المطلوبة لدى JEPCO وIDECO وEDCO، وفحص الكفاءة والظلال والربط ثنائي الاتجاه.',
-    canonicalPath: '/installation',
-  },
-  '/install-guide': {
-    title: 'المرشد المباشر لتركيب الطاقة الشمسية في الأردن | شمسنا الأردن',
-    description:
-      'خطوات عملية لتركيب الأنظمة الشمسية في الأردن من التقييم الأولي حتى العداد الثنائي.',
-    canonicalPath: '/installation',
-  },
-  '/battery-calculator': {
-    title: 'حاسبة بطاريات الليثيوم LiFePO4 للأنظمة الهجينة والمستقلة | شمسنا الأردن',
-    description:
-      'احسب سعة بطاريات الليثيوم بالكيلوواط ساعة (kWh) وعدد الوحدات لنظام Hybrid أو Off-Grid مع عمق التفريغ DoD وساعات الاستقلالية.',
-    canonicalPath: '/battery-calculator',
-  },
-  '/tilt-optimizer': {
-    title: 'حاسبة زاوية الميل المثلى (Tilt & Azimuth) لمحافظات الأردن | شمسنا الأردن',
-    description:
-      'أداة تفاعلية لحساب زاوية الميل المثالية شهرياً وموسمياً وسنوياً لجميع محافظات الأردن لتعظيم الإنتاج الشمسي.',
-    canonicalPath: '/tilt-optimizer',
-  },
-  '/methodology': {
-    title: 'المنهجية الهندسية ومعادلات PVGIS والأسعار المتدرجة | شمسنا الأردن',
-    description:
-      'توثيق المعادلات الهندسية، نموذج الخسائر الحرارية والغبار، التدفقات النقدية لـ 25 سنة، ودليل الأسعار المتدرجة في الأردن.',
-    canonicalPath: '/methodology',
-  },
-  '/about': {
-    title: 'من نحن والإشراف الهندسي والاتصال | شمسنا الأردن',
-    description:
-      'تعرف على الإشراف الهندسي لمنصة شمسنا الأردن بقيادة م. مؤمنة أحمد العليمات، بيانات التواصل، ومعايير الدقة والشفافية.',
-    canonicalPath: '/about',
-  },
-  '/services': {
-    title: 'خدمات وأدوات منصة شمسنا الأردن | شمسنا الأردن',
-    description:
-      'دليل أدوات الزوار والمهندسين: الحاسبات، محاكي الظلال ثلاثي الأبعاد، حاسبة البطاريات، زاوية الميل المثلى، ودليل التراخيص.',
-    canonicalPath: '/services',
-  },
-  '/engineer': {
-    title: 'نظام المهندس المختص لتصميم وتركيب الطاقة الشمسية في الأردن | شمسنا الأردن',
-    description:
-      'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.',
-    canonicalPath: '/engineer',
-  },
-  '/pro-calculator': {
-    title: 'الحاسبة الحسابية والهندسية المستقلة للطاقة الشمسية | شمسنا الأردن',
-    description:
-      'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.',
-    canonicalPath: '/pro-calculator',
-  },
-};
+  { title: string; description: string; canonicalPath: string; noIndex?: boolean }
+> = Object.fromEntries(
+  STATIC_SITE_PAGES.flatMap((page) => {
+    const entry = {
+      title: page.title,
+      description: page.description,
+      canonicalPath: page.canonicalPath,
+      noIndex: page.noIndex,
+    };
+    const keys = [page.canonicalPath, ...(page.aliases ?? [])];
+    return keys.map((k) => [k, entry]);
+  })
+);
 
 function escapeHtmlAttr(str: string): string {
   return str
@@ -229,8 +135,18 @@ function escapeHtmlAttr(str: string): string {
 
 function injectSeoMetaIntoHtml(html: string, reqPath: string, origin = ''): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  const cleanPath = reqPath.split('?')[0].replace(/\/+$/, '') || '/';
-  const meta = SEO_META_BY_PATH[cleanPath] ?? SEO_META_BY_PATH['/'];
+  const cleanPath = normalizeSitePath(reqPath);
+  const matched = findStaticSeoPageByPath(cleanPath);
+  const meta =
+    SEO_META_BY_PATH[cleanPath] ??
+    (matched
+      ? {
+          title: matched.title,
+          description: matched.description,
+          canonicalPath: matched.canonicalPath,
+          noIndex: matched.noIndex,
+        }
+      : SEO_META_BY_PATH['/']);
 
   const safeTitle = escapeHtmlAttr(meta.title);
   const safeDesc = escapeHtmlAttr(meta.description);
@@ -248,6 +164,10 @@ function injectSeoMetaIntoHtml(html: string, reqPath: string, origin = ''): stri
     .replace(
       /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="robots" content="${meta.noIndex ? 'noindex, nofollow' : 'index, follow'}" />`
     )
     .replace(
       /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
@@ -1688,10 +1608,13 @@ async function startServer() {
 
   const resolveOrigin = (req: express.Request) => {
     const envUrl = process.env.APP_URL?.replace(/\/+$/, '');
-    if (envUrl) return envUrl;
+    if (envUrl && !envUrl.includes('run.app')) return envUrl;
     const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
     const host = req.get('host');
-    return host ? `${proto}://${host}` : PUBLIC_FALLBACK_URL;
+    if (host && (host.startsWith('localhost') || host.startsWith('127.0.0.1'))) {
+      return `${proto}://${host}`;
+    }
+    return PUBLIC_FALLBACK_URL;
   };
 
   // Programmatic SEO sitemap.xml & robots.txt
@@ -1699,28 +1622,9 @@ async function startServer() {
     const baseUrl = resolveOrigin(req);
     const today = new Date().toISOString().split('T')[0];
 
-    const canonicalPaths = [
-      '/',
-      '/calculator',
-      '/pro-calculator',
-      '/engineer',
-      '/equipment',
-      '/installation',
-      '/battery-calculator',
-      '/tilt-optimizer',
-      '/methodology',
-      '/about',
-      '/services',
-      ...JORDAN_GOV_CENTROIDS.map((g) => `/solar/${g.id}`),
-      '/cost-3kw-jordan',
-      '/cost-5kw-jordan',
-      '/cost-10kw-jordan',
-    ];
-
-    const urlNodes = canonicalPaths
-      .map((p) => {
-        const priority = p === '/' ? '1.0' : p.startsWith('/cost-') ? '0.8' : '0.9';
-        return `  <url>\n    <loc>${escapeHtmlAttr(`${baseUrl}${p}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+    const urlNodes = STATIC_SITE_PAGES.filter((p) => p.includeInSitemap !== false)
+      .map((page) => {
+        return `  <url>\n    <loc>${escapeHtmlAttr(`${baseUrl}${page.canonicalPath}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n  </url>`;
       })
       .join('\n');
 
@@ -1736,7 +1640,7 @@ async function startServer() {
 
   app.get('/robots.txt', (req, res) => {
     const baseUrl = resolveOrigin(req);
-    const txt = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
+    const txt = `User-agent: *\nAllow: /\n\nSitemap: ${baseUrl}/sitemap.xml\n`;
     res
       .status(200)
       .set({
@@ -1754,7 +1658,7 @@ async function startServer() {
 
     // Inject route-specific SEO tags for indexable SPA routes before falling back to Vite
     app.get('*', async (req, res, next) => {
-      const cleanPath = req.path.replace(/\/+$/, '') || '/';
+      const cleanPath = normalizeSitePath(req.path);
       if (!SEO_META_BY_PATH[cleanPath]) {
         return next();
       }

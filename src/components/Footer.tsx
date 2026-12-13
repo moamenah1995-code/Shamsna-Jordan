@@ -327,6 +327,20 @@ export const Footer: React.FC<FooterProps> = ({
                   خطوات التركيب (4 مراحل)
                 </Link>
                 <Link
+                  to="/faq"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('faq');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  الأسئلة الشائعة
+                </Link>
+                <Link
                   to="/services?track=visitor"
                   onClick={(e) => {
                     if (onNavigateServices) {
