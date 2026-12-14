@@ -17,7 +17,12 @@ import type {
   ShadingSimulationUserState,
 } from '../../utils/solarShadingSimulation';
 import {
+  DynamicEngineeringRecommendation,
+  HouseholdConsumptionPatternId,
+  PeakConsumptionPeriodId,
+  buildDynamicPatternRecommendation,
   evaluateUtilityCompliance,
+  resolveEffectivePatternDaytimePct,
   type UtilityComplianceEvaluation,
 } from '../../data/jordanSolarData';
 import {
@@ -56,6 +61,8 @@ export interface StandaloneCalculatorInput {
   shadingSimConfig?: ShadingSimulationUserState;
   daytimeHeaterOrPump?: boolean;
   waterHeaterType?: 'solar_heater' | 'electric_heater';
+  householdPattern?: HouseholdConsumptionPatternId;
+  peakConsumptionPeriod?: PeakConsumptionPeriodId;
 }
 
 export interface StandaloneCashFlowRow {
@@ -101,6 +108,11 @@ export interface StandaloneCalculationResult {
   batteryUsableKwh: number;
   backupAutonomyHours: number;
   selfSufficiencyPct: number;
+  householdPattern: HouseholdConsumptionPatternId;
+  peakConsumptionPeriod?: PeakConsumptionPeriodId;
+  monthlyDaytimeDirectKwh: number;
+  monthlyNighttimeOrGridKwh: number;
+  dynamicEngineeringRecommendation: DynamicEngineeringRecommendation;
   baseRateMinPerKwp: number;
   baseRateMaxPerKwp: number;
   gridConnectionFeeJod: number;
@@ -568,9 +580,46 @@ export function calculateStandaloneSolarFeasibility(
   );
   const annualConsumptionKwh = monthlyKwh * 12;
 
-  let selfSufficiencyPct = Math.max(15, Math.min(95, finiteOr(input.selfConsumptionPct, 25)));
+  const resolvedHouseholdPattern: HouseholdConsumptionPatternId =
+    input.householdPattern ??
+    (input.selfConsumptionPct >= 76
+      ? 'empty_night'
+      : input.selfConsumptionPct >= 58
+        ? 'active_day'
+        : input.selfConsumptionPct >= 40
+          ? 'balanced_high'
+          : input.selfConsumptionPct <= 20
+            ? 'night_heavy'
+            : 'empty_day');
+  const patternEffectiveDayPct = resolveEffectivePatternDaytimePct(
+    resolvedHouseholdPattern,
+    input.peakConsumptionPeriod
+  );
+
+  let selfSufficiencyPct = Math.max(
+    15,
+    Math.min(
+      95,
+      finiteOr(
+        input.selfConsumptionPct,
+        input.householdPattern || input.peakConsumptionPeriod ? patternEffectiveDayPct : 25
+      )
+    )
+  );
+  const directPatternPct =
+    input.architecture === 'off_grid'
+      ? 100
+      : input.householdPattern || input.peakConsumptionPeriod
+        ? patternEffectiveDayPct
+        : selfSufficiencyPct;
+  const monthlyDaytimeDirectKwh = Math.round(monthlyKwh * (directPatternPct / 100));
+  const monthlyNighttimeOrGridKwh = Math.max(0, monthlyKwh - monthlyDaytimeDirectKwh);
+
   if (input.architecture === 'hybrid') {
-    const baseDirectKwh = annualGenerationKwh * (selfSufficiencyPct / 100);
+    const baseDirectKwh = Math.min(
+      annualGenerationKwh,
+      annualConsumptionKwh * (directPatternPct / 100)
+    );
     const daytimeSurplusKwh = Math.max(0, annualGenerationKwh - baseDirectKwh);
     const annualStorageKwh = Math.min(daytimeSurplusKwh, batteryUsableKwh * 320);
     const totalSelf = Math.min(annualConsumptionKwh, baseDirectKwh + annualStorageKwh);
@@ -585,7 +634,13 @@ export function calculateStandaloneSolarFeasibility(
   const selfConsumedKwh =
     input.architecture === 'off_grid'
       ? annualConsumptionKwh
-      : Math.min(annualConsumptionKwh, Math.round(annualGenerationKwh * (selfSufficiencyPct / 100)));
+      : input.architecture === 'hybrid'
+        ? Math.min(annualConsumptionKwh, Math.round(annualGenerationKwh * (selfSufficiencyPct / 100)))
+        : Math.min(
+            annualConsumptionKwh,
+            annualGenerationKwh,
+            Math.round(annualConsumptionKwh * (directPatternPct / 100))
+          );
 
   const exportedKwh =
     input.architecture === 'off_grid'
@@ -778,6 +833,18 @@ export function calculateStandaloneSolarFeasibility(
     batteryUsableKwh,
     backupAutonomyHours,
     selfSufficiencyPct,
+    householdPattern: resolvedHouseholdPattern,
+    peakConsumptionPeriod: input.peakConsumptionPeriod,
+    monthlyDaytimeDirectKwh,
+    monthlyNighttimeOrGridKwh,
+    dynamicEngineeringRecommendation: buildDynamicPatternRecommendation({
+      patternId: resolvedHouseholdPattern,
+      peakPeriodId: input.peakConsumptionPeriod,
+      daytimePct: directPatternPct,
+      directKwh: monthlyDaytimeDirectKwh,
+      nightKwh: monthlyNighttimeOrGridKwh,
+      systemArchitecture: input.architecture,
+    }),
     baseRateMinPerKwp,
     baseRateMaxPerKwp,
     gridConnectionFeeJod,

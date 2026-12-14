@@ -942,10 +942,17 @@ async function startServer() {
     }
   });
 
+  type KnowledgeHubCategory =
+    | 'global_tech'
+    | 'local_guide'
+    | 'efficiency_maintenance'
+    | 'regulations_finance';
+
   // Daily Google AI Grounded Solar News (Jordan + Global Science Discoveries)
   interface SolarNewsItem {
     id: string;
     category: 'jordan' | 'global_science';
+    hubCategory?: KnowledgeHubCategory;
     subLabelAr: string;
     titleAr: string;
     summaryAr: string;
@@ -1018,54 +1025,58 @@ async function startServer() {
       {
         id: 'ref-jordan-emrc-net-billing',
         category: 'jordan',
-        subLabelAr: 'الأردن · تشريعات صافي الفوترة',
-        titleAr: 'ضوابط صافي الفوترة وتعظيم الاستهلاك النهاري المباشر في الشبكات الأردنية',
+        hubCategory: 'regulations_finance',
+        subLabelAr: 'تشريعات وإجراءات الأردن · EMRC',
+        titleAr: 'تحديثات هيئة تنظيم الطاقة (EMRC) وشركات التوزيع لأنظمة الحماية و"صافي الفوترة"',
         summaryAr:
-          'تؤكد تعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) على أهمية مطابقة حجم المنظومة الشمسية للاستهلاك الفعلي مع احتساب تعرفة التصدير للشبكة مقابل توفير الشريحة عند الاستهلاك النهاري المباشر.',
+          'تعميم مشترك بين EMRC وشركات التوزيع (JEPCO وIDECO وEDCO) يشدد على إلزامية اختبار فصل الجزيرة (Anti-Islanding) وتركيب مانعات صواعق Type 2 (DC/AC) وتسريع تركيب العدادات الذكية ثنائية الاتجاه.',
         engineeringImpactAr:
-          'رفع الاستهلاك الذاتي نهاراً أو دمج بطاريات الليثيوم يحسن العائد المالي ويقلص فترة الاسترداد مقارنة بالاعتماد الكلي على التصدير.',
+          'تأكد قبل التوقيع من وجود بند تأمين موافقة الربط، ومانعات الصواعق Type 2، وتصميم السعة بدقة لأن فائض صافي الفوترة يُسوّى سنوياً ولا يُرحّل نقدياً.',
         publishedDate: dateAmman,
-        keyMetric: 'DC/AC ≤ 1.20',
+        keyMetric: 'Type 2 SPD + Anti-Islanding',
         sourceTitle: 'هيئة تنظيم قطاع الطاقة والمعادن (EMRC)',
         sourceUrl: 'https://emrc.gov.jo',
       },
       {
-        id: 'ref-jordan-memr-grid-storage',
+        id: 'ref-jordan-agrivoltaics-valley',
         category: 'jordan',
-        subLabelAr: 'الأردن · الشبكة والتخزين',
-        titleAr: 'توسع مشاريع تخزين الطاقة والشبكات الذكية لدعم حصة الطاقة المتجددة في الأردن',
+        hubCategory: 'local_guide',
+        subLabelAr: 'مشاريع محلية · غور الأردن',
+        titleAr: 'توسع مشاريع "الزراعة الشمسية" (Agrivoltaics) في غور الأردن بدعم التمويل الأخضر',
         summaryAr:
-          'تعمل وزارة الطاقة والثروة المعدنية وشركات التوزيع (JEPCO وIDECO وEDCO) على تحديث قدرات التحويل وتبنّي حلول التخزين بالبطاريات لاستيعاب ذروة التوليد الشمسي ظهراً دون اختناقات في الشبكة.',
+          'تتجه مزارع غور الأردن لتركيب ألواح مرتفعة (3–4 أمتار) بتباعد مدروس فوق المحاصيل لتمرير الضوء المشتت، ما يخفض تبخر مياه التربة بنحو 30% ويحمي المزروعات.',
         engineeringImpactAr:
-          'يُفضّل التحقق من سعة المحول المغذي في الحي قبل التوسع لأنظمة 3 فاز، والاعتماد على عواكس ذكية تدعم تحديد التصدير Zero Export عند الحاجة.',
+          'يوفر التبريد النباتي أسفل الألواح زيادة في كفاءة التوليد بين 2% و4%، ويتطلب دراسة هندسية متكاملة لارتفاع الهياكل وزاوية الميل ونوع المحصول.',
         publishedDate: dateAmman,
-        keyMetric: '3 شركات توزيع',
+        keyMetric: '-30% تبخر مياه',
         sourceTitle: 'وزارة الطاقة والثروة المعدنية الأردنية (MEMR)',
         sourceUrl: 'https://www.memr.gov.jo',
       },
       {
-        id: 'ref-jordan-utility-phase-rules',
+        id: 'ref-jordan-market-hybrid-lfp',
         category: 'jordan',
-        subLabelAr: 'الأردن · مواصفات الربط',
-        titleAr: 'معايير تحميل عاكس 5 كيلوواط (1 فاز) والتحويل إلى 3 فاز لدى JEPCO وIDECO وEDCO',
+        hubCategory: 'regulations_finance',
+        subLabelAr: 'اقتصاديات السوق · الأردن',
+        titleAr: 'استقرار أسعار ألواح Tier-1 N-Type وتنامي الطلب السكني على التخزين الهجين (LFP)',
         summaryAr:
-          'تسمح الممارسات الهندسية المعتمدة بتركيب مصفوفة ألواح تصل حتى 6.0 kWp على عاكس 5 kW أحادي الطور، بينما يتطلب تجاوز هذا السقف ترقية الاشتراك إلى 3 فاز لتحقيق توازن الأحمال.',
+          'تقترب أسعار ألواح N-Type TOPCon في السوق الأردني من أسعار PERC، بالتزامن مع إقبال المنازل على أنظمة هجينة مزودة ببطاريات ليثيوم LFP بسعات 5–10 kWh.',
         engineeringImpactAr:
-          'اختيار قدرة ألواح 610W عالية الكفاءة يتيح بلوغ 6.1 kWp بعدد ألواح أقل واستغلال أمثل لمساحة السطح في عمّان والمحافظات.',
+          'تُوصي شمسنا الأردن بإخضاع أي عرض سعر سكني يقل عن 0.60 JOD/Wp لمراجعة هندسية دقيقة للتحقق من عدم حذف قواطع الحماية أو إضعاف الهياكل.',
         publishedDate: dateAmman,
-        keyMetric: '6.0 kWp · 1 فاز',
+        keyMetric: '≥ 0.60 JOD/Wp',
         sourceTitle: 'شركة الكهرباء الأردنية (JEPCO)',
         sourceUrl: 'https://www.jepco.com.jo',
       },
       {
         id: 'ref-jordan-south-irradiation',
         category: 'jordan',
-        subLabelAr: 'الأردن · مشاريع الجنوب',
-        titleAr: 'تفوق الإشعاع الشمسي في معان والعقبة وحاجة المناطق الساحلية لحماية SS316',
+        hubCategory: 'efficiency_maintenance',
+        subLabelAr: 'كفاءة وصيانة · محافظات الأردن',
+        titleAr: 'تفوق الإشعاع الشمسي في معان والعقبة وحاجة الأنظمة للتنظيف المنتظم وهياكل SS316',
         summaryAr:
           'تسجل محافظتا معان والعقبة أعلى معدلات ساعات ذروة شمسية في المملكة بين 6.0 و6.1 ساعة يومياً، ما يرفع الإنتاجية السنوية لكل كيلوواط مركب مقارنة بالوسط والشمال.',
         engineeringImpactAr:
-          'في العقبة والمناطق عالية الحرارة والرطوبة، يُوصى بهياكل ألمنيوم مؤكسد وبراغي ستانلس ستيل SS316 وألواح بمعامل حرارة منخفض.',
+          'في العقبة والمناطق عالية الحرارة والرطوبة، يُوصى بهياكل ألمنيوم مؤكسد وبراغي ستانلس ستيل SS316 مع تنظيف الصباح الباكر بالماء منزوع المعادن لتلافي فقدان 5%–8% بسبب الغبار.',
         publishedDate: dateAmman,
         keyMetric: '6.1 PSH/يوم',
         sourceTitle: 'شركة توزيع الكهرباء (EDCO)',
@@ -1074,56 +1085,60 @@ async function startServer() {
       {
         id: 'ref-science-perovskite-tandem',
         category: 'global_science',
-        subLabelAr: 'علوم الطاقة الشمسية · خلايا ترادفية',
-        titleAr: 'تقدم خلايا البيروفسكايت–سيليكون الترادفية نحو كفاءات مخبرية تتجاوز 34%',
+        hubCategory: 'global_tech',
+        subLabelAr: 'ابتكارات وتقنيات عالمية · PV Magazine / NREL',
+        titleAr: 'كسر حاجز 28% للخلايا الهجينة (Tandem Perovskite-Silicon) وأثره على الأسطح الأردنية',
         summaryAr:
-          'تُظهر قياسات المختبرات المرجعية مثل NREL استمرار تسارع كفاءة الخلايا الترادفية (Perovskite-Silicon Tandem) متجاوزةً الحدود النظرية لخلية السيليكون الأحادية عبر امتصاص طيفين ضوئيين معاً.',
+          'حققت معامل أبحاث ومصنّعو الفئة الأولى (Tier-1) كفاءة تتجاوز 28% عبر دمج السيليكون البلوري مع البيروفسكايت وبمعامل حرارة منخفض أقل من ‎-0.25%/°C.',
         engineeringImpactAr:
-          'تمهد هذه التقنية مستقبلاً لإنتاج ألواح تولّد طاقة أكبر من نفس مساحة السطح المحدودة للمباني السكنية.',
+          'تبقى ألواح N-Type TOPCon الخيار الأكثر توازناً اليوم في الأردن، فيما ستمنح خلايا Tandem مستقبلاً (2027–2028) 15%–20% طاقة إضافية للأسطح الضيقة في عمّان وإربد وأداءً أقوى في العقبة.',
         publishedDate: dateAmman,
-        keyMetric: '> 34% كفاءة',
-        sourceTitle: 'المختبر الوطني للطاقة المتجددة (NREL)',
+        keyMetric: '> 28% كفاءة',
+        sourceTitle: 'PV Magazine / NREL Research',
         sourceUrl: 'https://www.nrel.gov/pv/cell-efficiency.html',
       },
       {
         id: 'ref-science-ntype-topcon-hjt',
         category: 'global_science',
-        subLabelAr: 'تقنيات الألواح · N-Type TOPCon & HJT',
-        titleAr: 'هيمنة خلايا N-Type TOPCon وHJT على السوق العالمي بانخفاض التدهور الحراري',
+        hubCategory: 'local_guide',
+        subLabelAr: 'تقنيات الألواح · N-Type TOPCon',
+        titleAr: 'هيمنة خلايا N-Type TOPCon وHJT عالمياً بانخفاض الفقد الحراري في الصيف',
         summaryAr:
-          'حلّت تقنيات N-Type محل خلايا PERC التقليدية عالمياً بفضل معامل حرارة محسّن يقارب ‎-0.29%/°C وانخفاض ظاهرة التدهور الضوئي LID، إلى جانب كفاءة ثنائية الوجه تتجاوز 80% للوجه الخلفي.',
+          'حلّت تقنيات N-Type محل خلايا Mono-PERC التقليدية عالمياً بفضل معامل حرارة محسّن يقارب ‎-0.29%/°C إلى -0.30%/°C وانعدام ظاهرة التدهور الضوئي الأولي LID.',
         engineeringImpactAr:
-          'في صيف الأردن الحار، تقلل ألواح N-Type TOPCon بقدرة 610W فاقد الحرارة مقارنة بالألواح القديمة وتمنح إنتاجية أعلى في الصيف.',
+          'في صيف الأردن الحار خلال تموز وآب (عمّان والعقبة)، تقلل ألواح N-Type TOPCon خسائر الحرارة الصيفية وتمنح عمراً أطول بمعدل تدهور 0.40% سنوياً فقط.',
         publishedDate: dateAmman,
-        keyMetric: '-0.29%/°C',
-        sourceTitle: 'الوكالة الدولية للطاقة — برنامج الأنظمة الشمسية (IEA PVPS)',
+        keyMetric: '-0.30%/°C',
+        sourceTitle: 'IEA PVPS Solar Tech Report',
         sourceUrl: 'https://iea-pvps.org',
       },
       {
         id: 'ref-science-lfp-sodium-storage',
         category: 'global_science',
-        subLabelAr: 'علوم التخزين · البطاريات الحديثة',
-        titleAr: 'انخفاض تكلفة بطاريات LFP وتطور أبحاث بطاريات الصوديوم للتخزين الشمسي',
+        hubCategory: 'global_tech',
+        subLabelAr: 'تقنيات عالمية · CleanTechnica / IRENA',
+        titleAr: 'انخفاض تكلفة بطاريات LFP وتطور أنظمة العواكس الهجينة الذكية عالمياً',
         summaryAr:
-          'تشير تقارير الوكالة الدولية للطاقة المتجددة (IRENA) إلى استمرار تراجع تكلفة أنظمة التخزين المعتمدة على فوسفات حديد الليثيوم (LiFePO4) بأكثر من 6000 دورة شحن مع أمان حراري مرتفع.',
+          'تشير تحليلات CleanTechnica والوكالة الدولية للطاقة المتجددة (IRENA) إلى استمرار تراجع تكلفة تخزين LiFePO4 بأكثر من 6000 دورة مع دعم العواكس الهجينة لإدارة الأحمال وقت الانقطاع.',
         engineeringImpactAr:
-          'يعزز ذلك جدوى الأنظمة الهجينة للمنازل والمزارع في الأردن لتخزين فائض النهار واستهلاكه مساءً بدلاً من البيع بسعر التصدير المنخفض.',
+          'يفتح ذلك الباب أمام أصحاب المنازل في الأردن لاختيار عواكس Hybrid جاهزة للبطارية مستقبلاً، لتخزين فائض النهار واستهلاكه ليلاً بدل بيعه بسعر التصدير.',
         publishedDate: dateAmman,
         keyMetric: '6000+ دورة',
-        sourceTitle: 'الوكالة الدولية للطاقة المتجددة (IRENA)',
+        sourceTitle: 'CleanTechnica / IRENA',
         sourceUrl: 'https://www.irena.org/Energy-Transition/Technology/Solar-energy',
       },
       {
         id: 'ref-science-agrivoltaics-research',
         category: 'global_science',
-        subLabelAr: 'أبحاث عالمية · الزراعة الشمسية',
-        titleAr: 'توسع أبحاث الزراعة الشمسية (Agrivoltaics) لتقليل التبخر وتبريد الألواح',
+        hubCategory: 'efficiency_maintenance',
+        subLabelAr: 'كفاءة وصيانة · Fraunhofer ISE',
+        titleAr: 'توسع أبحاث التبريد الطبيعي للألواح والزراعة الشمسية في البيئات الحارة',
         summaryAr:
-          'تثبت دراسات معهد فراونهوفر لأنظمة الطاقة الشمسية (Fraunhofer ISE) أن دمج الألواح المرتفعة فوق المحاصيل يقلل تبخر المياه ويخفض حرارة ظهر الألواح في البيئات شبه الجافة.',
+          'تثبت دراسات معهد فراونهوفر لأنظمة الطاقة الشمسية (Fraunhofer ISE) أن رفع الألواح وتنشيط التهوية الخلفية يخفض حرارة الخلايا بشكل ملموس ويرفع معامل الأداء (PR) في الصيف.',
         engineeringImpactAr:
-          'يُعد نموذجاً واعداً للمزارع في الأغوار والمفرق والبادية الأردنية للجمع بين الضخ الشمسي والزراعة الموفرة للمياه.',
+          'على الأسطح الخرسانية في الزرقاء والمفرق والأغوار، يرفع تأمين تهوية سفلية حرة للهياكل من إنتاجية الألواح الصيفية ويقلل احتمالية البقع الساخنة.',
         publishedDate: dateAmman,
-        keyMetric: 'تبريد + توفير مياه',
+        keyMetric: 'خفض حرارة -6°C',
         sourceTitle: 'معهد فراونهوفر للطاقة الشمسية (Fraunhofer ISE)',
         sourceUrl: 'https://www.ise.fraunhofer.de/en.html',
       },
@@ -1189,23 +1204,24 @@ async function startServer() {
     const dateLabelAr = getAmmanDateLabelAr(now);
 
     const prompt = `تاريخ اليوم بتوقيت عمّان، الأردن: ${dateAmman} (${dateLabelAr}).
-استخدم أداة البحث Google Search للبحث عن أحدث الأخبار والتقارير الحقيقية المنشورة حديثاً في مجالين:
-1) أخبار الطاقة المتجددة والطاقة الشمسية وتخزين الطاقة والهيدروجين الأخضر وتشريعات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) ووزارة الطاقة والثروة المعدنية (MEMR) وشركات الكهرباء (JEPCO / IDECO / EDCO) ومشاريع الطاقة النظيفة في الأردن (4 أخبار متنوعة ومؤكدة).
-2) أحدث الاكتشافات العلمية والأبحاث والابتكارات العالمية والأحداث والمؤتمرات الدولية في علوم الطاقة الشمسية (مثل كفاءة خلايا البيروفسكايت الترادفية Perovskite-Silicon، وتقنيات TOPCon و HJT و IBC، وتقنيات البطاريات الشمسية الحديثة، والزراعة الشمسية Agrivoltaics، والمؤتمرات والمعارض العالمية الحديثة) (4 أخبار/اكتشافات مؤكدة).
+استخدم أداة البحث Google Search للبحث عن أحدث الأخبار والتقارير الحقيقية المنشورة حديثاً من مصادر موثوقة (مثل PV Magazine، CleanTechnica، NREL، IEA PVPS، EMRC، MEMR) في مجالين:
+1) أخبار الطاقة المتجددة والطاقة الشمسية وتخزين الطاقة وتشريعات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) ووزارة الطاقة (MEMR) وشركات الكهرباء (JEPCO / IDECO / EDCO) في الأردن (4 أخبار متنوعة ومؤكدة).
+2) أحدث الابتكارات والتقنيات والأبحاث العالمية في أنظمة الطاقة الشمسية PV والعواكس الهجينة والبطاريات (4 أخبار/ابتكارات مؤكدة).
 
-أعد الإجابة بصيغة JSON صالحة فقط بدون أي نص تمهيدي أو تعليقات خارج JSON، وفق البنية التالية بدقة:
+أعد الإجابة بصيغة JSON صالحة فقط بدون أي نص تمهيدي وفق البنية التالية:
 {
   "dailyBriefAr": "ملخص تنفيذي من جملتين باللغة العربية يوجز أبرز مستجدات الطاقة الشمسية في الأردن والعالم اليوم.",
   "items": [
     {
       "id": "unique-slug",
       "category": "jordan",
-      "subLabelAr": "الأردن · سياسات ومشاريع",
+      "hubCategory": "global_tech | local_guide | efficiency_maintenance | regulations_finance",
+      "subLabelAr": "التصنيف · المصدر أو المنطقة",
       "titleAr": "عنوان الخبر بالعربية الواضحة",
-      "summaryAr": "ملخص هندسي وإخباري من جملتين يذكر الأرقام والوقائع الحقيقية.",
-      "engineeringImpactAr": "جملة عملية توضح الأثر المباشر على مهندسي الطاقة الشمسية أو المستثمرين أو أصحاب المنازل في الأردن.",
+      "summaryAr": "صياغة وتلخيص تحريري في 3-4 أسطر عربية واضحة تشرح الخبر بأسلوب أصيل غير منسوخ مع ذكر الأرقام والوقائع الحقيقية.",
+      "engineeringImpactAr": "رؤية شمسنا الأردن (ماذا يعني هذا لنا في الأردن؟): فقرة عملية توضح الأثر المباشر لصاحب المنزل أو المهندس في عمّان وإربد والزرقاء والعقبة.",
       "publishedDate": "YYYY-MM-DD",
-      "keyMetric": "رقم رئيسي موجز أو null مثل: 34.6% كفاءة أو 100 ميجاواط",
+      "keyMetric": "رقم رئيسي موجز أو null مثل: 24% كفاءة أو 100 ميجاواط",
       "sourceTitle": "اسم المصدر أو الجهة الناشرة",
       "sourceUrl": "https://..."
     }
@@ -1214,7 +1230,8 @@ async function startServer() {
 
 قواعد صارمة:
 - استخدم فقط قيماً موثقة وجدتها فعلياً في نتائج البحث، ولا تخترع أي أرقام أو روابط وهمية.
-- اجعل حقل category إما "jordan" (لأخبار الأردن، 4 عناصر) أو "global_science" (للاكتشافات والعلوم والأحداث العالمية في الطاقة الشمسية، 4 عناصر).
+- اجعل حقل category إما "jordan" (4 عناصر) أو "global_science" (4 عناصر).
+- اجعل حقل hubCategory واحداً من: "global_tech" أو "local_guide" أو "efficiency_maintenance" أو "regulations_finance".
 - إذا لم يتوفر رابط مباشر دقيق لأحد العناصر، ضع null في sourceUrl وسيتم ربطه بمصادر البحث الموثقة.`;
 
     const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
@@ -1258,6 +1275,7 @@ async function startServer() {
       items?: Array<{
         id?: string;
         category?: string;
+        hubCategory?: string;
         subLabelAr?: string;
         titleAr?: string;
         summaryAr?: string;
@@ -1285,6 +1303,12 @@ async function startServer() {
       }
     }
 
+    const validHubCats = new Set<KnowledgeHubCategory>([
+      'global_tech',
+      'local_guide',
+      'efficiency_maintenance',
+      'regulations_finance',
+    ]);
     const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
     const normalizedItems: SolarNewsItem[] = rawItems
       .filter((item) => item && typeof item.titleAr === 'string' && item.titleAr.trim().length > 0)
@@ -1292,6 +1316,14 @@ async function startServer() {
       .map((item, idx) => {
         const cat: 'jordan' | 'global_science' =
           item.category === 'jordan' ? 'jordan' : 'global_science';
+        const rawHubCat = typeof item.hubCategory === 'string' ? item.hubCategory.trim() : '';
+        const hubCategory: KnowledgeHubCategory | undefined = validHubCats.has(
+          rawHubCat as KnowledgeHubCategory
+        )
+          ? (rawHubCat as KnowledgeHubCategory)
+          : cat === 'global_science'
+            ? 'global_tech'
+            : 'local_guide';
         const safeItemUri = sanitizeSafeUri(item.sourceUrl ?? null);
         const fallbackGroundingUri = groundingSources[idx]?.uri ?? groundingSources[0]?.uri ?? null;
         return {
@@ -1300,6 +1332,7 @@ async function startServer() {
               ? item.id.trim().slice(0, 80)
               : `solar-news-${dateAmman}-${idx + 1}`,
           category: cat,
+          hubCategory,
           subLabelAr:
             typeof item.subLabelAr === 'string' && item.subLabelAr.trim()
               ? item.subLabelAr.trim()

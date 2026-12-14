@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  User,
 } from 'lucide-react';
 import { BRAND_LOGO_SRC, BrandLogo } from './BrandLogo';
 import {
@@ -12,6 +13,7 @@ import {
   FullSolarFeasibilityResult,
   formatJod,
   formatNumber,
+  getMonthlyProductionSimulation,
 } from '../utils/calculatorEngine';
 import { generateSolarMaintenancePlan } from '../utils/maintenanceSchedule';
 import { buildShadingReportData } from '../utils/shadingReportExport';
@@ -36,8 +38,11 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
   const reportRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
+  const [customClientName, setCustomClientName] = useState('');
 
+  const resolvedClientName = customClientName.trim() || clientName || 'عميلنا العزيز';
   const resolvedGovLabel = governorateLabel || result.governorate.nameAr;
+  const referenceNumber = `SHJ-${new Date().getFullYear()}-${result.governorate.id.slice(0, 3).toUpperCase()}-${Math.round(result.systemSizeKwp * 10)}P${result.panelCount}`;
   const hasBatteries = result.systemArchitecture === 'hybrid' || result.systemArchitecture === 'off_grid';
   const solarArrayCostJod = Math.max(
     0,
@@ -89,6 +94,33 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
     batteryKwh: result.batteryKwh,
   };
   const maintenancePlan = generateSolarMaintenancePlan(resolvedInput, result, 'standard');
+  const monthlySimulation = getMonthlyProductionSimulation(
+    result.systemSizeKwp,
+    result.governorate.psh,
+    result.monthlyKwh,
+    result.performanceRatio,
+    result.governorate.id
+  );
+  const peakSimMonth = monthlySimulation.reduce(
+    (best, cur) => (cur.estimatedGenerationKwh > best.estimatedGenerationKwh ? cur : best),
+    monthlySimulation[0]
+  );
+  const lowSimMonth = monthlySimulation.reduce(
+    (low, cur) => (cur.estimatedGenerationKwh < low.estimatedGenerationKwh ? cur : low),
+    monthlySimulation[0]
+  );
+  const maxChartKwh = Math.max(
+    1,
+    ...monthlySimulation.map((m) =>
+      Math.max(m.estimatedGenerationKwh, m.estimatedConsumptionKwh)
+    )
+  );
+  const isCoastal = result.governorate.isCoastalMarine || result.governorate.id === 'aqaba';
+  const mountingLabelAr = isCoastal
+    ? 'هياكل ألمنيوم مؤكسد / حديد مجلفن + براغي بحرية SS316'
+    : 'حديد مجلفن على الساخن (HDG ≥ 85µm) / ألمنيوم مؤكسد 6005-T5';
+  const techAssumptions = result.engineeringAssumptions;
+
   const shadingData = buildShadingReportData({
     latitudeDeg: result.governorate.lat,
     optimalTiltDeg: result.governorate.optimalTiltDeg,
@@ -201,9 +233,10 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             lineHeight: 1.7,
           }}
         >
+          <div>المرجع: <span dir="ltr" style={{ fontWeight: 700, color: '#0f172a' }}>{referenceNumber}</span></div>
           <div>تاريخ الإصدار: {todayDate}</div>
           <div>المحافظة: {resolvedGovLabel}</div>
-          <div>أُعدّ لـ: {clientName}</div>
+          <div>أُعدّ لـ: <strong style={{ color: '#0f172a' }}>{resolvedClientName}</strong></div>
         </div>
       </div>
 
@@ -306,6 +339,192 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
                 </tr>
               </>
             )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 2b. محاكاة الإنتاج الشمسي الشهري مقابل الاستهلاك (12 شهراً - PVGIS 5.3) */}
+      <div style={{ breakInside: 'avoid' }}>
+        <h2
+          style={{
+            fontSize: '14px',
+            fontWeight: 800,
+            color: '#0f172a',
+            backgroundColor: '#f1f5f9',
+            padding: '7px 12px',
+            borderRadius: '6px',
+            marginBottom: '8px',
+          }}
+        >
+          ثانياً (أ): محاكاة الإنتاج الشمسي الشهري مقابل الاستهلاك (12 شهراً)
+        </h2>
+        <div
+          style={{
+            border: '1px solid #cbd5e1',
+            borderRadius: '8px',
+            padding: '10px 12px',
+            backgroundColor: '#ffffff',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '6px', color: '#334155' }}>
+            <div>
+              <strong>ذروة الإنتاج:</strong> {peakSimMonth?.monthNameAr} ({formatJod(peakSimMonth?.estimatedGenerationKwh ?? 0)} kWh) ·{' '}
+              <strong>أدنى إنتاج:</strong> {lowSimMonth?.monthNameAr} ({formatJod(lowSimMonth?.estimatedGenerationKwh ?? 0)} kWh)
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '10.5px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: '10px', height: '10px', backgroundColor: '#f59e0b', display: 'inline-block', borderRadius: '2px' }} />
+                الإنتاج الشمسي (kWh)
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: '10px', height: '10px', backgroundColor: '#334155', display: 'inline-block', borderRadius: '2px' }} />
+                الاستهلاك التقديري (kWh)
+              </span>
+            </div>
+          </div>
+          <svg viewBox="0 0 680 185" width="100%" height="185" style={{ display: 'block' }}>
+            {[0.25, 0.5, 0.75, 1].map((ratio) => {
+              const y = 148 - ratio * 124;
+              const val = Math.round(maxChartKwh * ratio);
+              return (
+                <g key={ratio}>
+                  <line x1="42" y1={y} x2="668" y2={y} stroke="#e2e8f0" strokeWidth="1" />
+                  <text x="36" y={y + 3} textAnchor="end" fontSize="9" fill="#64748b">
+                    {val}
+                  </text>
+                </g>
+              );
+            })}
+            <line x1="42" y1="148" x2="668" y2="148" stroke="#94a3b8" strokeWidth="1" />
+            {monthlySimulation.map((m, idx) => {
+              const slotW = 51.5;
+              const baseX = 46 + idx * slotW;
+              const genH = Math.max(2, (m.estimatedGenerationKwh / maxChartKwh) * 124);
+              const consH = Math.max(2, (m.estimatedConsumptionKwh / maxChartKwh) * 124);
+              const shortMonths = ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'];
+              return (
+                <g key={m.monthIndex}>
+                  <rect
+                    x={baseX + 4}
+                    y={148 - genH}
+                    width="18"
+                    height={genH}
+                    rx="2"
+                    fill="#f59e0b"
+                  />
+                  <rect
+                    x={baseX + 24}
+                    y={148 - consH}
+                    width="14"
+                    height={consH}
+                    rx="2"
+                    fill="#334155"
+                    opacity="0.85"
+                  />
+                  <text x={baseX + 13} y={144 - genH} textAnchor="middle" fontSize="8" fontWeight="700" fill="#92400e">
+                    {m.estimatedGenerationKwh}
+                  </text>
+                  <text x={baseX + 21} y="164" textAnchor="middle" fontSize="9" fontWeight="600" fill="#1e293b">
+                    {shortMonths[idx] ?? m.monthNameAr}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+          <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
+            معادلة المحاكاة: الإنتاج الشهري = القدرة المركبة ({formatNumber(result.systemSizeKwp, 1)} kWp) × الإشعاع الشهري على السطح (PVGIS POA) × معامل الأداء الديناميكي ({Math.round(result.performanceRatio * 100)}%).
+          </div>
+        </div>
+      </div>
+
+      {/* 2c. جدول المكونات المقترحة والتبرير الهندسي (لماذا نستخدم هذه المكونات؟) */}
+      <div style={{ breakInside: 'avoid' }}>
+        <h2
+          style={{
+            fontSize: '14px',
+            fontWeight: 800,
+            color: '#0f172a',
+            backgroundColor: '#f1f5f9',
+            padding: '7px 12px',
+            borderRadius: '6px',
+            marginBottom: '8px',
+          }}
+        >
+          ثانياً (ب): جدول المكونات المقترحة والتبرير الهندسي (BOQ)
+        </h2>
+        <table
+          style={{
+            width: '100%',
+            fontSize: '11px',
+            borderCollapse: 'collapse',
+            border: '1px solid #cbd5e1',
+          }}
+        >
+          <thead>
+            <tr style={{ backgroundColor: '#0f172a', color: '#ffffff' }}>
+              <th style={{ border: '1px solid #0f172a', padding: '7px 8px', textAlign: 'right', width: '20%' }}>المكوّن</th>
+              <th style={{ border: '1px solid #0f172a', padding: '7px 8px', textAlign: 'right', width: '32%' }}>المواصفة الفنية المقترحة</th>
+              <th style={{ border: '1px solid #0f172a', padding: '7px 8px', textAlign: 'right', width: '48%' }}>لماذا نستخدمه؟ (التبرير الهندسي)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>الألواح الشمسية</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>
+                {result.panelCount} × {result.panelWattage}W ({techAssumptions.panelTechnologyLabelAr.split('(')[0].trim()} · كفاءة {techAssumptions.panelEfficiencyPct}% · NOCT {techAssumptions.panelNoctC}°C)
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                معامل حرارة محسن ({techAssumptions.panelTempCoeffPmaxPctPerC}%/°C) يحد من فقد الطاقة في صيف {resolvedGovLabel}، مع ضمان خطي 25 سنة.
+              </td>
+            </tr>
+            <tr style={{ backgroundColor: '#f8fafc' }}>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>العاكس (Inverter)</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>
+                {result.inverterCapacityKw} kW {result.systemArchitecture === 'hybrid' ? 'Hybrid' : result.systemArchitecture === 'off_grid' ? 'Off-Grid' : 'On-Grid'} ({result.isThreePhaseSystem ? '3-Phase' : '1-Phase'} · كفاءة {techAssumptions.inverterEfficiencyPct}% · IP65)
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                متوافق مع صافي الفوترة ومعتمد لدى {result.utility.shortName} مع حماية Anti-Islanding ومراقبة تتبع MPPT متعددة.
+              </td>
+            </tr>
+            <tr>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>هياكل التثبيت</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>{mountingLabelAr}</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                مقاومة الصدأ والتآكل +25 سنة وتحمل سرعة رياح التصميم في {resolvedGovLabel} ({result.windStructural.designWindKmh} كم/س).
+              </td>
+            </tr>
+            <tr style={{ backgroundColor: '#f8fafc' }}>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>قواطع العزل DC/AC</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>
+                قواطع DC 1000V ({result.electricalDesign.dcBreakerAmp}A 2-Pole) + قاطع AC + RCCB
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                فصل آمن ومستقل للتيار المستمر والمتناوب أثناء الصيانة والطوارئ ومنع القوس الكهربائي طبقاً لكود الكهرباء الأردني.
+              </td>
+            </tr>
+            <tr>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>مانعات الصواعق (SPD)</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>Type 2 DC SPD + Type 2 AC SPD</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                حماية العاكس والألواح من ارتفاعات الجهد المفاجئة في الشبكة وتفريغ شحنات الصواعق إلى الأرضي.
+              </td>
+            </tr>
+            <tr style={{ backgroundColor: '#f8fafc' }}>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>الكوابل والموصلات</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>
+                PV1-F TÜV (DC {result.electricalDesign.dcCableMm2}mm² / AC {result.electricalDesign.acCableMm2}mm²) + Stäubli MC4
+              </td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                عزل مزدوج مقاوم للأشعة فوق البنفسجية 25 عاماً مع تحجيم يمنع هبوط الجهد ({result.electricalDesign.dcVoltageDropPct}% DC).
+              </td>
+            </tr>
+            <tr>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', fontWeight: 700 }}>نظام التأريض</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px' }}>قضيب نحاسي + موصل نحاسي معزول (&lt; 5 Ω)</td>
+              <td style={{ border: '1px solid #cbd5e1', padding: '6px 8px', color: '#334155' }}>
+                حماية الأشخاص والمعدات من الصعق الكهربائي وشرط إلزامي لاجتياز فحص {result.utility.shortName}.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -805,7 +1024,22 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <User className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+            <label htmlFor="pdf-client-name" className="sr-only">
+              اسم العميل في التقرير
+            </label>
+            <input
+              id="pdf-client-name"
+              type="text"
+              value={customClientName}
+              onChange={(e) => setCustomClientName(e.target.value)}
+              placeholder="اسم العميل (اختياري)..."
+              className="w-36 sm:w-44 bg-transparent text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            />
+          </div>
+
           <button
             type="button"
             onClick={() => setShowPreview((prev) => !prev)}

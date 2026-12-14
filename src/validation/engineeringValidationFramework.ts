@@ -1,9 +1,14 @@
 import {
   JORDAN_GOVERNORATES,
   JORDAN_UTILITIES,
+  computeClimatePatternInsights,
   evaluateUtilityCompliance,
+  resolveEffectivePatternDaytimePct,
 } from '../data/jordanSolarData';
-import { computeEngineeringAssumptions } from '../utils/engineeringAssumptions';
+import {
+  computeEngineeringAssumptions,
+  computeNoctCellTempC,
+} from '../utils/engineeringAssumptions';
 import {
   calculateBillFromKwh,
   calculateDynamicElectricalDesign,
@@ -1429,6 +1434,285 @@ export function runEngineeringValidationSuite(): EngineeringValidationSummary {
     tolerancePct: 1.0,
     status: panelWattageValid && unitsMaxDiff <= 1.0 ? 'PASS' : 'FAIL',
     detailsAr: 'منع أي خلط بين الواط والكيلوواط أو الدينار والفلس أو الأمبير ساعة والكيلوواط ساعة.',
+  });
+
+  // =========================================================================
+  // 16. HOUSEHOLD PATTERN (65% / 25% / 50%) NET BILLING SPLIT & RECOMMENDATION
+  // =========================================================================
+  const patActive = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'active_day',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patEmpty = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'empty_day',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patBalanced = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'balanced_high',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patternSplitOk =
+    patActive.selfConsumptionRatioPct === 65 &&
+    patActive.monthlyDaytimeDirectKwh === 650 &&
+    patActive.monthlyNighttimeOrGridKwh === 350 &&
+    patEmpty.selfConsumptionRatioPct === 25 &&
+    patEmpty.monthlyDaytimeDirectKwh === 250 &&
+    patEmpty.monthlyNighttimeOrGridKwh === 750 &&
+    patEmpty.dynamicEngineeringRecommendation.suggestHybridSwitch === true &&
+    patEmpty.dynamicEngineeringRecommendation.bodyAr.includes('Hybrid') &&
+    patBalanced.selfConsumptionRatioPct === 50 &&
+    patBalanced.monthlyDaytimeDirectKwh === 500 &&
+    patBalanced.monthlyNighttimeOrGridKwh === 500;
+
+  cases.push({
+    id: 'household-pattern-net-billing-split',
+    category: 'financial',
+    equationNameAr: 'تقسيم الاستهلاك الشهري لـ 3 أنماط منزلية (65% / 25% / 50%) في صافي الفوترة',
+    equationNameEn: 'Household Consumption Pattern Net Billing Split & Dynamic Recommendation',
+    codeLocation: 'calculatorEngine.ts -> calculateSolarFeasibility',
+    formula: 'Day_kWh = Monthly_kWh * Pattern%, Night_kWh = Monthly_kWh - Day_kWh',
+    units: 'kWh/month',
+    inputsSummary: '1000 kWh/mo across active_day(65%), empty_day(25%), balanced_high(50%)',
+    expectedDisplay: '650/350, 250/750 + Hybrid advice, 500/500',
+    actualDisplay: `${patActive.monthlyDaytimeDirectKwh}/${patActive.monthlyNighttimeOrGridKwh}, ${patEmpty.monthlyDaytimeDirectKwh}/${patEmpty.monthlyNighttimeOrGridKwh}, ${patBalanced.monthlyDaytimeDirectKwh}/${patBalanced.monthlyNighttimeOrGridKwh}`,
+    relativeDiffPct: patternSplitOk ? 0 : 100,
+    tolerancePct: 0,
+    status: patternSplitOk ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من تقسيم الاستهلاك النهاري والليلي تلقائياً وظهور التوصية الهندسية لنمط (فارغ نهاراً).',
+  });
+
+  // 16b. Extended 5 Household Consumption Patterns × 5 Peak Periods (Main & Standalone Engines)
+  const patNightHeavy = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'night_heavy',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patEmptyNight = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'empty_night',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patEmptyNoon = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'empty_day',
+      peakConsumptionPeriod: 'noon',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patEmptyIsha = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'empty_day',
+      peakConsumptionPeriod: 'isha_night',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patBalancedMorning = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'balanced_high',
+      peakConsumptionPeriod: 'morning',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patActiveAfternoon = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'active_day',
+      peakConsumptionPeriod: 'afternoon',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+  const patEmptyNightMaghrib = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      monthlyKwh: 1000,
+      householdPattern: 'empty_night',
+      peakConsumptionPeriod: 'maghrib',
+      selfConsumptionRatioPct: undefined,
+    })
+  );
+
+  const standaloneNightIsha = calculateStandaloneSolarFeasibility({
+    inputMode: 'kwh',
+    monthlyBillJod: 100,
+    monthlyKwh: 1000,
+    sector: 'residential_subsidized',
+    industrialTariffFils: 95,
+    governorateId: 'amman',
+    architecture: 'on_grid',
+    mountingType: 'concrete_rooftop',
+    panelWattage: 580,
+    coverageTargetPct: 100,
+    selfConsumptionPct: 15,
+    hybridBatteryKwh: 10,
+    offGridAutonomyDays: 1.5,
+    householdPattern: 'night_heavy',
+    peakConsumptionPeriod: 'isha_night',
+  });
+  const standaloneEmptyNightNoon = calculateStandaloneSolarFeasibility({
+    inputMode: 'kwh',
+    monthlyBillJod: 100,
+    monthlyKwh: 1000,
+    sector: 'residential_subsidized',
+    industrialTariffFils: 95,
+    governorateId: 'amman',
+    architecture: 'on_grid',
+    mountingType: 'concrete_rooftop',
+    panelWattage: 580,
+    coverageTargetPct: 100,
+    selfConsumptionPct: 90,
+    hybridBatteryKwh: 10,
+    offGridAutonomyDays: 1.5,
+    householdPattern: 'empty_night',
+    peakConsumptionPeriod: 'noon',
+  });
+
+  const extended5x5Ok =
+    patNightHeavy.selfConsumptionRatioPct === 18 &&
+    patNightHeavy.monthlyDaytimeDirectKwh === 180 &&
+    patNightHeavy.monthlyNighttimeOrGridKwh === 820 &&
+    patNightHeavy.dynamicEngineeringRecommendation.suggestHybridSwitch === true &&
+    patEmptyNight.selfConsumptionRatioPct === 80 &&
+    patEmptyNight.monthlyDaytimeDirectKwh === 800 &&
+    patEmptyNight.monthlyNighttimeOrGridKwh === 200 &&
+    patEmptyNight.dynamicEngineeringRecommendation.suggestHybridSwitch === false &&
+    patEmptyNight.dynamicEngineeringRecommendation.severity === 'optimal' &&
+    patEmptyNoon.selfConsumptionRatioPct === 37 &&
+    patEmptyNoon.monthlyDaytimeDirectKwh === 370 &&
+    patEmptyNoon.monthlyNighttimeOrGridKwh === 630 &&
+    patEmptyIsha.selfConsumptionRatioPct === 15 &&
+    patEmptyIsha.monthlyDaytimeDirectKwh === 150 &&
+    patEmptyIsha.monthlyNighttimeOrGridKwh === 850 &&
+    patBalancedMorning.selfConsumptionRatioPct === 55 &&
+    patBalancedMorning.monthlyDaytimeDirectKwh === 550 &&
+    patActiveAfternoon.selfConsumptionRatioPct === 60 &&
+    patActiveAfternoon.monthlyDaytimeDirectKwh === 600 &&
+    patEmptyNightMaghrib.selfConsumptionRatioPct === 72 &&
+    patEmptyNightMaghrib.monthlyDaytimeDirectKwh === 720 &&
+    standaloneNightIsha.monthlyDaytimeDirectKwh === 150 &&
+    standaloneNightIsha.monthlyNighttimeOrGridKwh === 850 &&
+    standaloneNightIsha.dynamicEngineeringRecommendation.suggestHybridSwitch === true &&
+    standaloneEmptyNightNoon.monthlyDaytimeDirectKwh === 900 &&
+    standaloneEmptyNightNoon.monthlyNighttimeOrGridKwh === 100 &&
+    standaloneEmptyNightNoon.dynamicEngineeringRecommendation.severity === 'optimal';
+
+  cases.push({
+    id: 'household-5patterns-and-peak-periods',
+    category: 'financial',
+    equationNameAr: 'الأنماط الخمسة وفترات الذروة الخمس (صباحاً/ظهراً/عصراً/مغرب/عشاء) لصافي الفوترة',
+    equationNameEn: '5 Household Patterns × 5 Peak Periods Net Billing Split & Parity',
+    codeLocation: 'jordanSolarData.ts + calculatorEngine.ts + standaloneEngine.ts',
+    formula: 'EffectiveDay% = clamp(Pattern% + PeakDelta%, 15, 90)',
+    units: 'kWh/month',
+    inputsSummary: 'night_heavy(18%), empty_night(80%), morning(+5%), noon(+12%), afternoon(-5%), maghrib(-8%), isha_night(-10%)',
+    expectedDisplay: '180/820, 800/200, 370/630, 150/850, 550/450, 600/400, 720/280, standalone 150/850 & 900/100',
+    actualDisplay: `${patNightHeavy.monthlyDaytimeDirectKwh}/${patNightHeavy.monthlyNighttimeOrGridKwh}, ${patEmptyNight.monthlyDaytimeDirectKwh}/${patEmptyNight.monthlyNighttimeOrGridKwh}, ${patEmptyNoon.monthlyDaytimeDirectKwh}/${patEmptyNoon.monthlyNighttimeOrGridKwh}, ${patEmptyIsha.monthlyDaytimeDirectKwh}/${patEmptyIsha.monthlyNighttimeOrGridKwh}, ${patBalancedMorning.monthlyDaytimeDirectKwh}, ${patActiveAfternoon.monthlyDaytimeDirectKwh}, ${patEmptyNightMaghrib.monthlyDaytimeDirectKwh}`,
+    relativeDiffPct: extended5x5Ok ? 0 : 100,
+    tolerancePct: 0,
+    status: extended5x5Ok ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من حساب الاستهلاك النهاري والليلي عبر الأنماط الخمسة وفترات الذروة الخمس وتطابق التوصية بين المحرك الرئيسي والمستقل.',
+  });
+
+  // =========================================================================
+  // 17. DYNAMIC NOCT THERMAL PHYSICS, PANEL TECH & CABLE/OPTIMIZER LOSSES
+  // =========================================================================
+  const noctTestCellTemp = computeNoctCellTempC(34.1, 45, 1000); // 34.1 + (45-20)*1.25 = 65.35 -> 65.3°C (IEEE 754)
+  const expectedNoctCellTemp = Number((34.1 + (45 - 20) * (1000 / 800)).toFixed(1));
+  const aqabaThinFilm = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      governorateId: 'aqaba',
+      monthlyKwh: 1000,
+      panelTechnology: 'thin_film',
+      dcCableLengthM: 10,
+      acCableLengthM: 10,
+      usesMicroInvertersOrOptimizers: true,
+    })
+  );
+  const aqabaMonoPercLongCable = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      governorateId: 'aqaba',
+      monthlyKwh: 1000,
+      panelTechnology: 'mono_perc',
+      dcCableLengthM: 60,
+      acCableLengthM: 40,
+      usesMicroInvertersOrOptimizers: false,
+    })
+  );
+  const dynamicPhysicsPass =
+    Math.abs(noctTestCellTemp - expectedNoctCellTemp) <= 0.1 &&
+    aqabaThinFilm.engineeringAssumptions.julyThermalLossPct <
+      aqabaMonoPercLongCable.engineeringAssumptions.julyThermalLossPct &&
+    aqabaThinFilm.engineeringAssumptions.mismatchLossPct === 0.5 &&
+    aqabaMonoPercLongCable.engineeringAssumptions.mismatchLossPct === 2.0 &&
+    aqabaMonoPercLongCable.engineeringAssumptions.cableLossPct >
+      aqabaThinFilm.engineeringAssumptions.cableLossPct;
+
+  cases.push({
+    id: 'dynamic-noct-cable-optimizer-physics',
+    category: 'pr_losses',
+    equationNameAr: 'فيزياء حرارة الخلية NOCT وتقنية اللوح وطول الكوابل ومحسنات القدرة',
+    equationNameEn: 'Dynamic NOCT Cell Temp, Panel Technology, Cable Length & Optimizers',
+    codeLocation: 'engineeringAssumptions.ts + calculatorEngine.ts',
+    formula: 'T_cell = T_amb + (NOCT - 20)*(G/800); Loss_wiring(L_dc, L_ac); Mismatch(0.5% vs 2.0%)',
+    units: '°C · %',
+    inputsSummary: 'Aqaba July (34.1°C, NOCT 45°C @ 1000W/m2); Thin-Film vs Mono-PERC; Cable (10m vs 60m DC)',
+    expectedDisplay: `T_cell=${expectedNoctCellTemp}°C, ThinFilmThermal < MonoPERC, Mismatch 0.5% < 2.0%`,
+    actualDisplay: `T_cell=${noctTestCellTemp}°C, ThinFilm=${aqabaThinFilm.engineeringAssumptions.julyThermalLossPct}% vs PERC=${aqabaMonoPercLongCable.engineeringAssumptions.julyThermalLossPct}%, Wire=${aqabaThinFilm.engineeringAssumptions.cableLossPct}% vs ${aqabaMonoPercLongCable.engineeringAssumptions.cableLossPct}%`,
+    relativeDiffPct: dynamicPhysicsPass ? 0 : 100,
+    tolerancePct: 0.2,
+    status: dynamicPhysicsPass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من الحساب الفيزيائي لحرارة الخلية وتغير الفواقد ديناميكياً حسب نوع اللوح وطول الكوابل ووجود محسنات قدرة.',
+  });
+
+  // =========================================================================
+  // 18. SEASONAL & CLIMATE-SENSITIVE LIFESTYLE PATTERN ADJUSTMENT
+  // =========================================================================
+  const aqabaInsights = computeClimatePatternInsights('aqaba', 'balanced_high', 'noon', 4);
+  const irbidInsights = computeClimatePatternInsights('irbid', 'balanced_high', 'noon', 4);
+  const summerAqabaPct = resolveEffectivePatternDaytimePct('balanced_high', 'noon', {
+    seasonMode: 'summer_peak',
+    governorateId: 'aqaba',
+    householdSize: 4,
+  });
+  const winterIrbidPct = resolveEffectivePatternDaytimePct('balanced_high', 'noon', {
+    seasonMode: 'winter_peak',
+    governorateId: 'irbid',
+    householdSize: 4,
+  });
+  const seasonalClimatePass =
+    summerAqabaPct > winterIrbidPct &&
+    aqabaInsights.summerDaytimePct === summerAqabaPct &&
+    irbidInsights.winterDaytimePct === winterIrbidPct;
+
+  cases.push({
+    id: 'climate-seasonal-lifestyle-sensitivity',
+    category: 'financial',
+    equationNameAr: 'حساسية نمط الاستهلاك النهاري للمناخ والفصل وحجم الأسرة',
+    equationNameEn: 'Climate & Seasonal Sensitivity of Household Daytime Self-Consumption',
+    codeLocation: 'jordanSolarData.ts -> computeClimatePatternInsights / resolveEffectivePatternDaytimePct',
+    formula: 'Daytime%(Aqaba, Summer) > Daytime%(Irbid, Winter) dynamically without breaking base mode',
+    units: '%',
+    inputsSummary: 'balanced_high + noon peak: Aqaba summer_peak vs Irbid winter_peak (householdSize=4)',
+    expectedDisplay: 'Aqaba Summer > Irbid Winter',
+    actualDisplay: `Aqaba Summer=${summerAqabaPct}% vs Irbid Winter=${winterIrbidPct}%`,
+    relativeDiffPct: seasonalClimatePass ? 0 : 100,
+    tolerancePct: 0,
+    status: seasonalClimatePass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من تعديل نسبة التزامن النهاري ديناميكياً تبعاً لمناخ المحافظة وذروة الصيف أو الشتاء.',
   });
 
   // =========================================================================

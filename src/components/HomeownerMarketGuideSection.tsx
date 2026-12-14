@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Banknote,
   Cable,
@@ -136,6 +137,39 @@ const LEGAL_STEPS = [
     titleAr: 'العداد الثنائي والتشغيل',
     descAr:
       'تركيب العداد الذكي ثنائي الاتجاه (Bi-directional Meter) وتفعيل المقاصة الرسمية لبدء التوفير الفعلي.',
+  },
+];
+
+const QUOTE_RED_FLAGS = [
+  {
+    num: '01',
+    titleAr: 'عدم تحديد موديل الإنفيرتر أو مدة الكفالة',
+    riskAr: 'خطر تركيب إنفيرتر رخيص أو غير معتمد لدى شركة التوزيع يفقد كفاءته سريعاً دون ضمان محلي.',
+    askAr: 'ماذا تسأل؟ «ما رقم الموديل الدقيق للإنفيرتر؟ وكم سنة كفالة المصنع ومن الوكيل المعتمد في الأردن؟»',
+  },
+  {
+    num: '02',
+    titleAr: 'استخدام حديد عادي غير مجلفن (أو غياب SS316 في العقبة)',
+    riskAr: 'يصدأ الهيكل خلال 2–5 سنوات تحت الأمطار والرطوبة وقد يهدد سلامة السطح وتثبيت الألواح.',
+    askAr: 'ماذا تسأل؟ «هل الهيكل ألمنيوم 6005-T5 أو حديد مجلفن على الساخن HDG ≥ 85µm وبراغي SS304/SS316؟»',
+  },
+  {
+    num: '03',
+    titleAr: 'غياب قواطع حماية التيار المستمر (DC Breakers 1000V)',
+    riskAr: 'غياب قاطع DC مخصص يرفع خطر القوس الكهربائي والحرائق ويمنع فنيي الصيانة من العزل الآمن.',
+    askAr: 'ماذا تسأل؟ «هل يشمل العرض لوحة حماية DC بقواطع 2-Pole 1000V DC مخصصة لكل سلسلة؟»',
+  },
+  {
+    num: '04',
+    titleAr: 'إهمال مانع الصواعق المزدوج (SPD Type 2 DC & AC)',
+    riskAr: 'ضربة برق أو ارتفاع جهد مفاجئ في الشبكة قد يتلف العاكس بالكامل خارج تغطية الضمان.',
+    askAr: 'ماذا تسأل؟ «هل تتضمن اللوحات مانعات صواعق Type 2 لجهتي DC و AC موصولة بأرضي < 5 أوم؟»',
+  },
+  {
+    num: '05',
+    titleAr: 'سعر أقل من 0.60 JOD/Wp للأنظمة المنزلية',
+    riskAr: 'المتوسط الهندسي الواقعي في الأردن هو 0.65–0.90 د.أ/واط؛ السعر المريب يعني غالباً ألواحاً درجة ثانية أو كوابل مقلدة أو استثناء رسوم المعاملة.',
+    askAr: 'ماذا تسأل؟ «هل السعر يشمل لوحات الحماية والتأريض ومقاطع الكوابل 6mm²/10mm² ومخطط SLD والعداد ثنائي الاتجاه؟»',
   },
 ];
 
@@ -354,7 +388,41 @@ export const HomeownerMarketGuideSection: React.FC<HomeownerMarketGuideSectionPr
         </AccordionCard>
       )}
 
-      {/* 5. قائمة تحقق العميل التفاعلية قبل التعاقد */}
+      {/* 5. 5 علامات تحذيرية في عروض أسعار الطاقة الشمسية (Red Flags) */}
+      <AccordionCard
+        defaultOpen={!compact}
+        icon={<AlertTriangle className="w-4 h-4 text-rose-700" aria-hidden="true" />}
+        title="5 علامات تحذيرية في عروض أسعار الطاقة الشمسية (Red Flags)"
+        subtitle="بنود لا يجوز التغاضي عنها قبل التوقيع لتفادي المعدات الضعيفة أو التكاليف المخفية"
+        meta="5 فحوصات إلزامية"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {QUOTE_RED_FLAGS.map((flag, idx) => (
+            <div
+              key={flag.num}
+              className={`bg-rose-50/40 border border-rose-200 rounded-xl p-4 space-y-2 ${
+                idx === QUOTE_RED_FLAGS.length - 1 ? 'md:col-span-2' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-num text-xs font-extrabold text-rose-800">
+                  تنبيه {flag.num}
+                </span>
+                <span className="text-[11px] font-bold text-rose-700">علامة تحذيرية</span>
+              </div>
+              <h4 className="font-display text-sm font-extrabold text-slate-900">
+                {flag.titleAr}
+              </h4>
+              <p className="text-xs text-slate-700 leading-relaxed">{flag.riskAr}</p>
+              <div className="bg-white border border-rose-200/80 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900">
+                {flag.askAr}
+              </div>
+            </div>
+          ))}
+        </div>
+      </AccordionCard>
+
+      {/* 6. قائمة تحقق العميل التفاعلية قبل التعاقد */}
       {!compact && <PreContractChecklist />}
     </div>
   );

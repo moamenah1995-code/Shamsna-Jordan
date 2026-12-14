@@ -42,23 +42,97 @@ export const JORDAN_AZIMUTH_PRESETS: AzimuthPresetOption[] = [
   { deg: 270, labelAr: 'غرب (270°)', shortAr: 'غرب 270°' },
 ];
 
+export type PanelTechnologyId = 'ntopcon' | 'mono_perc' | 'thin_film';
+
+export interface PanelTechnologyPreset {
+  id: PanelTechnologyId;
+  labelAr: string;
+  shortAr: string;
+  defaultTempCoeffPctPerC: number;
+  defaultNoctC: number;
+  efficiencyPct: number;
+  degradationPctPerYear: number;
+  noteAr: string;
+}
+
+export const PANEL_TECHNOLOGY_PRESETS: PanelTechnologyPreset[] = [
+  {
+    id: 'ntopcon',
+    labelAr: 'N-Type TOPCon (أداء حراري متفوق)',
+    shortAr: 'N-Type TOPCon',
+    defaultTempCoeffPctPerC: -0.30,
+    defaultNoctC: 44,
+    efficiencyPct: 22.3,
+    degradationPctPerYear: 0.4,
+    noteAr: 'معامل حرارة منخفض (-0.29 إلى -0.32%/°C) وتدهور سنوي بطيء 0.4%',
+  },
+  {
+    id: 'mono_perc',
+    labelAr: 'Mono-PERC (قياسي شائع)',
+    shortAr: 'Mono-PERC',
+    defaultTempCoeffPctPerC: -0.36,
+    defaultNoctC: 45,
+    efficiencyPct: 21.2,
+    degradationPctPerYear: 0.55,
+    noteAr: 'معامل حرارة (-0.35 إلى -0.40%/°C) وموثوقية عالية في السوق',
+  },
+  {
+    id: 'thin_film',
+    labelAr: 'Thin-Film (الأفضل للمناخ شديد الحرارة)',
+    shortAr: 'Thin-Film',
+    defaultTempCoeffPctPerC: -0.20,
+    defaultNoctC: 46,
+    efficiencyPct: 19.5,
+    degradationPctPerYear: 0.5,
+    noteAr: 'أقل تأثراً بارتفاع الحرارة (-0.20%/°C) — مناسب للعقبة والصحراء',
+  },
+];
+
+export function getPanelTechnologyPreset(
+  techId?: PanelTechnologyId
+): PanelTechnologyPreset {
+  return (
+    PANEL_TECHNOLOGY_PRESETS.find((t) => t.id === techId) ??
+    PANEL_TECHNOLOGY_PRESETS[0]
+  );
+}
+
+/**
+ * Physics-based NOCT operating cell temperature:
+ * T_cell = T_ambient + (NOCT - 20) * (Irradiance / 800)
+ */
+export function computeNoctCellTempC(
+  ambientTempC: number,
+  noctC: number,
+  irradianceWm2 = 1000
+): number {
+  const safeAmb = Number.isFinite(ambientTempC) ? ambientTempC : 25;
+  const safeNoct = Math.max(38, Math.min(52, Number.isFinite(noctC) ? noctC : 45));
+  const safeIrr = Math.max(100, Math.min(1200, Number.isFinite(irradianceWm2) ? irradianceWm2 : 1000));
+  return Number((safeAmb + (safeNoct - 20) * (safeIrr / 800)).toFixed(1));
+}
+
 export interface EngineeringAssumptionsInput {
   latitudeDeg: number;
   optimalTiltDeg: number;
   avgAnnualAmbientTempC: number;
   avgDaytimeCellTempC: number;
   summerMaxAmbientTempC: number;
+  julyAmbientTempC?: number; // Monthly PVGIS July ambient mean (°C)
+  panelTechnology?: PanelTechnologyId;
+  panelNoctC?: number; // Datasheet NOCT (typically 44–48°C)
+  panelEfficiencyPct?: number;
   roofOrientationMode?: 'south' | 'east_west' | 'flat';
   mountingType?: 'rooftop' | 'elevated' | 'ground';
   roofStructureType?: 'concrete' | 'sandwich_panel' | 'tile' | 'ground';
   tiltDeg?: number;
   azimuthDeg?: number;
   panelTempCoeffPmaxPctPerC?: number; // default -0.36%/°C (Jordan modern mono/TOPCon baseline)
-  cellSummerMaxTempC?: number; // default max(62, summerMaxAmbientTempC + 25)
-  cableLossPct?: number; // Wiring loss (DC + AC), default 2.0%
+  cellSummerMaxTempC?: number; // default NOCT-computed from summerMaxAmbientTempC
+  cableLossPct?: number; // Wiring loss (DC + AC), default calculated dynamically
   inverterLossPct?: number; // 100 - Euro efficiency, default 2.5%
   dustLossPct?: number; // Governorate-calibrated soiling loss, default 5.8%
-  mismatchLossPct?: number; // Array mismatch + LID, default 2.0%
+  mismatchLossPct?: number; // Array mismatch + LID, default 2.0% (0.5% with micro-inverters/optimizers)
   shadingLossPct?: number; // Site shading, default 0%
   availabilityLossPct?: number; // Grid outage & scheduled maintenance, default 1.2%
 }
@@ -100,13 +174,20 @@ export interface EngineeringAssumptionsResult {
   orientationEfficiencyPct: number;
   orientationLossPct: number;
 
-  // 3. Temperature Coefficient & Mounting Ventilation Thermal Model
+  // 3. Temperature Coefficient, Datasheet NOCT & Mounting Ventilation Thermal Model
+  panelTechnology: PanelTechnologyId;
+  panelTechnologyLabelAr: string;
+  panelNoctC: number;
+  panelEfficiencyPct: number;
   panelTempCoeffPmaxPctPerC: number;
   avgAnnualAmbientTempC: number;
   avgDaytimeCellTempC: number;
   mountingCellDeltaC: number;
   summerMaxAmbientTempC: number;
   cellSummerMaxTempC: number;
+  julyAmbientTempC: number;
+  julyCellTempC: number;
+  julyThermalLossPct: number;
   annualThermalLossPct: number;
   summerPeakThermalLossPct: number;
 
@@ -255,23 +336,49 @@ export function computeEngineeringAssumptions(
         ? -3.5
         : 0;
 
-  // Temperature coefficient (-0.36%/°C calibrated Jordan crystalline baseline, -0.29%/°C N-Type TOPCon)
+  // Panel technology & datasheet NOCT thermal model
+  const inferredTech: PanelTechnologyId =
+    input.panelTechnology ??
+    (typeof input.panelTempCoeffPmaxPctPerC === 'number' && Math.abs(input.panelTempCoeffPmaxPctPerC) <= 0.24
+      ? 'thin_film'
+      : typeof input.panelTempCoeffPmaxPctPerC === 'number' && Math.abs(input.panelTempCoeffPmaxPctPerC) >= 0.34
+        ? 'mono_perc'
+        : 'ntopcon');
+  const techPreset = getPanelTechnologyPreset(inferredTech);
+  const panelNoctC = Number(
+    Math.max(40, Math.min(50, finiteOr(input.panelNoctC, techPreset.defaultNoctC))).toFixed(1)
+  );
+  const panelEfficiencyPct = Number(
+    Math.max(16, Math.min(25, finiteOr(input.panelEfficiencyPct, techPreset.efficiencyPct))).toFixed(1)
+  );
+  const noctDeltaC = typeof input.panelNoctC === 'number' ? panelNoctC - 45 : 0;
+
+  // Temperature coefficient (-0.36%/°C calibrated Jordan crystalline baseline, -0.30%/°C N-Type TOPCon, -0.20%/°C Thin-Film)
   const rawCoeff = finiteOr(input.panelTempCoeffPmaxPctPerC, -0.36);
   const absCoeff = Math.abs(rawCoeff) <= 0.02 ? Math.abs(rawCoeff) * 100 : Math.abs(rawCoeff);
-  const panelTempCoeffPmaxPctPerC = Number((-Math.min(0.6, Math.max(0.2, absCoeff))).toFixed(2));
+  const panelTempCoeffPmaxPctPerC = Number((-Math.min(0.6, Math.max(0.15, absCoeff))).toFixed(2));
 
   const avgAnnualAmbientTempC = Number(finiteOr(input.avgAnnualAmbientTempC, 18.5).toFixed(1));
   const summerMaxAmbientTempC = Number(finiteOr(input.summerMaxAmbientTempC, 39).toFixed(1));
+  const julyAmbientTempC = Number(
+    finiteOr(input.julyAmbientTempC, Math.max(24, summerMaxAmbientTempC - 6)).toFixed(1)
+  );
   const baseDaytimeCell = finiteOr(input.avgDaytimeCellTempC, 45);
-  const avgDaytimeCellTempC = Math.max(25, Math.round(baseDaytimeCell + mountingCellDeltaC));
+  const avgDaytimeCellTempC = Math.max(25, Math.round(baseDaytimeCell + mountingCellDeltaC + noctDeltaC * 0.6));
+  const julyCellTempC = Number(
+    Math.max(35, computeNoctCellTempC(julyAmbientTempC, panelNoctC, 1000) + mountingCellDeltaC).toFixed(1)
+  );
   const baseSummerCell = finiteOr(
     input.cellSummerMaxTempC,
-    Math.max(62, summerMaxAmbientTempC + 25)
+    computeNoctCellTempC(summerMaxAmbientTempC, panelNoctC, 1000)
   );
   const cellSummerMaxTempC = Math.max(45, Math.round(baseSummerCell + mountingCellDeltaC));
 
   const annualThermalLossPct = Number(
     (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, avgDaytimeCellTempC - 25)).toFixed(1)
+  );
+  const julyThermalLossPct = Number(
+    (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, julyCellTempC - 25)).toFixed(1)
   );
   const summerPeakThermalLossPct = Number(
     (Math.abs(panelTempCoeffPmaxPctPerC) * Math.max(0, cellSummerMaxTempC - 25)).toFixed(1)
@@ -302,7 +409,7 @@ export function computeEngineeringAssumptions(
       id: 'temperature',
       labelAr: 'خسائر الحرارة (Temperature Losses)',
       lossPct: annualThermalLossPct,
-      engineeringBasisAr: `حرارة الخلية النهارية ${avgDaytimeCellTempC}°C فوق معيار 25°C × معامل ${panelTempCoeffPmaxPctPerC}%/°C`,
+      engineeringBasisAr: `حرارة الخلية النهارية ${avgDaytimeCellTempC}°C (NOCT ${panelNoctC}°C · تموز ${julyCellTempC}°C) × معامل ${panelTempCoeffPmaxPctPerC}%/°C`,
     },
     {
       id: 'soiling',
@@ -314,13 +421,16 @@ export function computeEngineeringAssumptions(
       id: 'mismatch',
       labelAr: 'خسائر عدم التطابق والتدهور المبكر (Mismatch & LID)',
       lossPct: mismatchLossPct,
-      engineeringBasisAr: 'تفاوت خصائص I-V بين الألواح والتدهور الضوئي الأولي',
+      engineeringBasisAr:
+        mismatchLossPct <= 0.8
+          ? 'عاكسات مصغرة / محسنات قدرة (Micro-Inverters / Optimizers)'
+          : 'تفاوت خصائص I-V بين السلاسل والتدهور الضوئي الأولي',
     },
     {
       id: 'wiring',
       labelAr: 'خسائر الكابلات والتوصيلات (Wiring Losses DC + AC)',
       lossPct: cableLossPct,
-      engineeringBasisAr: 'هبوط الجهد الفعلي على كابلات DC و AC ومعامل الحرارة',
+      engineeringBasisAr: 'هبوط الجهد الفعلي المحسوب من أطوال ومقاطع كابلات DC و AC',
     },
     {
       id: 'inverter',
@@ -399,12 +509,19 @@ export function computeEngineeringAssumptions(
     orientationEfficiencyPct: Math.round(poa.orientationFactor * 100),
     orientationLossPct: poa.orientationLossPct,
 
+    panelTechnology: inferredTech,
+    panelTechnologyLabelAr: techPreset.labelAr,
+    panelNoctC,
+    panelEfficiencyPct,
     panelTempCoeffPmaxPctPerC,
     avgAnnualAmbientTempC,
     avgDaytimeCellTempC,
     mountingCellDeltaC,
     summerMaxAmbientTempC,
     cellSummerMaxTempC,
+    julyAmbientTempC,
+    julyCellTempC,
+    julyThermalLossPct,
     annualThermalLossPct,
     summerPeakThermalLossPct,
 

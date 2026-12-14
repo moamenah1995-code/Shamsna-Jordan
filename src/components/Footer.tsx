@@ -89,13 +89,27 @@ export const Footer: React.FC<FooterProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex flex-wrap items-center gap-4 shrink-0">
               <Link
                 to="/about"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="font-bold text-amber-400 hover:text-amber-300 underline underline-offset-4"
               >
                 من نحن واتصل بنا
+              </Link>
+              <Link
+                to="/privacy"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-semibold text-slate-200 hover:text-amber-300 underline underline-offset-4"
+              >
+                سياسة الخصوصية
+              </Link>
+              <Link
+                to="/terms"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-semibold text-slate-200 hover:text-amber-300 underline underline-offset-4"
+              >
+                شروط الاستخدام
               </Link>
               <span className="text-slate-400 tabular-nums">
                 © {new Date().getFullYear()} شمسنا الأردن
@@ -116,6 +130,12 @@ export const Footer: React.FC<FooterProps> = ({
               مصادر البيانات: PVGIS 5.3 (1994–2023) · Global Solar Atlas · هيئة تنظيم قطاع الطاقة والمعادن (EMRC) · شركات التوزيع الأردنية ·{' '}
               <strong className="text-white">تاريخ آخر تحديث: ديسمبر 2026</strong>.
             </p>
+            <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11px] text-slate-300">
+              <span>✓ الحسابات مبنية على بيانات PVGIS 5.3 / Global Solar Atlas</span>
+              <span>✓ متوافق مع اشتراطات الربط لدى JEPCO / IDECO / EDCO</span>
+              <span>✓ دعم معايير السلامة الكهربائية (SPD Type 2، التأريض &lt; 5Ω، قواطع DC/AC)</span>
+              <span>✓ منهجية حساب ديناميكية مبنية على مناخ وظروف كل موقع</span>
+            </div>
           </div>
         </div>
       </footer>
@@ -209,20 +229,24 @@ export const Footer: React.FC<FooterProps> = ({
               </strong>
               ، ومعامل الأداء <strong className="text-white">Performance Ratio (PR: 75%–85%)</strong>، ومعايير التحجيم لدى شركات التوزيع (JEPCO, IDECO, EDCO).
             </p>
-            <div className="pt-1 flex flex-wrap gap-2 text-[11px] text-slate-200">
-              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                <span>PVGIS 5.3 / Global Solar Atlas</span>
-              </span>
-              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                <span>PR قياسي 75%–85%</span>
-              </span>
-              <span className="inline-flex items-center gap-1 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                <span>معايير IEC &amp; EMRC</span>
-              </span>
-            </div>
+            <ul className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-200">
+              <li className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>الحسابات مبنية على بيانات PVGIS 5.3 / Global Solar Atlas</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>متوافق مع اشتراطات الربط لدى JEPCO / IDECO / EDCO</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>دعم معايير السلامة (SPD Type 2، التأريض &lt; 5Ω، قواطع DC/AC)</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>منهجية حساب ديناميكية مبنية على مناخ وظروف كل موقع</span>
+              </li>
+            </ul>
           </div>
         </div>
 
@@ -433,6 +457,20 @@ export const Footer: React.FC<FooterProps> = ({
                   المرجع والمعادلات (PVGIS)
                 </Link>
                 <Link
+                  to="/news"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('news');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  الأخبار والمقالات العلمية (PV)
+                </Link>
+                <Link
                   to="/services?track=engineer"
                   onClick={(e) => {
                     if (onNavigateServices) {
@@ -466,6 +504,20 @@ export const Footer: React.FC<FooterProps> = ({
                   className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
                 >
                   من نحن واتصل بنا
+                </Link>
+                <Link
+                  to="/privacy"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  سياسة الخصوصية
+                </Link>
+                <Link
+                  to="/terms"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  شروط الاستخدام
                 </Link>
               </div>
             </div>

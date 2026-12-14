@@ -1,6 +1,9 @@
 import {
+  ClimatePatternInsights,
   DAYS_IN_MONTH,
+  DynamicEngineeringRecommendation,
   GovernorateData,
+  HouseholdConsumptionPatternId,
   InputMode,
   JORDAN_GOVERNORATES,
   JORDAN_MONTH_NAMES_AR,
@@ -9,13 +12,19 @@ import {
   LoadProfileId,
   MountingType,
   PanelWattage,
+  PeakConsumptionPeriodId,
   ROOF_OBSTACLE_OPTIONS,
   RoofObstacleId,
   RoofStructureType,
+  SeasonProfileId,
   SectorType,
   UtilityCompanyData,
   UtilityComplianceEvaluation,
+  buildDynamicPatternRecommendation,
+  computeClimatePatternInsights,
   evaluateUtilityCompliance,
+  getHouseholdPatternOption,
+  resolveEffectivePatternDaytimePct,
   resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
 import {
@@ -32,8 +41,10 @@ import {
 import type { ShadingSimulationUserState } from './solarShadingSimulation';
 import {
   EngineeringAssumptionsResult,
+  PanelTechnologyId,
   calculatePlaneOfArrayOrientation,
   computeEngineeringAssumptions,
+  getPanelTechnologyPreset,
 } from './engineeringAssumptions';
 
 export type { MountingType, RoofObstacleId, RoofStructureType, SectorType };
@@ -138,6 +149,8 @@ export interface CalculatorInput {
   daytimeHeaterOrPump?: boolean;
   waterHeaterType?: 'solar_heater' | 'electric_heater';
   loadProfileId?: LoadProfileId;
+  householdPattern?: HouseholdConsumptionPatternId;
+  peakConsumptionPeriod?: PeakConsumptionPeriodId;
   contractualPhase?: '1_phase' | '3_phase';
   obstacles?: RoofObstacleId[];
   panelWattage: PanelWattage;
@@ -160,12 +173,18 @@ export interface CalculatorInput {
   betaVmpPctPerCOverride?: number; // e.g., -0.34 (%/°C)
   tMinSiteCOverride?: number; // Optional override for minimum winter site temperature (°C)
   panelsPerStringOverride?: number; // Optional manual string sizing override to test String Voltage Limit
-  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.36%/°C baseline (-0.29%/°C N-Type)
+  panelTempCoeffPmaxPctPerC?: number; // e.g., -0.36%/°C baseline (-0.30%/°C N-Type, -0.20%/°C Thin-Film)
+  panelTechnology?: PanelTechnologyId;
+  panelNoctC?: number; // Datasheet NOCT (°C), typically 44–48°C
+  seasonMode?: SeasonProfileId;
+  householdSize?: number;
+  tiltOptimizationMode?: 'annual' | 'winter' | 'summer';
+  usesMicroInvertersOrOptimizers?: boolean;
   cellSummerMaxTempC?: number; // e.g., 65°C
-  cableLossPct?: number; // Wiring loss (default 2.0%)
+  cableLossPct?: number; // Wiring loss (calculated dynamically from cable lengths when omitted)
   inverterLossPct?: number; // Inverter loss (default 2.5%)
   dustLossPct?: number; // Soiling loss (defaults to governorate.dustImpactPct)
-  mismatchLossPct?: number; // Mismatch loss (default 2.0%)
+  mismatchLossPct?: number; // Mismatch loss (2.0% string, 0.5% micro-inverters/optimizers)
   availabilityLossPct?: number; // Availability loss (default 1.2%)
   azimuthDeg?: number;
   tiltDeg?: number;
@@ -381,7 +400,15 @@ export interface FullSolarFeasibilityResult extends SolarCalculationResult {
   gsaDeviationPct: number; // |calibrated - GSA| / GSA * 100
   billingScheme: BillingScheme;
   loadProfileId: LoadProfileId;
+  householdPattern: HouseholdConsumptionPatternId;
+  peakConsumptionPeriod?: PeakConsumptionPeriodId;
+  seasonMode: SeasonProfileId;
+  climatePatternInsights: ClimatePatternInsights;
+  usesMicroInvertersOrOptimizers: boolean;
   selfConsumptionRatioPct: number;
+  monthlyDaytimeDirectKwh: number;
+  monthlyNighttimeOrGridKwh: number;
+  dynamicEngineeringRecommendation: DynamicEngineeringRecommendation;
   coverageTargetPct: number;
   systemArchitecture: SystemArchitecture;
   contractualPhase: '1_phase' | '3_phase';
@@ -719,10 +746,15 @@ export function computeNetBillingAnnualSavings(params: {
     };
   }
 
-  // EMRC Jordan Net Billing: Separate direct daytime Self-Consumption from Exported Surplus & Nighttime Grid Import
+  // EMRC Jordan Net Billing: Split user's total monthly consumption (monthlyKwh) into direct daytime load vs nighttime/grid load
   const monthlyGenerationKwh = annualGenerationKwh / 12;
   const ratio = Math.max(0.15, Math.min(0.95, selfConsumptionRatioPct / 100));
-  const selfConsumedMonthlyKwh = Math.min(monthlyKwh, monthlyGenerationKwh * ratio);
+  const daytimeConsumptionMonthlyKwh = monthlyKwh * ratio;
+  const selfConsumedMonthlyKwh = Math.min(
+    monthlyKwh,
+    monthlyGenerationKwh,
+    daytimeConsumptionMonthlyKwh
+  );
   const exportedMonthlyKwh = Math.max(0, monthlyGenerationKwh - selfConsumedMonthlyKwh);
   const importedFromGridMonthlyKwh = Math.max(0, monthlyKwh - selfConsumedMonthlyKwh);
 
@@ -1891,7 +1923,32 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const defaultInverterLoss = invCatalog
     ? Number((100 - invCatalog.euroEfficiencyPct).toFixed(1))
     : 2.5;
-  const defaultTempCoeff = pvCatalog ? pvCatalog.betaPmaxPctPerC : -0.36;
+  const selectedTechPreset = input.panelTechnology
+    ? getPanelTechnologyPreset(input.panelTechnology)
+    : undefined;
+  const defaultTempCoeff = pvCatalog
+    ? pvCatalog.betaPmaxPctPerC
+    : selectedTechPreset
+      ? selectedTechPreset.defaultTempCoeffPctPerC
+      : -0.36;
+
+  // Dynamic cable wiring loss based on actual DC/AC cable run distances (25m DC + 20m AC = 2.0% nominal)
+  const effectiveDcLenInput = Math.max(2, Math.round(finiteOr(input.dcCableLengthM, 25)));
+  const effectiveAcLenInput = Math.max(2, Math.round(finiteOr(input.acCableLengthM, 20)));
+  const hasExplicitCableRun =
+    typeof input.dcCableLengthM === 'number' || typeof input.acCableLengthM === 'number';
+  const computedCableLossPct = hasExplicitCableRun
+    ? Number(
+        Math.max(
+          0.7,
+          Math.min(5.5, (effectiveDcLenInput / 25) * 0.8 + (effectiveAcLenInput / 20) * 1.2)
+        ).toFixed(1)
+      )
+    : 2.0;
+
+  const usesMicroInvertersOrOptimizers = Boolean(input.usesMicroInvertersOrOptimizers);
+  const resolvedMismatchLossPct =
+    input.mismatchLossPct ?? (usesMicroInvertersOrOptimizers ? 0.5 : 2.0);
 
   const engineeringAssumptions = computeEngineeringAssumptions({
     latitudeDeg: input.siteLocation?.lat ?? governorate.lat,
@@ -1900,18 +1957,20 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     avgDaytimeCellTempC: governorate.avgDaytimeCellTempC,
     summerMaxAmbientTempC:
       input.siteLocation?.weather?.summerDesignMaxTempC ?? governorate.summerDesignTempC,
+    julyAmbientTempC: governorate.monthlyAmbientTempC[6],
+    panelTechnology: input.panelTechnology,
+    panelNoctC: input.panelNoctC,
     roofOrientationMode,
     mountingType: input.mountingType,
     roofStructureType: input.roofStructureType ?? 'concrete',
     tiltDeg: input.tiltDeg,
     azimuthDeg: input.azimuthDeg,
     panelTempCoeffPmaxPctPerC: input.panelTempCoeffPmaxPctPerC ?? defaultTempCoeff,
-    cellSummerMaxTempC:
-      input.cellSummerMaxTempC ?? Math.max(62, governorate.summerDesignTempC + 25),
-    cableLossPct: input.cableLossPct ?? 2.0,
+    cellSummerMaxTempC: input.cellSummerMaxTempC,
+    cableLossPct: input.cableLossPct ?? computedCableLossPct,
     inverterLossPct: input.inverterLossPct ?? defaultInverterLoss,
     dustLossPct: input.dustLossPct ?? governorate.dustImpactPct,
-    mismatchLossPct: input.mismatchLossPct ?? 2.0,
+    mismatchLossPct: resolvedMismatchLossPct,
     shadingLossPct,
     availabilityLossPct: input.availabilityLossPct ?? 1.2,
   });
@@ -1978,29 +2037,65 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const batteryDodPct = input.batteryDodPct ?? 90;
   const batteryUsableKwh = computeBatteryUsableKwh(activeBatteryKwh, batteryDodPct);
 
-  // Dynamic Load Profile & Water Heater Integration
+  // Dynamic Load Profile & Standard Household Consumption Pattern Integration
   const isElectricHeaterOrDaytimeLoad =
     input.waterHeaterType === 'electric_heater' || Boolean(input.daytimeHeaterOrPump);
+  const resolvedHouseholdPattern: HouseholdConsumptionPatternId =
+    input.householdPattern ??
+    (typeof input.selfConsumptionRatioPct === 'number' && input.selfConsumptionRatioPct >= 76
+      ? 'empty_night'
+      : input.loadProfileId === 'commercial_workshop' ||
+          (typeof input.selfConsumptionRatioPct === 'number' && input.selfConsumptionRatioPct >= 58)
+        ? 'active_day'
+        : input.loadProfileId === 'residential_daytime' ||
+            (typeof input.selfConsumptionRatioPct === 'number' && input.selfConsumptionRatioPct >= 40)
+          ? 'balanced_high'
+          : typeof input.selfConsumptionRatioPct === 'number' && input.selfConsumptionRatioPct <= 20
+            ? 'night_heavy'
+            : 'empty_day');
+  const seasonMode: SeasonProfileId = input.seasonMode ?? 'annual_balanced';
+  const climatePatternInsights = computeClimatePatternInsights(
+    governorate.id,
+    resolvedHouseholdPattern,
+    input.peakConsumptionPeriod,
+    input.householdSize
+  );
+  const householdPatternOption = getHouseholdPatternOption(resolvedHouseholdPattern);
+  const patternEffectiveDayPct = resolveEffectivePatternDaytimePct(
+    resolvedHouseholdPattern,
+    input.peakConsumptionPeriod,
+    seasonMode !== 'annual_balanced' || typeof input.householdSize === 'number'
+      ? {
+          seasonMode,
+          governorateId: governorate.id,
+          householdSize: input.householdSize,
+        }
+      : undefined
+  );
   const defaultLoadProfileId: LoadProfileId =
     input.loadProfileId ??
     (input.sector === 'industrial' || input.sector === 'commercial'
       ? 'commercial_workshop'
-      : 'residential_evening');
+      : householdPatternOption.mappedLoadProfileId);
   const selectedProfile =
     LOAD_PROFILE_OPTIONS.find((p) => p.id === defaultLoadProfileId) ?? LOAD_PROFILE_OPTIONS[0];
 
   const profileSelfConsumptionPct =
-    defaultLoadProfileId === 'residential_evening'
-      ? isElectricHeaterOrDaytimeLoad
-        ? selectedProfile.withElectricHeaterPct
-        : selectedProfile.defaultSelfConsumptionPct
-      : defaultLoadProfileId === 'residential_daytime'
+    input.householdPattern || input.peakConsumptionPeriod || seasonMode !== 'annual_balanced'
+      ? input.sector === 'industrial'
+        ? 82
+        : patternEffectiveDayPct
+      : defaultLoadProfileId === 'residential_evening'
         ? isElectricHeaterOrDaytimeLoad
           ? selectedProfile.withElectricHeaterPct
           : selectedProfile.defaultSelfConsumptionPct
-        : input.sector === 'industrial'
-          ? 82
-          : selectedProfile.defaultSelfConsumptionPct;
+        : defaultLoadProfileId === 'residential_daytime'
+          ? isElectricHeaterOrDaytimeLoad
+            ? selectedProfile.withElectricHeaterPct
+            : selectedProfile.defaultSelfConsumptionPct
+          : input.sector === 'industrial'
+            ? 82
+            : selectedProfile.defaultSelfConsumptionPct;
 
   const selfSufficiencyPct =
     systemArchitecture === 'off_grid'
@@ -2308,7 +2403,11 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const degradationRateDec =
     finiteOr(
       fin?.annualDegradationPct,
-      pvCatalog ? pvCatalog.annualDegradationPct : ANNUAL_DEGRADATION_RATE * 100
+      pvCatalog
+        ? pvCatalog.annualDegradationPct
+        : selectedTechPreset
+          ? selectedTechPreset.degradationPctPerYear
+          : ANNUAL_DEGRADATION_RATE * 100
     ) / 100;
   const annualOmPerKwp = finiteOr(fin?.annualOmPerKwpJod, ANNUAL_OM_PER_KWP_JOD);
 
@@ -2412,7 +2511,40 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     gsaDeviationPct,
     billingScheme,
     loadProfileId: defaultLoadProfileId,
+    householdPattern: resolvedHouseholdPattern,
+    peakConsumptionPeriod: input.peakConsumptionPeriod,
+    seasonMode,
+    climatePatternInsights,
+    usesMicroInvertersOrOptimizers,
     selfConsumptionRatioPct,
+    monthlyDaytimeDirectKwh: Math.round(
+      core.monthlyKwh *
+        ((systemArchitecture === 'on_grid' ? selfConsumptionRatioPct : patternEffectiveDayPct) /
+          100)
+    ),
+    monthlyNighttimeOrGridKwh: Math.max(
+      0,
+      core.monthlyKwh -
+        Math.round(
+          core.monthlyKwh *
+            ((systemArchitecture === 'on_grid' ? selfConsumptionRatioPct : patternEffectiveDayPct) /
+              100)
+        )
+    ),
+    dynamicEngineeringRecommendation: (() => {
+      const patternDayPct =
+        systemArchitecture === 'on_grid' ? selfConsumptionRatioPct : patternEffectiveDayPct;
+      const directKwh = Math.round(core.monthlyKwh * (patternDayPct / 100));
+      const nightKwh = Math.max(0, core.monthlyKwh - directKwh);
+      return buildDynamicPatternRecommendation({
+        patternId: resolvedHouseholdPattern,
+        peakPeriodId: input.peakConsumptionPeriod,
+        daytimePct: patternDayPct,
+        directKwh,
+        nightKwh,
+        systemArchitecture,
+      });
+    })(),
     coverageTargetPct,
     systemArchitecture,
     contractualPhase,

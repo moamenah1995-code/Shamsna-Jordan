@@ -55,13 +55,34 @@ export const CompactFooter: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to="/news"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-emerald-300 hover:text-emerald-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              المعرفة والأخبار الشمسية
+            </Link>
             <Link
               to="/about"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
               من نحن واتصل بنا
+            </Link>
+            <Link
+              to="/privacy"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2 py-2 rounded-lg font-semibold text-slate-200 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              سياسة الخصوصية
+            </Link>
+            <Link
+              to="/terms"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2 py-2 rounded-lg font-semibold text-slate-200 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              شروط الاستخدام
             </Link>
             <span className="text-slate-300 tabular-nums">
               © {new Date().getFullYear()} شمسنا الأردن
@@ -82,6 +103,12 @@ export const CompactFooter: React.FC = () => {
             مصادر البيانات: PVGIS 5.3 (1994–2023) · Global Solar Atlas · هيئة تنظيم قطاع الطاقة والمعادن (EMRC) · شركات التوزيع الأردنية ·{' '}
             <strong className="text-white">تاريخ آخر تحديث: ديسمبر 2026</strong>.
           </p>
+          <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11px] text-slate-300">
+            <span>✓ الحسابات مبنية على بيانات PVGIS 5.3 / Global Solar Atlas</span>
+            <span>✓ متوافق مع اشتراطات الربط لدى JEPCO / IDECO / EDCO</span>
+            <span>✓ دعم معايير السلامة الكهربائية (SPD Type 2، التأريض &lt; 5Ω، قواطع DC/AC)</span>
+            <span>✓ منهجية حساب ديناميكية مبنية على مناخ وظروف كل موقع</span>
+          </div>
         </div>
       </div>
     </footer>

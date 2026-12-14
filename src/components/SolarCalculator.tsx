@@ -14,6 +14,7 @@ import {
   Factory,
   FileText,
   HardHat,
+  HelpCircle,
   Home,
   Info,
   Leaf,
@@ -21,29 +22,47 @@ import {
   Loader2,
   MapPin,
   Maximize2,
+  MessageCircle,
   Send,
   ShieldAlert,
   ShieldCheck,
   Sun,
+  Thermometer,
   Wrench,
   Zap,
 } from 'lucide-react';
 import {
+  HOUSEHOLD_CONSUMPTION_PATTERNS,
+  HouseholdConsumptionPatternId,
   InputMode,
   JORDAN_GOVERNORATES,
   LOAD_PROFILE_OPTIONS,
+  LOAD_PROFILE_STUDY_DISCLAIMER_AR,
   LoadProfileId,
   MountingType,
+  NET_BILLING_PATTERN_WHY_NOTE_AR,
+  PEAK_CONSUMPTION_PERIODS,
   PanelWattage,
+  PeakConsumptionPeriodId,
   ROOF_STRUCTURE_OPTIONS,
   RoofStructureType,
+  SEASON_PROFILE_OPTIONS,
   SECTOR_OPTIONS,
+  SeasonProfileId,
   SectorType,
+  getHouseholdPatternOption,
+  getPeakConsumptionPeriodOption,
+  resolveEffectivePatternDaytimePct,
 } from '../data/jordanSolarData';
 import {
   JORDAN_INVERTERS_CATALOG,
   JORDAN_PV_MODULES_CATALOG,
 } from '../data/jordanEquipmentCatalog';
+import {
+  PANEL_TECHNOLOGY_PRESETS,
+  PanelTechnologyId,
+  getPanelTechnologyPreset,
+} from '../utils/engineeringAssumptions';
 import {
   BillingScheme,
   CalculatorInput,
@@ -77,8 +96,14 @@ const JordanGovernoratesClimateCharts = lazy(() =>
     default: m.JordanGovernoratesClimateCharts,
   }))
 );
+const PvgisGovernorateIrradianceTable = lazy(() =>
+  import('./PvgisGovernorateIrradianceTable').then((m) => ({
+    default: m.PvgisGovernorateIrradianceTable,
+  }))
+);
 import { AccordionCard } from './AccordionCard';
 import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart';
+import { EngineeringMethodologyModal } from './EngineeringMethodologyModal';
 import { InverterMarketComparisonPanel } from './InverterMarketComparisonPanel';
 import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
 import { SolarPdfReport } from './SolarPdfReport';
@@ -220,6 +245,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
       document.getElementById(`calc-tab-${targetTab.id}`)?.focus();
     }
   };
+  const [showMethodologyModal, setShowMethodologyModal] = useState(false);
+  const [showGovernoratesMapTable, setShowGovernoratesMapTable] = useState(false);
   const [billOcrStatus, setBillOcrStatus] = useState<{
     loading: boolean;
     error: string | null;
@@ -406,6 +433,39 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     });
   };
 
+  const handleHouseholdPatternChange = (patternId: HouseholdConsumptionPatternId) => {
+    const opt = getHouseholdPatternOption(patternId);
+    const activePeak = input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
+    const patch: Partial<CalculatorInput> = {
+      householdPattern: patternId,
+      loadProfileId:
+        input.sector === 'commercial' || input.sector === 'industrial'
+          ? 'commercial_workshop'
+          : opt.mappedLoadProfileId,
+    };
+    if (result.systemArchitecture === 'on_grid') {
+      patch.selfConsumptionRatioPct =
+        input.sector === 'industrial'
+          ? 82
+          : resolveEffectivePatternDaytimePct(patternId, activePeak);
+    }
+    onChangeInput(patch);
+  };
+
+  const handlePeakPeriodChange = (periodId: PeakConsumptionPeriodId) => {
+    const activePattern = input.householdPattern ?? result.householdPattern;
+    const patch: Partial<CalculatorInput> = {
+      peakConsumptionPeriod: periodId,
+    };
+    if (result.systemArchitecture === 'on_grid') {
+      patch.selfConsumptionRatioPct =
+        input.sector === 'industrial'
+          ? 82
+          : resolveEffectivePatternDaytimePct(activePattern, periodId);
+    }
+    onChangeInput(patch);
+  };
+
   const handleArchitectureChange = (arch: SystemArchitecture) => {
     if (arch === result.systemArchitecture) return;
     if (arch === 'hybrid' || arch === 'off_grid') {
@@ -424,78 +484,104 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
         selfConsumptionRatioPct: boostedSelf,
       });
     } else {
+      const activePattern = input.householdPattern ?? result.householdPattern;
+      const activePeak = input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
+      const patternOpt = getHouseholdPatternOption(activePattern);
       const usesSolarHeater =
         input.waterHeaterType !== 'electric_heater' && !input.daytimeHeaterOrPump;
       const profileId: LoadProfileId =
         input.loadProfileId ??
         (input.sector === 'commercial' || input.sector === 'industrial'
           ? 'commercial_workshop'
-          : 'residential_evening');
+          : patternOpt.mappedLoadProfileId);
       onChangeInput({
         systemArchitecture: 'on_grid',
-        selfConsumptionRatioPct: resolveDaytimePctForProfile(
-          profileId,
-          input.sector,
-          usesSolarHeater
-        ),
+        selfConsumptionRatioPct:
+          input.sector === 'industrial'
+            ? 82
+            : input.sector === 'commercial'
+              ? 70
+              : input.householdPattern || input.peakConsumptionPeriod
+                ? resolveEffectivePatternDaytimePct(activePattern, activePeak)
+                : resolveDaytimePctForProfile(profileId, input.sector, usesSolarHeater),
       });
     }
   };
 
   const handleSectorChange = (sectorId: SectorType) => {
+    const activePattern = input.householdPattern ?? result.householdPattern;
+    const activePeak = input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
+    const activePatternOpt = getHouseholdPatternOption(activePattern);
     const nextProfile: LoadProfileId =
       sectorId === 'industrial' || sectorId === 'commercial'
         ? 'commercial_workshop'
-        : input.loadProfileId === 'residential_daytime'
-          ? 'residential_daytime'
-          : 'residential_evening';
+        : activePatternOpt.mappedLoadProfileId;
     const patch: Partial<CalculatorInput> = {
       sector: sectorId,
       loadProfileId: nextProfile,
     };
     if (result.systemArchitecture === 'on_grid') {
-      const usesSolarHeater =
-        input.waterHeaterType === 'solar_heater' && !input.daytimeHeaterOrPump;
-      patch.selfConsumptionRatioPct = resolveDaytimePctForProfile(
-        nextProfile,
-        sectorId,
-        usesSolarHeater
-      );
+      patch.selfConsumptionRatioPct =
+        sectorId === 'industrial'
+          ? 82
+          : sectorId === 'commercial'
+            ? 55
+            : resolveEffectivePatternDaytimePct(activePattern, activePeak);
     }
     onChangeInput(patch);
   };
 
-  const renderConversionBar = () => (
-    <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-      <div>
-        <div className="text-xs text-amber-300 font-semibold mb-1">
-          الخطوة التالية لتنفيذ مشروعك في {result.governorate.nameAr}
-        </div>
-        <h3 className="font-display text-base sm:text-lg font-bold">
-          قارن عروض شركات التركيب المعتمدة أو احصل على الدراسة الكاملة
-        </h3>
-      </div>
+  const renderConversionBar = () => {
+    const whatsappReviewText = encodeURIComponent(
+      `مرحباً، أرغب في مراجعة هندسية مستقلة لعرض السعر الذي استلمته قبل التوقيع.\n` +
+        `تفاصيل النظام التقديري من شمسنا الأردن:\n` +
+        `- المحافظة: ${result.governorate.nameAr}\n` +
+        `- الاستهلاك الشهري: ${formatJod(result.monthlyKwh)} kWh\n` +
+        `- السعة المقترحة: ${formatNumber(result.systemSizeKwp, 1)} kWp (${result.panelCount} لوح)\n` +
+        `- نوع النظام: ${result.systemArchitecture === 'hybrid' ? `هجين + بطارية ${result.batteryKwh} kWh` : result.systemArchitecture === 'off_grid' ? 'مستقل Off-Grid' : 'متصل بالشبكة On-Grid'}`
+    );
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-        <button
-          type="button"
-          onClick={onOpenLeadModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <Send className="w-4 h-4" aria-hidden="true" />
-          <span>اطلب 3 عروض أسعار مجانية</span>
-        </button>
-        <button
-          type="button"
-          onClick={onOpenReportModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-          <span>تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل</span>
-        </button>
+    return (
+      <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+        <div>
+          <div className="text-xs text-amber-300 font-semibold mb-1">
+            الخطوة التالية لتنفيذ مشروعك في {result.governorate.nameAr}
+          </div>
+          <h3 className="font-display text-base sm:text-lg font-bold">
+            اطلب مراجعة هندسية مستقلة لعرض السعر أو حمّل الدراسة الكاملة
+          </h3>
+        </div>
+
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0">
+          <a
+            href={`https://wa.me/962770795947?text=${whatsappReviewText}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-xl transition-colors whitespace-nowrap"
+          >
+            <MessageCircle className="w-4 h-4" aria-hidden="true" />
+            <span>طلب مراجعة هندسية لعرض سعر</span>
+          </a>
+          <button
+            type="button"
+            onClick={onOpenLeadModal}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Send className="w-4 h-4" aria-hidden="true" />
+            <span>اطلب 3 عروض أسعار مجانية</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenReportModal}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+            <span>تحميل PDF مجاني</span>
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <section id="calculator" className="py-12 sm:py-16 bg-slate-50">
@@ -803,6 +889,40 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 جنوباً
               </p>
 
+              <button
+                type="button"
+                onClick={() => setShowGovernoratesMapTable((prev) => !prev)}
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 hover:text-amber-950 underline underline-offset-4 cursor-pointer min-h-[36px]"
+                aria-expanded={showGovernoratesMapTable}
+              >
+                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {showGovernoratesMapTable
+                    ? 'إخفاء مقارنة الإشعاع الشمسي لمحافظات الأردن الـ 12'
+                    : 'استعرض وقارن الإشعاع الشمسي (PSH) لجميع محافظات الأردن الـ 12'}
+                </span>
+              </button>
+
+              {showGovernoratesMapTable && (
+                <div className="mt-2.5">
+                  <Suspense
+                    fallback={
+                      <div className="p-4 text-xs text-slate-500 border border-slate-200 rounded-xl bg-slate-50">
+                        جاري تحميل جدول المحافظات (PVGIS 5.3)...
+                      </div>
+                    }
+                  >
+                    <PvgisGovernorateIrradianceTable
+                      selectedGovernorateId={input.governorateId}
+                      onSelectGovernorate={(govId) => onChangeInput({ governorateId: govId })}
+                      monthlyKwh={result.monthlyKwh}
+                      performanceRatio={result.performanceRatio}
+                      compact
+                    />
+                  </Suspense>
+                </div>
+              )}
+
               {(input.governorateId === 'aqaba' || result.governorate.isCoastalMarine) && (
                 <div className="mt-2.5 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950">
                   <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
@@ -909,6 +1029,175 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
               </div>
             </div>
 
+            {/* Household Consumption Pattern & Peak Period Selectors (Visible in both Simple & Engineer modes under Net Billing) */}
+            {result.systemArchitecture !== 'off_grid' && result.billingScheme === 'net_billing' && (
+              <div className="pt-3 border-t border-slate-100 space-y-4">
+                <fieldset className="space-y-2.5">
+                  <legend className="text-sm font-bold text-slate-900 mb-1">
+                    4. ما هو النمط الأغلب في منزلك؟
+                  </legend>
+                  <div
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                    role="radiogroup"
+                    aria-label="ما هو النمط الأغلب في منزلك؟"
+                  >
+                    {HOUSEHOLD_CONSUMPTION_PATTERNS.map((pattern, idx) => {
+                      const checked = result.householdPattern === pattern.id;
+                      const spanLast = idx === HOUSEHOLD_CONSUMPTION_PATTERNS.length - 1;
+                      return (
+                        <label
+                          key={pattern.id}
+                          className={`min-h-[44px] w-full text-right px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                            spanLast ? 'sm:col-span-2' : ''
+                          } ${
+                            checked
+                              ? 'bg-amber-50/80 border-amber-500 text-slate-950'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="radio"
+                              name="calc-household-pattern"
+                              value={pattern.id}
+                              checked={checked}
+                              onChange={() => handleHouseholdPatternChange(pattern.id)}
+                              className="h-4 w-4 accent-amber-600 shrink-0 cursor-pointer"
+                            />
+                            <span className="min-w-0">
+                              <span className="block text-xs sm:text-sm font-bold text-slate-900">
+                                {pattern.labelAr}
+                              </span>
+                              <span className="block text-[11px] text-slate-600 mt-0.5 leading-snug">
+                                {pattern.subtitleAr}
+                              </span>
+                            </span>
+                          </span>
+                          {checked && (
+                            <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-bold text-slate-900">
+                    5. ما هي الفترة الأكثر استهلاكاً للكهرباء؟
+                  </legend>
+                  <div
+                    className="grid grid-cols-2 sm:grid-cols-5 gap-1.5"
+                    role="radiogroup"
+                    aria-label="ما هي الفترة الأكثر استهلاكاً للكهرباء؟"
+                  >
+                    {PEAK_CONSUMPTION_PERIODS.map((period) => {
+                      const activePeak = result.peakConsumptionPeriod ?? input.peakConsumptionPeriod;
+                      const checked = activePeak === period.id;
+                      return (
+                        <label
+                          key={period.id}
+                          className={`min-h-[44px] px-2 py-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                            checked
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:text-slate-900'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="calc-peak-consumption-period"
+                            value={period.id}
+                            checked={checked}
+                            onChange={() => handlePeakPeriodChange(period.id)}
+                            className="sr-only"
+                          />
+                          <span className="text-xs font-extrabold">{period.labelAr}</span>
+                          <span
+                            className={`text-[10px] font-mono-num tabular-nums ${
+                              checked ? 'text-amber-300' : 'text-slate-500'
+                            }`}
+                          >
+                            {period.timeWindowAr}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {(result.peakConsumptionPeriod ?? input.peakConsumptionPeriod) && (
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      {
+                        getPeakConsumptionPeriodOption(
+                          result.peakConsumptionPeriod ?? input.peakConsumptionPeriod
+                        ).solarOverlapHintAr
+                      }
+                    </p>
+                  )}
+                </fieldset>
+
+                {/* Dynamic Season & Governorate Climate Sensitivity Selector */}
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-800">الموسم المناخي لحساب التوافق النهاري:</span>
+                    <span className="font-mono-num text-[11px] text-slate-600 tabular-nums">
+                      صيفاً {result.climatePatternInsights.summerDaytimePct}% · شتاءً {result.climatePatternInsights.winterDaytimePct}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+                    {SEASON_PROFILE_OPTIONS.map((seasonOpt) => {
+                      const isActive = (input.seasonMode ?? 'annual_balanced') === seasonOpt.id;
+                      return (
+                        <button
+                          key={seasonOpt.id}
+                          type="button"
+                          onClick={() => {
+                            const activePattern = result.householdPattern;
+                            const activePeak = result.peakConsumptionPeriod ?? input.peakConsumptionPeriod;
+                            const nextPct = resolveEffectivePatternDaytimePct(
+                              activePattern,
+                              activePeak,
+                              seasonOpt.id !== 'annual_balanced'
+                                ? { seasonMode: seasonOpt.id, governorateId: input.governorateId }
+                                : undefined
+                            );
+                            onChangeInput({
+                              seasonMode: seasonOpt.id,
+                              selfConsumptionRatioPct:
+                                result.systemArchitecture === 'on_grid' ? nextPct : input.selfConsumptionRatioPct,
+                            });
+                          }}
+                          className={`py-1.5 px-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                            isActive
+                              ? 'bg-white text-slate-900 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {seasonOpt.labelAr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    {result.climatePatternInsights.climateNoteAr}
+                  </p>
+                </div>
+
+                {/* Live split preview derived from entered consumption */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 font-mono-num tabular-nums">
+                  <span>
+                    نهاري مباشر: <strong className="text-emerald-800">{formatJod(result.monthlyDaytimeDirectKwh)} kWh/شهر</strong>
+                  </span>
+                  <span>
+                    ليلي / شبكة: <strong className="text-slate-900">{formatJod(result.monthlyNighttimeOrGridKwh)} kWh/شهر</strong>
+                  </span>
+                </div>
+
+                {/* Net Billing engineering why-note */}
+                <p className="text-[11px] text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  {NET_BILLING_PATTERN_WHY_NOTE_AR}
+                </p>
+              </div>
+            )}
+
             {/* 5. EMRC Net Billing vs Net Metering + Daytime Self-Consumption + Target Coverage (Engineer Mode Only) */}
             {calcMode === 'engineer' && (
             <div className="pt-3 border-t border-slate-100 space-y-4">
@@ -959,13 +1248,13 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                     {result.billingScheme === 'net_billing' && (
                       <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-                        {/* Dynamic Load Profile Dropdown */}
+                        {/* Dynamic Load Profile Selector (Preserved for Engineer / Commercial fine-tuning) */}
                         <div>
                           <label
                             htmlFor="dynamic-load-profile-select"
                             className="block text-xs font-bold text-slate-900 mb-1.5"
                           >
-                            ملف الحمل الديناميكي (توزيع الاستهلاك النهاري)
+                            تصنيف ملف الحمل الهندسي (حسب القطاع)
                           </label>
                           <select
                             id="dynamic-load-profile-select"
@@ -975,8 +1264,15 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                               const usesSolar =
                                 input.waterHeaterType !== 'electric_heater' &&
                                 !input.daytimeHeaterOrPump;
+                              const mappedPattern: HouseholdConsumptionPatternId =
+                                nextProfile === 'commercial_workshop'
+                                  ? 'active_day'
+                                  : nextProfile === 'residential_daytime'
+                                    ? 'balanced_high'
+                                    : 'empty_day';
                               onChangeInput({
                                 loadProfileId: nextProfile,
+                                householdPattern: mappedPattern,
                                 selfConsumptionRatioPct: resolveDaytimePctForProfile(
                                   nextProfile,
                                   input.sector,
@@ -988,7 +1284,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                           >
                             {LOAD_PROFILE_OPTIONS.map((prof) => (
                               <option key={prof.id} value={prof.id}>
-                                {prof.labelAr} ({prof.rangeLabelAr})
+                                {prof.labelAr}
                               </option>
                             ))}
                           </select>
@@ -1000,7 +1296,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                           </p>
                         </div>
 
-                        {/* Solar Water Heater Toggle Switch */}
+                        {/* Solar Water Heater Toggle Switch (Preserved) */}
                         {(() => {
                           const usesSolarHeater =
                             input.waterHeaterType !== 'electric_heater' &&
@@ -1009,11 +1305,6 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             onChangeInput({
                               waterHeaterType: nextUsesSolar ? 'solar_heater' : 'electric_heater',
                               daytimeHeaterOrPump: !nextUsesSolar,
-                              selfConsumptionRatioPct: resolveDaytimePctForProfile(
-                                result.loadProfileId,
-                                input.sector,
-                                nextUsesSolar
-                              ),
                             });
                           };
 
@@ -1028,11 +1319,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                                 </label>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <span
-                                    className={`text-[11px] font-bold font-mono-num ${
-                                      !usesSolarHeater ? 'text-emerald-700' : 'text-slate-500'
+                                    className={`text-[11px] font-bold ${
+                                      !usesSolarHeater ? 'text-emerald-700' : 'text-slate-600'
                                     }`}
                                   >
-                                    {usesSolarHeater ? 'نعم (18%)' : 'لا (25%)'}
+                                    {usesSolarHeater ? 'نعم (سخان شمسي)' : 'لا (سخان كهربائي)'}
                                   </span>
                                   <button
                                     id="solar-water-heater-toggle"
@@ -1054,68 +1345,28 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                                   </button>
                                 </div>
                               </div>
-                              <div className="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px]">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleSolarHeater(true)}
-                                  className={`py-1 px-2 font-bold rounded-md cursor-pointer transition-colors ${
-                                    usesSolarHeater
-                                      ? 'bg-slate-900 text-white'
-                                      : 'text-slate-600 hover:text-slate-900'
-                                  }`}
-                                >
-                                  نعم — سخان شمسي (18%)
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleSolarHeater(false)}
-                                  className={`py-1 px-2 font-bold rounded-md cursor-pointer transition-colors ${
-                                    !usesSolarHeater
-                                      ? 'bg-emerald-700 text-white'
-                                      : 'text-slate-600 hover:text-slate-900'
-                                  }`}
-                                >
-                                  لا — سخان كهربائي (25%)
-                                </button>
-                              </div>
                               <p className="text-[11px] text-slate-500 leading-relaxed">
-                                عند اختيار <strong className="text-slate-800">«لا»</strong> ترتفع قيمة{' '}
-                                <span className="font-mono-num font-semibold text-slate-700" dir="ltr">
-                                  selfConsumptionRatioPct
-                                </span>{' '}
-                                من <strong className="font-mono-num text-slate-700">18%</strong> إلى{' '}
-                                <strong className="font-mono-num text-emerald-700">25%</strong> تلقائياً، مما يعكس واقع استهلاك السخان الكهربائي.
+                                تسخين المياه بالكهرباء نهاراً (11 صباحاً – 3 عصراً) يرفع الاستفادة المباشرة من إنتاج الألواح تحت صافي الفوترة.
                               </p>
                             </div>
                           );
                         })()}
 
-                        <div>
-                          <div className="flex items-center justify-between text-xs mb-1.5">
-                            <label htmlFor="self-consumption-slider" className="font-bold text-slate-800">
-                              نسبة الاستهلاك النهاري المباشر (Slider)
-                            </label>
-                            <span className="font-mono-num font-bold text-emerald-700">
-                              {result.selfConsumptionRatioPct}%
-                            </span>
+                        {/* Calculated Monthly Split Summary (replaces fixed-percentage slider) */}
+                        <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1.5 text-xs">
+                          <div className="font-bold text-slate-900">
+                            تقسيم الاستهلاك الشهري المعتمد في الحساب:
                           </div>
-                          <input
-                            id="self-consumption-slider"
-                            type="range"
-                            min={10}
-                            max={85}
-                            step={1}
-                            value={result.selfConsumptionRatioPct}
-                            onChange={(e) => {
-                              const pct = Number(e.target.value);
-                              onChangeInput({
-                                selfConsumptionRatioPct: pct,
-                                daytimeHeaterOrPump: pct >= 25,
-                                waterHeaterType: pct >= 25 ? 'electric_heater' : 'solar_heater',
-                              });
-                            }}
-                            className="w-full accent-emerald-600 cursor-pointer"
-                          />
+                          <div className="grid grid-cols-2 gap-2 text-[11px] font-mono-num tabular-nums">
+                            <div className="bg-emerald-50/70 border border-emerald-200 rounded-md px-2.5 py-1.5 text-emerald-950">
+                              <span className="block text-emerald-800">استهلاك نهاري مباشر</span>
+                              <strong>{formatJod(result.monthlyDaytimeDirectKwh)} kWh/شهر</strong>
+                            </div>
+                            <div className="bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-900">
+                              <span className="block text-slate-600">ليلي / فائض مصدّر للشبكة</span>
+                              <strong>{formatJod(result.monthlyNighttimeOrGridKwh)} kWh/شهر</strong>
+                            </div>
+                          </div>
                         </div>
 
                         <p className="text-[11px] text-slate-600 leading-relaxed bg-amber-50/60 border border-amber-200/80 rounded-lg p-2.5">
@@ -1284,7 +1535,12 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             {/* 6. System Type: On-Grid vs Hybrid vs Off-Grid */}
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <label className="block text-sm font-bold text-slate-900">
-                {calcMode === 'simple' ? '4' : '5'}. نوع النظام (متصل بالشبكة، هجين، أو مستقل)
+                {calcMode === 'simple' && result.systemArchitecture !== 'off_grid'
+                  ? '5'
+                  : calcMode === 'simple'
+                    ? '4'
+                    : '6'}
+                . نوع النظام (متصل بالشبكة، هجين، أو مستقل)
               </label>
               <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
                 <button
@@ -1477,6 +1733,282 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         </button>
                       ))}
                     </div>
+                  </div>
+                </div>
+
+                {/* Dynamic Engineering Derating Parameters: Azimuth, Tilt, Shading 0-20%, Panel Technology & NOCT */}
+                <div className="space-y-3.5 pt-3 border-t border-slate-200">
+                  <div className="text-xs font-extrabold text-slate-900 flex items-center justify-between gap-2">
+                    <span>معاملات الفواقد والتوجيه الديناميكية (بدلاً من النسب الثابتة)</span>
+                    <span className="font-mono-num text-[11px] font-bold text-emerald-800">
+                      إجمالي الفواقد: {result.engineeringAssumptions.totalSystemLossesPct}%
+                    </span>
+                  </div>
+
+                  {/* A. Fine Azimuth & North Red Warning */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="eng-azimuth-slider" className="font-bold text-slate-800">
+                        اتجاه السطح الدقيق (Azimuth):
+                      </label>
+                      <span className="font-mono-num font-bold text-slate-900">
+                        {result.azimuthDeg}° · {result.engineeringAssumptions.azimuthDirectionAr} ({result.orientationEfficiencyPct}%)
+                      </span>
+                    </div>
+                    <input
+                      id="eng-azimuth-slider"
+                      type="range"
+                      min={0}
+                      max={360}
+                      step={5}
+                      value={result.azimuthDeg}
+                      onChange={(e) =>
+                        onChangeInput({
+                          roofOrientationMode: 'south',
+                          azimuthDeg: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-amber-500 cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] font-mono-num text-slate-500">
+                      <span>0° شمال</span>
+                      <span>90° شرق</span>
+                      <span>180° جنوب (أمثل)</span>
+                      <span>270° غرب</span>
+                      <span>360° شمال</span>
+                    </div>
+                    {(result.azimuthDeg <= 45 || result.azimuthDeg >= 315) && (
+                      <div className="bg-rose-50 border border-rose-400 text-rose-900 rounded-lg px-3 py-2 flex items-start gap-2 text-[11px] font-bold">
+                        <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          تحذير هام: التوجيه نحو الشمال ({result.azimuthDeg}°) غير مُوصى به إطلاقاً في الأردن ويسبب خسارة حادة في الإنتاج السنوي!
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* B. Tilt Angle (0-45°) & Optimal Seasonal Modes */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="eng-tilt-slider" className="font-bold text-slate-800">
+                        زاوية الميل (Tilt Angle):
+                      </label>
+                      <span className="font-mono-num font-bold text-slate-900">
+                        {result.tiltDeg}° (أمثل {result.governorate.optimalTiltDeg}° · فقد الميل -{result.engineeringAssumptions.tiltLossPct}%)
+                      </span>
+                    </div>
+                    <input
+                      id="eng-tilt-slider"
+                      type="range"
+                      min={0}
+                      max={45}
+                      step={1}
+                      value={Math.min(45, result.tiltDeg)}
+                      onChange={(e) =>
+                        onChangeInput({
+                          tiltDeg: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-amber-500 cursor-pointer"
+                    />
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        {
+                          id: 'annual' as const,
+                          label: `سنوي (${Math.round(result.governorate.lat * 0.9)}°)`,
+                          tilt: Math.round(result.governorate.lat * 0.9),
+                        },
+                        {
+                          id: 'winter' as const,
+                          label: `شتوي (${Math.min(45, Math.round(result.governorate.lat + 15))}°)`,
+                          tilt: Math.min(45, Math.round(result.governorate.lat + 15)),
+                        },
+                        {
+                          id: 'summer' as const,
+                          label: `صيفي (${Math.max(10, Math.round(result.governorate.lat - 15))}°)`,
+                          tilt: Math.max(10, Math.round(result.governorate.lat - 15)),
+                        },
+                      ].map((modeOpt) => {
+                        const active = Math.abs(result.tiltDeg - modeOpt.tilt) <= 1;
+                        return (
+                          <button
+                            key={modeOpt.id}
+                            type="button"
+                            onClick={() =>
+                              onChangeInput({
+                                tiltOptimizationMode: modeOpt.id,
+                                tiltDeg: modeOpt.tilt,
+                              })
+                            }
+                            className={`py-1.5 px-1.5 text-[10px] font-mono-num font-bold rounded-lg border cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            {modeOpt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* C. Linear Shading Slider (0-20%) + >10% Optimizer Warning & Topology */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="eng-shading-slider" className="font-bold text-slate-800">
+                        نسبة الظلال الموقعية (0% – 20%):
+                      </label>
+                      <span className="font-mono-num font-extrabold text-amber-800">
+                        {result.shadingLossPct}%
+                      </span>
+                    </div>
+                    <input
+                      id="eng-shading-slider"
+                      type="range"
+                      min={0}
+                      max={20}
+                      step={0.5}
+                      value={Math.min(20, result.shadingLossPct)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        onChangeInput({
+                          hasPartialShading: val > 0,
+                          shadingLossPct: val,
+                        });
+                      }}
+                      className="w-full accent-amber-500 cursor-pointer"
+                    />
+                    {result.shadingLossPct > 10 && (
+                      <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-lg px-3 py-2 flex items-start gap-2 text-[11px]">
+                        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          الظلال فوق <strong>10%</strong> تؤثر بشدة على أداء السلسلة؛ يُنصح بدراسة{' '}
+                          <strong>Micro-Inverters</strong> أو <strong>Power Optimizers</strong> لتقليل فاقد عدم التطابق.
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
+                      <span className="text-[11px] font-semibold text-slate-700">تقنية تقليل عدم التطابق (Mismatch):</span>
+                      <div className="grid grid-cols-2 gap-1 bg-white border border-slate-200 p-0.5 rounded-lg text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeInput({ usesMicroInvertersOrOptimizers: false, mismatchLossPct: 2.0 })
+                          }
+                          className={`px-2 py-1 font-bold rounded-md cursor-pointer ${
+                            !result.usesMicroInvertersOrOptimizers
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          String (2.0%)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeInput({ usesMicroInvertersOrOptimizers: true, mismatchLossPct: 0.5 })
+                          }
+                          className={`px-2 py-1 font-bold rounded-md cursor-pointer ${
+                            result.usesMicroInvertersOrOptimizers
+                              ? 'bg-emerald-700 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          Optimizers (0.5%)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* D. Panel Technology, Datasheet Temp Coefficient & NOCT */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                        <Thermometer className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                        <span>تكنولوجيا الألواح ومعامل الحرارة (NOCT)</span>
+                      </span>
+                      <span className="font-mono-num text-[11px] font-bold text-rose-700">
+                        فقد تموز: -{result.engineeringAssumptions.julyThermalLossPct}%
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {PANEL_TECHNOLOGY_PRESETS.map((tech) => {
+                        const active = result.engineeringAssumptions.panelTechnology === tech.id;
+                        return (
+                          <button
+                            key={tech.id}
+                            type="button"
+                            onClick={() =>
+                              onChangeInput({
+                                panelTechnology: tech.id as PanelTechnologyId,
+                                panelTempCoeffPmaxPctPerC: tech.defaultTempCoeffPctPerC,
+                                panelNoctC: tech.defaultNoctC,
+                              })
+                            }
+                            className={`py-1.5 px-1.5 rounded-lg border text-center cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="text-[11px] font-bold truncate">{tech.shortAr}</div>
+                            <div className={`text-[10px] font-mono-num ${active ? 'text-amber-300' : 'text-slate-500'}`}>
+                              {tech.defaultTempCoeffPctPerC}%/°C
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label htmlFor="eng-temp-coeff-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                          معامل الحرارة Pmax (%/°C)
+                        </label>
+                        <input
+                          id="eng-temp-coeff-input"
+                          type="number"
+                          min={-0.5}
+                          max={-0.15}
+                          step={0.01}
+                          value={result.engineeringAssumptions.panelTempCoeffPmaxPctPerC}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (Number.isFinite(val)) {
+                              onChangeInput({
+                                panelTempCoeffPmaxPctPerC: val > 0 ? -val : val,
+                              });
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-white border border-slate-200 rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="eng-noct-input" className="block text-[10px] font-semibold text-slate-600 mb-1">
+                          حرارة التشغيل NOCT (°C)
+                        </label>
+                        <input
+                          id="eng-noct-input"
+                          type="number"
+                          min={40}
+                          max={50}
+                          step={0.5}
+                          value={result.engineeringAssumptions.panelNoctC}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (Number.isFinite(val)) {
+                              onChangeInput({
+                                panelNoctC: Math.max(40, Math.min(50, val)),
+                              });
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 font-mono-num font-bold text-slate-900 bg-white border border-slate-200 rounded-lg"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-slate-600 font-mono-num leading-relaxed">
+                      تموز ({result.governorate.nameAr}): T_amb {result.engineeringAssumptions.julyAmbientTempC}°C ← T_cell {result.engineeringAssumptions.julyCellTempC}°C · {getPanelTechnologyPreset(result.engineeringAssumptions.panelTechnology).noteAr}
+                    </p>
                   </div>
                 </div>
 
@@ -2064,14 +2596,24 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                             : 'منظومة متصلة بالشبكة (On-Grid)'}
                       </h3>
                     </div>
-                    <div className="text-xs font-semibold text-slate-600 tabular-nums">
-                      {calcMode === 'simple'
-                        ? result.systemArchitecture === 'off_grid'
-                          ? 'تشغيل مستقل بالبطاريات'
-                          : 'ربط قانوني مع شركة الكهرباء'
-                        : result.billingScheme === 'net_billing'
-                          ? `صافي الفوترة (${result.selfConsumptionRatioPct}% نهاري)`
-                          : 'صافي القياس (1:1)'}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                        {calcMode === 'simple'
+                          ? result.systemArchitecture === 'off_grid'
+                            ? 'تشغيل مستقل بالبطاريات'
+                            : 'ربط قانوني مع شركة الكهرباء'
+                          : result.billingScheme === 'net_billing'
+                            ? `صافي الفوترة (${result.selfConsumptionRatioPct}% نهاري)`
+                            : 'صافي القياس (1:1)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowMethodologyModal(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                        <span>كيف تم حساب هذه النتائج؟</span>
+                      </button>
                     </div>
                   </div>
 
@@ -2172,6 +2714,59 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Dynamic Household Pattern Split & Engineering Recommendation */}
+                  {result.systemArchitecture !== 'off_grid' && (
+                    <div
+                      className={`mt-5 rounded-xl border p-4 space-y-3 ${
+                        result.dynamicEngineeringRecommendation.severity === 'hybrid_opportunity'
+                          ? 'bg-amber-50/85 border-amber-300 text-amber-950'
+                          : result.dynamicEngineeringRecommendation.severity === 'optimal'
+                            ? 'bg-emerald-50/75 border-emerald-200 text-emerald-950'
+                            : 'bg-slate-50 border-slate-200 text-slate-900'
+                      }`}
+                      role="region"
+                      aria-label="التوصية الهندسية الديناميكية"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+                          {result.dynamicEngineeringRecommendation.severity === 'hybrid_opportunity' ? (
+                            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                          ) : result.dynamicEngineeringRecommendation.severity === 'optimal' ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Info className="w-4 h-4 text-slate-700 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{result.dynamicEngineeringRecommendation.titleAr}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono-num tabular-nums">
+                          <span>
+                            نهاري مباشر: <strong>{formatJod(result.monthlyDaytimeDirectKwh)} kWh/شهر</strong>
+                          </span>
+                          <span>
+                            ليلي / شبكة: <strong>{formatJod(result.monthlyNighttimeOrGridKwh)} kWh/شهر</strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="text-xs sm:text-[13px] leading-relaxed font-medium">
+                        {result.dynamicEngineeringRecommendation.bodyAr}
+                      </p>
+
+                      {result.dynamicEngineeringRecommendation.suggestHybridSwitch && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => handleArchitectureChange('hybrid')}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <BatteryCharging className="w-4 h-4" aria-hidden="true" />
+                            <span>تجربة إضافة بطارية صغيرة (نظام Hybrid)</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Inverter DC/AC Ratio, Performance Ratio & Engineering Verification (Engineer Mode Only) */}
                   {calcMode === 'engineer' && (
@@ -2943,14 +3538,16 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   </div>
 
                   {result.billingScheme === 'net_billing' && result.systemArchitecture !== 'off_grid' && (
-                    <div className="bg-amber-50/75 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5 text-xs text-slate-800 leading-relaxed">
-                      <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>
-                        <strong className="text-slate-950">
-                          ملاحظة تعرفة التصدير ({Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh):
-                        </strong>{' '}
-                        سعر تصدير الكيلوواط تقديري بناءً على متوسط تعرفة صافي الفوترة المعتمد من هيئة تنظيم قطاع الطاقة والمعادن (EMRC) وقد يخضع للتحديث.
-                      </span>
+                    <div className="bg-amber-50/75 border border-amber-300 rounded-xl p-3 space-y-1.5 text-xs text-slate-800 leading-relaxed">
+                      <div className="flex items-start gap-2.5">
+                        <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          <strong className="text-slate-950">
+                            آلية صافي الفوترة في الأردن ({Math.round(result.exportTariffJodPerKwh * 1000)} فلس/kWh تصدير):
+                          </strong>{' '}
+                          الطاقة المستهلكة مباشرة من الألواح نهاراً توفر عليك <strong>100%</strong> من قيمة التعرفة، بينما يُحتسب الفائض المصدّر رصيداً مقابل فاتورتك ويُسوّى الرصيد السنوي وفق تعرفة شركة التوزيع (ولا يُرحّل كرصيد نقدي مفتوح كما في صافي القياس القديم). لذا فإن التحجيم الدقيق حسب نمط استهلاكك الفعلي يمنع الهدر في التصدير الزائد أو نقص التوفير.
+                        </span>
+                      </div>
                     </div>
                   )}
 
@@ -3496,7 +4093,20 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             </div>
           </MotionConfig>
         </div>
+
+        {/* Bottom Load Profile Study Engineering Disclaimer */}
+        <div className="mt-6 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex items-start gap-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <p>{LOAD_PROFILE_STUDY_DISCLAIMER_AR}</p>
+        </div>
       </div>
+
+      <EngineeringMethodologyModal
+        isOpen={showMethodologyModal}
+        onClose={() => setShowMethodologyModal(false)}
+        result={result}
+        onOpenFullMethodology={onOpenMethodology}
+      />
     </section>
   );
 };

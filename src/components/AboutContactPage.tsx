@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -230,14 +231,32 @@ export const AboutContactPage: React.FC<AboutContactPageProps> = ({
         <AccordionCard
           defaultOpen={false}
           icon={<ShieldCheck className="w-4 h-4 text-amber-700" aria-hidden="true" />}
-          title="التنويه الهندسي وإخلاء المسؤولية"
-          subtitle="نطاق الاعتمادية لبيانات الإشعاع (PVGIS 5.3) وضرورة الكشف الميداني قبل التنفيذ"
+          title="التنويه الهندسي وإخلاء المسؤولية والخصوصية"
+          subtitle="نطاق الاعتمادية لبيانات الإشعاع (PVGIS 5.3)، سياسة الخصوصية، وشروط الاستخدام"
           meta="مرجعي"
           className="border-amber-200"
         >
-          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3) والمعايير الهندسية القياسية. وهي لا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل عملية التنفيذ.
-          </p>
+          <div className="space-y-3">
+            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              جميع الأدوات والحاسبات في منصة «شمسنا الأردن» مقدمة مجاناً بالكامل 100%. التقديرات والحسابات المقدمة هي دراسات جدوى أولية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية والدراسة التفصيلية من قبل مهندس مختص قبل التنفيذ.
+            </p>
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs sm:text-sm">
+              <Link
+                to="/privacy"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-extrabold text-emerald-800 hover:text-slate-900 underline underline-offset-4"
+              >
+                سياسة الخصوصية وحماية البيانات
+              </Link>
+              <Link
+                to="/terms"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-extrabold text-amber-800 hover:text-slate-900 underline underline-offset-4"
+              >
+                شروط الاستخدام وإخلاء المسؤولية الهندسي
+              </Link>
+            </div>
+          </div>
         </AccordionCard>
       </div>
     </section>

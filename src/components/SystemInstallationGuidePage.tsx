@@ -31,13 +31,20 @@ import {
   recommendEquipmentBundle,
 } from '../data/jordanEquipmentCatalog';
 import {
+  HOUSEHOLD_CONSUMPTION_PATTERNS,
+  HouseholdConsumptionPatternId,
   JORDAN_GOVERNORATES,
-  LOAD_PROFILE_OPTIONS,
-  LoadProfileId,
+  LOAD_PROFILE_STUDY_DISCLAIMER_AR,
+  NET_BILLING_PATTERN_WHY_NOTE_AR,
+  PEAK_CONSUMPTION_PERIODS,
+  PeakConsumptionPeriodId,
   ROOF_STRUCTURE_OPTIONS,
   RoofStructureType,
   SECTOR_OPTIONS,
   SectorType,
+  getHouseholdPatternOption,
+  getPeakConsumptionPeriodOption,
+  resolveEffectivePatternDaytimePct,
   resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
 import {
@@ -936,50 +943,146 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                     <span>3. توافر سخان شمسي ومعايير وشروط التركيب</span>
                   </div>
 
-                  {/* Dynamic Load Profile + Solar Water Heater Toggle Switch */}
+                  {/* Household Consumption Pattern + Solar Water Heater Toggle Switch */}
                   {arch === 'on_grid' && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
-                      <div>
-                        <label
-                          htmlFor="guide-load-profile-select"
-                          className="block text-xs font-bold text-slate-900 mb-1"
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                      <fieldset className="space-y-2">
+                        <legend className="block text-xs font-bold text-slate-900 mb-1">
+                          ما هو النمط الأغلب في منزلك؟
+                        </legend>
+                        <div
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5"
+                          role="radiogroup"
+                          aria-label="ما هو النمط الأغلب في منزلك؟"
                         >
-                          ملف الحمل الديناميكي (توقيت الاستهلاك)
-                        </label>
-                        <select
-                          id="guide-load-profile-select"
-                          value={result.loadProfileId}
-                          onChange={(e) => {
-                            const nextProf = e.target.value as LoadProfileId;
-                            const profObj = LOAD_PROFILE_OPTIONS.find((p) => p.id === nextProf);
-                            const nextRatio =
-                              nextProf === 'commercial_workshop'
-                                ? input.sector === 'industrial'
-                                  ? 82
-                                  : 70
-                                : nextProf === 'residential_daytime'
-                                  ? usesSolarHeater
-                                    ? 40
-                                    : 45
-                                  : usesSolarHeater
-                                    ? 18
-                                    : 25;
-                            onChangeInput({
-                              loadProfileId: nextProf,
-                              selfConsumptionRatioPct: profObj ? nextRatio : result.selfConsumptionRatioPct,
-                            });
-                          }}
-                          className="w-full px-3 py-2 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer"
-                        >
-                          {LOAD_PROFILE_OPTIONS.map((prof) => (
-                            <option key={prof.id} value={prof.id}>
-                              {prof.labelAr} ({prof.rangeLabelAr})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                          {HOUSEHOLD_CONSUMPTION_PATTERNS.map((pattern, idx) => {
+                            const checked = result.householdPattern === pattern.id;
+                            const spanLast = idx === HOUSEHOLD_CONSUMPTION_PATTERNS.length - 1;
+                            return (
+                              <label
+                                key={pattern.id}
+                                className={`min-h-[44px] w-full text-right px-3 py-2 rounded-lg border text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                                  spanLast ? 'sm:col-span-2' : ''
+                                } ${
+                                  checked
+                                    ? 'bg-amber-50 border-amber-500 text-slate-950 font-bold'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <input
+                                    type="radio"
+                                    name="guide-household-pattern"
+                                    value={pattern.id}
+                                    checked={checked}
+                                    onChange={() => {
+                                      const opt = getHouseholdPatternOption(pattern.id);
+                                      const activePeak =
+                                        input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
+                                      onChangeInput({
+                                        householdPattern: pattern.id as HouseholdConsumptionPatternId,
+                                        loadProfileId:
+                                          input.sector === 'industrial' || input.sector === 'commercial'
+                                            ? 'commercial_workshop'
+                                            : opt.mappedLoadProfileId,
+                                        selfConsumptionRatioPct:
+                                          input.sector === 'industrial'
+                                            ? 82
+                                            : resolveEffectivePatternDaytimePct(
+                                                pattern.id,
+                                                activePeak
+                                              ),
+                                      });
+                                    }}
+                                    className="h-4 w-4 accent-amber-600 shrink-0 cursor-pointer"
+                                  />
+                                  <span className="min-w-0">
+                                    <span className="block font-bold text-slate-900">{pattern.labelAr}</span>
+                                    <span className="block text-[11px] font-normal text-slate-600">
+                                      {pattern.subtitleAr}
+                                    </span>
+                                  </span>
+                                </span>
+                                {checked && (
+                                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
 
-                      <div className="flex items-center justify-between gap-3 text-xs pt-1 border-t border-slate-200/70">
+                      <fieldset className="space-y-2">
+                        <legend className="block text-xs font-bold text-slate-900">
+                          ما هي الفترة الأكثر استهلاكاً للكهرباء؟
+                        </legend>
+                        <div
+                          className="grid grid-cols-2 sm:grid-cols-5 gap-1.5"
+                          role="radiogroup"
+                          aria-label="ما هي الفترة الأكثر استهلاكاً للكهرباء؟"
+                        >
+                          {PEAK_CONSUMPTION_PERIODS.map((period) => {
+                            const activePeak =
+                              result.peakConsumptionPeriod ?? input.peakConsumptionPeriod;
+                            const checked = activePeak === period.id;
+                            return (
+                              <label
+                                key={period.id}
+                                className={`min-h-[44px] px-2 py-1.5 rounded-lg border text-center text-xs transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                                  checked
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="guide-peak-consumption-period"
+                                  value={period.id}
+                                  checked={checked}
+                                  onChange={() => {
+                                    const activePattern =
+                                      input.householdPattern ?? result.householdPattern;
+                                    onChangeInput({
+                                      peakConsumptionPeriod: period.id as PeakConsumptionPeriodId,
+                                      selfConsumptionRatioPct:
+                                        input.sector === 'industrial'
+                                          ? 82
+                                          : resolveEffectivePatternDaytimePct(
+                                              activePattern,
+                                              period.id
+                                            ),
+                                    });
+                                  }}
+                                  className="sr-only"
+                                />
+                                <span className="font-extrabold">{period.labelAr}</span>
+                                <span
+                                  className={`text-[10px] font-mono-num tabular-nums ${
+                                    checked ? 'text-amber-300' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {period.timeWindowAr}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {(result.peakConsumptionPeriod ?? input.peakConsumptionPeriod) && (
+                          <p className="text-[11px] text-slate-600 leading-relaxed">
+                            {
+                              getPeakConsumptionPeriodOption(
+                                result.peakConsumptionPeriod ?? input.peakConsumptionPeriod
+                              ).solarOverlapHintAr
+                            }
+                          </p>
+                        )}
+                      </fieldset>
+
+                      <p className="text-[11px] text-slate-600 leading-relaxed bg-white border border-slate-200 rounded-lg p-2.5">
+                        {NET_BILLING_PATTERN_WHY_NOTE_AR}
+                      </p>
+
+                      <div className="flex items-center justify-between gap-3 text-xs pt-2 border-t border-slate-200/70">
                         <label
                           htmlFor="install-solar-heater-toggle"
                           className="font-bold text-slate-900 cursor-pointer"
@@ -988,11 +1091,11 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                         </label>
                         <div className="flex items-center gap-2 shrink-0">
                           <span
-                            className={`text-[11px] font-bold font-mono-num ${
-                              !usesSolarHeater ? 'text-emerald-700' : 'text-slate-500'
+                            className={`text-[11px] font-bold ${
+                              !usesSolarHeater ? 'text-emerald-700' : 'text-slate-600'
                             }`}
                           >
-                            {usesSolarHeater ? 'نعم (18%)' : 'لا (25%)'}
+                            {usesSolarHeater ? 'نعم (سخان شمسي)' : 'لا (سخان كهربائي)'}
                           </span>
                           <button
                             id="install-solar-heater-toggle"
@@ -1015,34 +1118,11 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => toggleSolarHeater(true)}
-                          className={`py-1.5 px-2 font-bold rounded-md cursor-pointer ${
-                            usesSolarHeater ? 'bg-slate-900 text-white' : 'text-slate-700'
-                          }`}
-                        >
-                          نعم — سخان شمسي (18%)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleSolarHeater(false)}
-                          className={`py-1.5 px-2 font-bold rounded-md cursor-pointer ${
-                            !usesSolarHeater ? 'bg-emerald-700 text-white' : 'text-slate-700'
-                          }`}
-                        >
-                          لا — سخان كهربائي (25%)
-                        </button>
-                      </div>
-
                       <p className="text-[11px] text-slate-600 leading-relaxed">
-                        عند اختيار <strong className="text-slate-800">«لا»</strong> ترتفع قيمة{' '}
-                        <span className="font-mono-num font-semibold" dir="ltr">
-                          selfConsumptionRatioPct
-                        </span>{' '}
-                        من <strong className="font-mono-num">18%</strong> إلى{' '}
-                        <strong className="font-mono-num text-emerald-700">25%</strong> تلقائياً، مما يعكس واقع استهلاك السخان الكهربائي.
+                        {result.dynamicEngineeringRecommendation.bodyAr}
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        {LOAD_PROFILE_STUDY_DISCLAIMER_AR}
                       </p>
                     </div>
                   )}

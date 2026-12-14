@@ -25,6 +25,8 @@ import { SiteSectionsPage } from './SiteSectionsPage';
 import { SolarAdvisorChat } from './SolarAdvisorChat';
 import { CalculatorResultTab, SolarCalculator } from './SolarCalculator';
 import { SolarNewsSection } from './SolarNewsSection';
+import { PrivacyPolicyPage } from './PrivacyPolicyPage';
+import { TermsOfServicePage } from './TermsOfServicePage';
 import { JORDAN_SOLAR_FAQS } from '../data/jordanSolarData';
 import { AudienceTrack, SITE_SERVICES, SiteServiceId, findSiteServiceById } from '../data/siteServices';
 import {
@@ -64,7 +66,9 @@ export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   mountingType: 'rooftop',
   panelWattage: 610,
   billingScheme: 'net_billing',
-  selfConsumptionRatioPct: 18,
+  householdPattern: 'empty_day',
+  peakConsumptionPeriod: 'isha_night',
+  selfConsumptionRatioPct: 15,
   coverageTargetPct: 100,
   systemArchitecture: 'on_grid',
   azimuthDeg: 180,
@@ -255,11 +259,14 @@ export const SecondaryAppShell: React.FC = () => {
   const isAboutRoute = normalizedPathname === '/about' || normalizedPathname === '/contact';
   const isServicesDirectoryRoute = normalizedPathname === '/services';
   const cleanSegment = normalizedPathname.replace(/^\/+|\/+$/g, '');
+  const isArticlesRoute = normalizedPathname === '/articles';
   const activeServiceId = normalizedPathname.startsWith('/services/')
     ? findSiteServiceById(normalizedPathname.replace('/services/', '').split('/')[0])?.id ?? null
     : isEquipmentRoute
       ? 'bos-components'
-      : findSiteServiceById(cleanSegment)?.id ?? null;
+      : isArticlesRoute
+        ? 'news'
+        : findSiteServiceById(cleanSegment)?.id ?? null;
 
   const isEngineerRoute =
     normalizedPathname === '/engineer' || activeServiceId === 'engineer';
@@ -276,6 +283,7 @@ export const SecondaryAppShell: React.FC = () => {
     isSectionsRoute ||
     isInstallGuideRoute ||
     isEquipmentRoute ||
+    isArticlesRoute ||
     isQuoteRoute ||
     isAboutRoute ||
     isServicesDirectoryRoute ||
@@ -513,6 +521,24 @@ export const SecondaryAppShell: React.FC = () => {
             />
 
             <Route
+              path="/privacy"
+              element={<PrivacyPolicyPage onBackHome={() => handleNavigateSeoPath('/')} />}
+            />
+            <Route
+              path="/privacy-policy"
+              element={<Navigate to="/privacy" replace />}
+            />
+
+            <Route
+              path="/terms"
+              element={<TermsOfServicePage onBackHome={() => handleNavigateSeoPath('/')} />}
+            />
+            <Route
+              path="/terms-of-service"
+              element={<Navigate to="/terms" replace />}
+            />
+
+            <Route
               path="/sections"
               element={
                 <SiteSectionsPage
@@ -637,6 +663,11 @@ export const SecondaryAppShell: React.FC = () => {
                 }
               />
             ))}
+
+            <Route
+              path="/articles"
+              element={<Navigate to="/news" replace />}
+            />
 
             <Route
               path="/services/:sectionId"

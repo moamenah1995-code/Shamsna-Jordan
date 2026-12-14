@@ -14,6 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  AlertTriangle,
   ArrowRight,
   BatteryCharging,
   Box,
@@ -25,6 +26,7 @@ import {
   Factory,
   FileText,
   Home,
+  Info,
   LayoutGrid,
   Leaf,
   Loader2,
@@ -32,6 +34,16 @@ import {
   Sun,
   Zap,
 } from 'lucide-react';
+import {
+  HOUSEHOLD_CONSUMPTION_PATTERNS,
+  HouseholdConsumptionPatternId,
+  LOAD_PROFILE_STUDY_DISCLAIMER_AR,
+  NET_BILLING_PATTERN_WHY_NOTE_AR,
+  PEAK_CONSUMPTION_PERIODS,
+  PeakConsumptionPeriodId,
+  getPeakConsumptionPeriodOption,
+  resolveEffectivePatternDaytimePct,
+} from '../../data/jordanSolarData';
 import {
   HYBRID_BATTERY_OPTIONS_KWH,
   STANDALONE_GOVERNORATES,
@@ -94,7 +106,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
     panelWattage: 610,
     contractualPhase: '1_phase',
     coverageTargetPct: 95,
-    selfConsumptionPct: 18,
+    householdPattern: 'empty_day',
+    peakConsumptionPeriod: 'isha_night',
+    selfConsumptionPct: 15,
     hybridBatteryKwh: 5,
     offGridAutonomyDays: 1.5,
     roofOrientationMode: 'south',
@@ -233,15 +247,39 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
 
   const handleSectorChange = (sectorId: StandaloneSectorId) => {
     const cfg = STANDALONE_SECTORS.find((s) => s.id === sectorId) ?? STANDALONE_SECTORS[0];
-    const isElectricHeater =
-      input.waterHeaterType === 'electric_heater' || Boolean(input.daytimeHeaterOrPump);
     const isResidential =
       sectorId === 'residential_subsidized' || sectorId === 'residential_unsubsidized';
+    const activePattern = input.householdPattern ?? result.householdPattern;
+    const activePeak = input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
     updateInput({
       sector: sectorId,
-      selfConsumptionPct: isResidential && isElectricHeater ? 25 : cfg.defaultSelfConsumptionPct,
+      selfConsumptionPct: isResidential
+        ? resolveEffectivePatternDaytimePct(activePattern, activePeak)
+        : cfg.defaultSelfConsumptionPct,
       mountingType:
         sectorId === 'industrial' ? 'industrial_hangar' : input.mountingType,
+    });
+  };
+
+  const handleHouseholdPatternChange = (patternId: HouseholdConsumptionPatternId) => {
+    const activePeak = input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
+    updateInput({
+      householdPattern: patternId,
+      selfConsumptionPct:
+        input.sector === 'industrial'
+          ? 82
+          : resolveEffectivePatternDaytimePct(patternId, activePeak),
+    });
+  };
+
+  const handlePeakPeriodChange = (periodId: PeakConsumptionPeriodId) => {
+    const activePattern = input.householdPattern ?? result.householdPattern;
+    updateInput({
+      peakConsumptionPeriod: periodId,
+      selfConsumptionPct:
+        input.sector === 'industrial'
+          ? 82
+          : resolveEffectivePatternDaytimePct(activePattern, periodId),
     });
   };
 
@@ -639,6 +677,126 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 })}
               </div>
 
+              {/* Household Consumption Pattern & Peak Period Selectors (under Net Billing / On-Grid & Hybrid) */}
+              {input.architecture !== 'off_grid' && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3.5 text-xs">
+                  <fieldset className="space-y-2">
+                    <legend className="font-extrabold text-slate-900 px-1">
+                      ما هو النمط الأغلب في منزلك؟
+                    </legend>
+                    <div
+                      className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                      role="radiogroup"
+                      aria-label="ما هو النمط الأغلب في منزلك؟"
+                    >
+                      {HOUSEHOLD_CONSUMPTION_PATTERNS.map((pattern, idx) => {
+                        const checked = result.householdPattern === pattern.id;
+                        const spanLast = idx === HOUSEHOLD_CONSUMPTION_PATTERNS.length - 1;
+                        return (
+                          <label
+                            key={pattern.id}
+                            className={`min-h-[44px] w-full text-right px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                              spanLast ? 'sm:col-span-2' : ''
+                            } ${
+                              checked
+                                ? 'bg-amber-50 border-amber-500 text-slate-950'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <input
+                                type="radio"
+                                name="standalone-household-pattern"
+                                value={pattern.id}
+                                checked={checked}
+                                onChange={() => handleHouseholdPatternChange(pattern.id)}
+                                className="h-4 w-4 accent-amber-600 shrink-0 cursor-pointer"
+                              />
+                              <span className="min-w-0">
+                                <span className="block font-bold text-slate-900">
+                                  {pattern.labelAr}
+                                </span>
+                                <span className="block text-[11px] text-slate-600 mt-0.5 leading-snug">
+                                  {pattern.subtitleAr}
+                                </span>
+                              </span>
+                            </span>
+                            {checked && (
+                              <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <fieldset className="space-y-2">
+                    <legend className="font-extrabold text-slate-900 px-1">
+                      ما هي الفترة الأكثر استهلاكاً للكهرباء؟
+                    </legend>
+                    <div
+                      className="grid grid-cols-2 sm:grid-cols-5 gap-1.5"
+                      role="radiogroup"
+                      aria-label="ما هي الفترة الأكثر استهلاكاً للكهرباء؟"
+                    >
+                      {PEAK_CONSUMPTION_PERIODS.map((period) => {
+                        const activePeak = result.peakConsumptionPeriod ?? input.peakConsumptionPeriod;
+                        const checked = activePeak === period.id;
+                        return (
+                          <label
+                            key={period.id}
+                            className={`min-h-[44px] px-2 py-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                              checked
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="standalone-peak-consumption-period"
+                              value={period.id}
+                              checked={checked}
+                              onChange={() => handlePeakPeriodChange(period.id)}
+                              className="sr-only"
+                            />
+                            <span className="font-extrabold">{period.labelAr}</span>
+                            <span
+                              className={`text-[10px] font-mono-num tabular-nums ${
+                                checked ? 'text-amber-300' : 'text-slate-500'
+                              }`}
+                            >
+                              {period.timeWindowAr}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {(result.peakConsumptionPeriod ?? input.peakConsumptionPeriod) && (
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        {
+                          getPeakConsumptionPeriodOption(
+                            result.peakConsumptionPeriod ?? input.peakConsumptionPeriod
+                          ).solarOverlapHintAr
+                        }
+                      </p>
+                    )}
+                  </fieldset>
+
+                  <div className="bg-white border border-slate-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num tabular-nums">
+                    <span>
+                      نهاري مباشر: <strong className="text-emerald-800">{formatNum(result.monthlyDaytimeDirectKwh)} kWh/شهر</strong>
+                    </span>
+                    <span>
+                      ليلي / شبكة: <strong className="text-slate-900">{formatNum(result.monthlyNighttimeOrGridKwh)} kWh/شهر</strong>
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 leading-relaxed bg-white border border-slate-200 rounded-lg p-2.5">
+                    {NET_BILLING_PATTERN_WHY_NOTE_AR}
+                  </p>
+                </div>
+              )}
+
               {/* Architecture Specific Controls */}
               {input.architecture === 'on_grid' && (
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3 text-xs">
@@ -646,22 +804,9 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     const usesSolarHeater =
                       input.waterHeaterType !== 'electric_heater' && !input.daytimeHeaterOrPump;
                     const toggleSolarHeater = (nextUsesSolar: boolean) => {
-                      const baseWhenSolar =
-                        input.sector === 'industrial'
-                          ? 82
-                          : input.sector === 'commercial'
-                            ? 55
-                            : 18;
-                      const targetWhenElectric =
-                        input.sector === 'industrial'
-                          ? 82
-                          : input.sector === 'commercial'
-                            ? 55
-                            : 25;
                       updateInput({
                         waterHeaterType: nextUsesSolar ? 'solar_heater' : 'electric_heater',
                         daytimeHeaterOrPump: !nextUsesSolar,
-                        selfConsumptionPct: nextUsesSolar ? baseWhenSolar : targetWhenElectric,
                       });
                     };
 
@@ -676,11 +821,11 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                           </label>
                           <div className="flex items-center gap-2 shrink-0">
                             <span
-                              className={`text-[11px] font-bold font-mono-num ${
-                                !usesSolarHeater ? 'text-emerald-700' : 'text-slate-500'
+                              className={`text-[11px] font-bold ${
+                                !usesSolarHeater ? 'text-emerald-700' : 'text-slate-600'
                               }`}
                             >
-                              {usesSolarHeater ? 'نعم (18%)' : 'لا (25%)'}
+                              {usesSolarHeater ? 'نعم (سخان شمسي)' : 'لا (سخان كهربائي)'}
                             </span>
                             <button
                               id="standalone-solar-heater-toggle"
@@ -702,59 +847,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                             </button>
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px]">
-                          <button
-                            type="button"
-                            onClick={() => toggleSolarHeater(true)}
-                            className={`py-1 px-2 font-bold rounded-md cursor-pointer ${
-                              usesSolarHeater ? 'bg-slate-900 text-white' : 'text-slate-600'
-                            }`}
-                          >
-                            نعم — سخان شمسي (18%)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleSolarHeater(false)}
-                            className={`py-1 px-2 font-bold rounded-md cursor-pointer ${
-                              !usesSolarHeater ? 'bg-emerald-700 text-white' : 'text-slate-600'
-                            }`}
-                          >
-                            لا — سخان كهربائي (25%)
-                          </button>
-                        </div>
                         <p className="text-[11px] text-slate-500 leading-relaxed">
-                          عند اختيار <strong className="text-slate-800">«لا»</strong> ترتفع قيمة{' '}
-                          <span className="font-mono-num font-semibold text-slate-700" dir="ltr">
-                            selfConsumptionRatioPct
-                          </span>{' '}
-                          من <strong className="font-mono-num text-slate-700">18%</strong> إلى{' '}
-                          <strong className="font-mono-num text-emerald-700">25%</strong> تلقائياً، مما يعكس واقع استهلاك السخان الكهربائي.
+                          برمجة السخان الكهربائي بين 11 صباحاً و 3 عصراً تعظم الاستهلاك المباشر من الألواح الشمسية.
                         </p>
                       </div>
                     );
                   })()}
-                  <div>
-                    <div className="flex justify-between font-bold text-slate-800 mb-1">
-                      <span>نسبة الاستهلاك النهاري المباشر (Net Billing):</span>
-                      <span className="font-mono-num text-emerald-700">{input.selfConsumptionPct}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={10}
-                      max={95}
-                      step={1}
-                      value={input.selfConsumptionPct}
-                      onChange={(e) => {
-                        const pct = Number(e.target.value);
-                        updateInput({
-                          selfConsumptionPct: pct,
-                          daytimeHeaterOrPump: pct >= 25,
-                          waterHeaterType: pct >= 25 ? 'electric_heater' : 'solar_heater',
-                        });
-                      }}
-                      className="w-full accent-emerald-600 cursor-pointer"
-                    />
-                  </div>
                   <div>
                     <div className="flex justify-between font-bold text-slate-800 mb-1">
                       <span>نسبة التغطية المطلوبة من الاستهلاك:</span>
@@ -1111,6 +1209,59 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   </div>
                 </div>
               </div>
+
+              {/* Dynamic Household Consumption Pattern Split & Engineering Recommendation */}
+              {result.architecture !== 'off_grid' && (
+                <div
+                  className={`rounded-xl border p-4 space-y-2.5 ${
+                    result.dynamicEngineeringRecommendation.severity === 'hybrid_opportunity'
+                      ? 'bg-amber-50/85 border-amber-300 text-amber-950'
+                      : result.dynamicEngineeringRecommendation.severity === 'optimal'
+                        ? 'bg-emerald-50/75 border-emerald-200 text-emerald-950'
+                        : 'bg-slate-50 border-slate-200 text-slate-900'
+                  }`}
+                  role="region"
+                  aria-label="التوصية الهندسية الديناميكية"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold">
+                      {result.dynamicEngineeringRecommendation.severity === 'hybrid_opportunity' ? (
+                        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                      ) : result.dynamicEngineeringRecommendation.severity === 'optimal' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Info className="w-4 h-4 text-slate-700 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{result.dynamicEngineeringRecommendation.titleAr}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono-num tabular-nums">
+                      <span>
+                        نهاري مباشر: <strong>{formatNum(result.monthlyDaytimeDirectKwh)} kWh/شهر</strong>
+                      </span>
+                      <span>
+                        ليلي / شبكة: <strong>{formatNum(result.monthlyNighttimeOrGridKwh)} kWh/شهر</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs leading-relaxed font-medium">
+                    {result.dynamicEngineeringRecommendation.bodyAr}
+                  </p>
+
+                  {result.dynamicEngineeringRecommendation.suggestHybridSwitch && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => updateInput({ architecture: 'hybrid' })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <BatteryCharging className="w-4 h-4" aria-hidden="true" />
+                        <span>تجربة إضافة بطارية صغيرة (نظام Hybrid)</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="pt-3 border-t border-slate-100 space-y-3 text-[11px] text-slate-600">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1556,6 +1707,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Bottom Load Profile Study Engineering Disclaimer */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex items-start gap-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <p>{LOAD_PROFILE_STUDY_DISCLAIMER_AR}</p>
         </div>
 
         {/* Standalone Printable / PDF Engineering Report Section */}

@@ -29,14 +29,23 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  HOUSEHOLD_CONSUMPTION_PATTERNS,
+  HouseholdConsumptionPatternId,
   JORDAN_GOVERNORATES,
+  LOAD_PROFILE_STUDY_DISCLAIMER_AR,
+  NET_BILLING_PATTERN_WHY_NOTE_AR,
+  PEAK_CONSUMPTION_PERIODS,
   PanelWattage,
+  PeakConsumptionPeriodId,
   ROOF_OBSTACLE_OPTIONS,
   ROOF_STRUCTURE_OPTIONS,
   RoofObstacleId,
   RoofStructureType,
   SECTOR_OPTIONS,
   SectorType,
+  getHouseholdPatternOption,
+  getPeakConsumptionPeriodOption,
+  resolveEffectivePatternDaytimePct,
   resolveSiteWinterMinTempC,
 } from '../data/jordanSolarData';
 import {
@@ -421,6 +430,9 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
         setSelectedInverterId('deye_hybrid');
       }
     } else {
+      const patternOpt = getHouseholdPatternOption(
+        input.householdPattern ?? result.householdPattern
+      );
       onChangeInput({
         systemArchitecture: 'on_grid',
         selfConsumptionRatioPct:
@@ -428,9 +440,7 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
             ? 72
             : input.sector === 'commercial'
               ? 55
-              : input.waterHeaterType === 'electric_heater' || input.daytimeHeaterOrPump
-                ? 25
-                : 18,
+              : patternOpt.daytimeSelfConsumptionPct,
       });
     }
   };
@@ -617,7 +627,10 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                         <button
                           key={sec.id}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            const patternOpt = getHouseholdPatternOption(
+                              input.householdPattern ?? result.householdPattern
+                            );
                             onChangeInput({
                               sector: sec.id as SectorType,
                               selfConsumptionRatioPct:
@@ -625,12 +638,9 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                                   ? 72
                                   : sec.id === 'commercial'
                                     ? 55
-                                    : input.waterHeaterType === 'electric_heater' ||
-                                        input.daytimeHeaterOrPump
-                                      ? 25
-                                      : 18,
-                            })
-                          }
+                                    : patternOpt.daytimeSelfConsumptionPct,
+                            });
+                          }}
                           className={`text-right p-3 rounded-xl border transition-all cursor-pointer ${
                             active
                               ? 'bg-amber-50 border-amber-500 text-slate-950'
@@ -884,76 +894,211 @@ export const SolarEngineerWizard: React.FC<SolarEngineerWizardProps> = ({
                     )}
                   </div>
 
-                  {/* Solar Water Heater Toggle Switch (18% -> 25% selfConsumptionRatioPct) */}
-                  {(() => {
-                    const usesSolarHeater =
-                      input.waterHeaterType !== 'electric_heater' && !input.daytimeHeaterOrPump;
-                    const toggleSolarHeater = (nextUsesSolar: boolean) => {
-                      onChangeInput({
-                        waterHeaterType: nextUsesSolar ? 'solar_heater' : 'electric_heater',
-                        daytimeHeaterOrPump: !nextUsesSolar,
-                        selfConsumptionRatioPct: nextUsesSolar
-                          ? input.sector === 'industrial'
-                            ? 82
-                            : input.sector === 'commercial'
-                              ? 55
-                              : 18
-                          : input.sector === 'industrial'
-                            ? 82
-                            : input.sector === 'commercial'
-                              ? 55
-                              : 25,
-                      });
-                    };
-
-                    return (
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                        <div className="flex items-center justify-between gap-3 text-xs">
-                          <label
-                            htmlFor="wizard-solar-water-heater-toggle"
-                            className="font-bold text-slate-900 cursor-pointer"
-                          >
-                            هل تستخدم سخاناً شمسياً؟
-                          </label>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className={`text-[11px] font-bold font-mono-num ${
-                                !usesSolarHeater ? 'text-emerald-700' : 'text-slate-500'
-                              }`}
-                            >
-                              {usesSolarHeater ? 'نعم (18%)' : 'لا (25%)'}
-                            </span>
-                            <button
-                              id="wizard-solar-water-heater-toggle"
-                              type="button"
-                              dir="ltr"
-                              role="switch"
-                              aria-checked={usesSolarHeater}
-                              aria-label="هل تستخدم سخاناً شمسياً؟"
-                              onClick={() => toggleSolarHeater(!usesSolarHeater)}
-                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                                usesSolarHeater ? 'bg-slate-900' : 'bg-emerald-600'
-                              }`}
-                            >
-                              <span
-                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                                  usesSolarHeater ? 'translate-x-5' : 'translate-x-0.5'
+                  {/* Household Consumption Pattern + Peak Period Selectors + Solar Water Heater Toggle */}
+                  <div className="space-y-3">
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
+                      <fieldset className="space-y-2">
+                        <legend className="text-xs font-bold text-slate-900 px-1">
+                          ما هو النمط الأغلب في منزلك؟
+                        </legend>
+                        <div
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5"
+                          role="radiogroup"
+                          aria-label="ما هو النمط الأغلب في منزلك؟"
+                        >
+                          {HOUSEHOLD_CONSUMPTION_PATTERNS.map((pattern, idx) => {
+                            const checked = result.householdPattern === pattern.id;
+                            const spanLast = idx === HOUSEHOLD_CONSUMPTION_PATTERNS.length - 1;
+                            return (
+                              <label
+                                key={pattern.id}
+                                className={`min-h-[44px] w-full text-right px-3 py-2 rounded-lg border text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                                  spanLast ? 'sm:col-span-2' : ''
+                                } ${
+                                  checked
+                                    ? 'bg-amber-50 border-amber-500 text-slate-950 font-bold'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                                 }`}
-                              />
-                            </button>
-                          </div>
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <input
+                                    type="radio"
+                                    name="wizard-household-pattern"
+                                    value={pattern.id}
+                                    checked={checked}
+                                    onChange={() => {
+                                      const opt = getHouseholdPatternOption(pattern.id);
+                                      const activePeak =
+                                        input.peakConsumptionPeriod ?? result.peakConsumptionPeriod;
+                                      onChangeInput({
+                                        householdPattern: pattern.id as HouseholdConsumptionPatternId,
+                                        loadProfileId:
+                                          input.sector === 'industrial' || input.sector === 'commercial'
+                                            ? 'commercial_workshop'
+                                            : opt.mappedLoadProfileId,
+                                        selfConsumptionRatioPct:
+                                          input.sector === 'industrial'
+                                            ? 82
+                                            : resolveEffectivePatternDaytimePct(
+                                                pattern.id,
+                                                activePeak
+                                              ),
+                                      });
+                                    }}
+                                    className="h-4 w-4 accent-amber-600 shrink-0 cursor-pointer"
+                                  />
+                                  <span className="min-w-0">
+                                    <span className="block font-bold text-slate-900">{pattern.labelAr}</span>
+                                    <span className="block text-[11px] font-normal text-slate-600">
+                                      {pattern.subtitleAr}
+                                    </span>
+                                  </span>
+                                </span>
+                                {checked && (
+                                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                                )}
+                              </label>
+                            );
+                          })}
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-relaxed">
-                          عند اختيار <strong className="text-slate-800">«لا»</strong> ترتفع قيمة{' '}
-                          <span className="font-mono-num font-semibold text-slate-700" dir="ltr">
-                            selfConsumptionRatioPct
-                          </span>{' '}
-                          من <strong className="font-mono-num text-slate-700">18%</strong> إلى{' '}
-                          <strong className="font-mono-num text-emerald-700">25%</strong> تلقائياً، مما يعكس واقع استهلاك السخان الكهربائي.
-                        </p>
+                      </fieldset>
+
+                      <fieldset className="space-y-2">
+                        <legend className="text-xs font-bold text-slate-900 px-1">
+                          ما هي الفترة الأكثر استهلاكاً للكهرباء؟
+                        </legend>
+                        <div
+                          className="grid grid-cols-2 sm:grid-cols-5 gap-1.5"
+                          role="radiogroup"
+                          aria-label="ما هي الفترة الأكثر استهلاكاً للكهرباء؟"
+                        >
+                          {PEAK_CONSUMPTION_PERIODS.map((period) => {
+                            const activePeak =
+                              result.peakConsumptionPeriod ?? input.peakConsumptionPeriod;
+                            const checked = activePeak === period.id;
+                            return (
+                              <label
+                                key={period.id}
+                                className={`min-h-[44px] px-2 py-1.5 rounded-lg border text-center text-xs transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                                  checked
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="wizard-peak-consumption-period"
+                                  value={period.id}
+                                  checked={checked}
+                                  onChange={() => {
+                                    const activePattern =
+                                      input.householdPattern ?? result.householdPattern;
+                                    onChangeInput({
+                                      peakConsumptionPeriod: period.id as PeakConsumptionPeriodId,
+                                      selfConsumptionRatioPct:
+                                        input.sector === 'industrial'
+                                          ? 82
+                                          : resolveEffectivePatternDaytimePct(
+                                              activePattern,
+                                              period.id
+                                            ),
+                                    });
+                                  }}
+                                  className="sr-only"
+                                />
+                                <span className="font-extrabold">{period.labelAr}</span>
+                                <span
+                                  className={`text-[10px] font-mono-num tabular-nums ${
+                                    checked ? 'text-amber-300' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {period.timeWindowAr}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {(result.peakConsumptionPeriod ?? input.peakConsumptionPeriod) && (
+                          <p className="text-[11px] text-slate-600 leading-relaxed">
+                            {
+                              getPeakConsumptionPeriodOption(
+                                result.peakConsumptionPeriod ?? input.peakConsumptionPeriod
+                              ).solarOverlapHintAr
+                            }
+                          </p>
+                        )}
+                      </fieldset>
+
+                      <div className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num tabular-nums">
+                        <span>
+                          نهاري مباشر: <strong className="text-emerald-800">{formatJod(result.monthlyDaytimeDirectKwh)} kWh</strong>
+                        </span>
+                        <span>
+                          ليلي / شبكة: <strong className="text-slate-900">{formatJod(result.monthlyNighttimeOrGridKwh)} kWh</strong>
+                        </span>
                       </div>
-                    );
-                  })()}
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        {NET_BILLING_PATTERN_WHY_NOTE_AR}
+                      </p>
+                      <div className="bg-amber-50/80 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950 font-medium leading-relaxed">
+                        {result.dynamicEngineeringRecommendation.bodyAr}
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const usesSolarHeater =
+                        input.waterHeaterType !== 'electric_heater' && !input.daytimeHeaterOrPump;
+                      const toggleSolarHeater = (nextUsesSolar: boolean) => {
+                        onChangeInput({
+                          waterHeaterType: nextUsesSolar ? 'solar_heater' : 'electric_heater',
+                          daytimeHeaterOrPump: !nextUsesSolar,
+                        });
+                      };
+
+                      return (
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <label
+                              htmlFor="wizard-solar-water-heater-toggle"
+                              className="font-bold text-slate-900 cursor-pointer"
+                            >
+                              هل تستخدم سخاناً شمسياً؟
+                            </label>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  !usesSolarHeater ? 'text-emerald-700' : 'text-slate-600'
+                                }`}
+                              >
+                                {usesSolarHeater ? 'نعم (سخان شمسي)' : 'لا (سخان كهربائي)'}
+                              </span>
+                              <button
+                                id="wizard-solar-water-heater-toggle"
+                                type="button"
+                                dir="ltr"
+                                role="switch"
+                                aria-checked={usesSolarHeater}
+                                aria-label="هل تستخدم سخاناً شمسياً؟"
+                                onClick={() => toggleSolarHeater(!usesSolarHeater)}
+                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500 ${
+                                  usesSolarHeater ? 'bg-slate-900' : 'bg-emerald-600'
+                                }`}
+                              >
+                                <span
+                                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                    usesSolarHeater ? 'translate-x-5' : 'translate-x-0.5'
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-slate-600 leading-relaxed">
+                            {LOAD_PROFILE_STUDY_DISCLAIMER_AR}
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
 
                   <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                     <div>

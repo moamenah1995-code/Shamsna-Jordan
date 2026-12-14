@@ -383,6 +383,13 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     >
                       الأسئلة الشائعة
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => openService('news')}
+                      className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
+                    >
+                      أخبار الطاقة والمقالات العلمية (PV)
+                    </button>
                     {onOpenQuotePage && (
                       <button
                         type="button"
@@ -510,7 +517,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                       onClick={() => openService('news')}
                       className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
-                      أخبار وأبحاث الطاقة الشمسية
+                      أخبار الطاقة الشمسية والمقالات العلمية (PV)
                     </button>
                   </div>
 

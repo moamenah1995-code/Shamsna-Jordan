@@ -25,6 +25,391 @@ export type LoadProfileId =
   | 'residential_daytime'
   | 'commercial_workshop';
 
+export type HouseholdConsumptionPatternId =
+  | 'active_day'
+  | 'empty_day'
+  | 'balanced_high'
+  | 'night_heavy'
+  | 'empty_night';
+
+export type PeakConsumptionPeriodId =
+  | 'morning'
+  | 'noon'
+  | 'afternoon'
+  | 'maghrib'
+  | 'isha_night';
+
+export interface HouseholdConsumptionPatternOption {
+  id: HouseholdConsumptionPatternId;
+  labelAr: string;
+  subtitleAr: string;
+  daytimeSelfConsumptionPct: number;
+  nighttimeOrExportPct: number;
+  mappedLoadProfileId: LoadProfileId;
+}
+
+export interface PeakConsumptionPeriodOption {
+  id: PeakConsumptionPeriodId;
+  labelAr: string;
+  timeWindowAr: string;
+  daytimePctDelta: number;
+  solarOverlapHintAr: string;
+}
+
+export const HOUSEHOLD_CONSUMPTION_PATTERNS: HouseholdConsumptionPatternOption[] = [
+  {
+    id: 'active_day',
+    labelAr: 'نشط نهاراً',
+    subtitleAr: 'عمل عن بعد / أطفال / كبار سن',
+    daytimeSelfConsumptionPct: 65,
+    nighttimeOrExportPct: 35,
+    mappedLoadProfileId: 'residential_daytime',
+  },
+  {
+    id: 'empty_day',
+    labelAr: 'فارغ نهاراً',
+    subtitleAr: 'موظفون / طلاب، الاستهلاك مساءً',
+    daytimeSelfConsumptionPct: 25,
+    nighttimeOrExportPct: 75,
+    mappedLoadProfileId: 'residential_evening',
+  },
+  {
+    id: 'balanced_high',
+    labelAr: 'متوازن',
+    subtitleAr: 'تشغيل مستمر ومتوازن للأجهزة',
+    daytimeSelfConsumptionPct: 50,
+    nighttimeOrExportPct: 50,
+    mappedLoadProfileId: 'residential_daytime',
+  },
+  {
+    id: 'night_heavy',
+    labelAr: 'ليلاً',
+    subtitleAr: 'تتركز الأحمال والتكييف ساعات الليل',
+    daytimeSelfConsumptionPct: 18,
+    nighttimeOrExportPct: 82,
+    mappedLoadProfileId: 'residential_evening',
+  },
+  {
+    id: 'empty_night',
+    labelAr: 'فارغ ليلاً',
+    subtitleAr: 'نشاط نهاري بالكامل وأحمال ليلية محدودة',
+    daytimeSelfConsumptionPct: 80,
+    nighttimeOrExportPct: 20,
+    mappedLoadProfileId: 'commercial_workshop',
+  },
+];
+
+export const PEAK_CONSUMPTION_PERIODS: PeakConsumptionPeriodOption[] = [
+  {
+    id: 'morning',
+    labelAr: 'صباحاً',
+    timeWindowAr: '7 ص – 11 ص',
+    daytimePctDelta: 5,
+    solarOverlapHintAr: 'بداية سطوع الشمس — توافق متوسط إلى جيد مع توليد الصباح',
+  },
+  {
+    id: 'noon',
+    labelAr: 'ظهراً',
+    timeWindowAr: '11 ص – 3 ع',
+    daytimePctDelta: 12,
+    solarOverlapHintAr: 'ذروة الإشعاع الشمسي — أعلى توفير مباشر 100% تحت صافي الفوترة',
+  },
+  {
+    id: 'afternoon',
+    labelAr: 'عصراً',
+    timeWindowAr: '3 ع – 6 م',
+    daytimePctDelta: -5,
+    solarOverlapHintAr: 'انخفاض زاوية الشمس — استفادة نهارية متراجعة قبل الغروب',
+  },
+  {
+    id: 'maghrib',
+    labelAr: 'مغرب',
+    timeWindowAr: '6 م – 8 م',
+    daytimePctDelta: -8,
+    solarOverlapHintAr: 'ذروة انتقالية بعد الغروب — تستهلك من الشبكة أو بطارية الهجين',
+  },
+  {
+    id: 'isha_night',
+    labelAr: 'عشاء',
+    timeWindowAr: '8 م – 12 م',
+    daytimePctDelta: -10,
+    solarOverlapHintAr: 'حمل ليلي كامل — يتطلب تخزين هجين أو ترحيل الأحمال للظهيرة',
+  },
+];
+
+export const NET_BILLING_PATTERN_WHY_NOTE_AR =
+  "لماذا نطلب ذلك؟ في نظام 'صافي الفوترة'، الطاقة التي تستهلكها مباشرة من الألواح نهاراً توفر عليك 100% من قيمة التعرفة. معرفة نمط استهلاكك تساعدنا في تحديد ما إذا كان نظاماً مرتبطاً بالشبكة (On-Grid) يكفيك، أم أنك تحتاج لنظام هجين (Hybrid) لتعويض الاستهلاك الليلي.";
+
+export const EMPTY_DAY_RECOMMENDATION_AR =
+  'بما أن استهلاكك يتركز ليلاً، قد تحصل على توفير أكبر بإضافة بطارية صغيرة (نظام Hybrid) أو ببرمجة تشغيل السخان/غسالة الملابس بين 11 صباحاً و 3 عصراً.';
+
+export const LOAD_PROFILE_STUDY_DISCLAIMER_AR =
+  'هذه التقديرات مبنية على أنماط استهلاك قياسية في الأردن. للحصول على تحليل دقيق بنسبة 100%، يتم إجراء دراسة ملف حمل (Load Profile Study) أثناء الزيارة الميدانية.';
+
+export function getHouseholdPatternOption(
+  patternId?: HouseholdConsumptionPatternId
+): HouseholdConsumptionPatternOption {
+  return (
+    HOUSEHOLD_CONSUMPTION_PATTERNS.find((p) => p.id === patternId) ??
+    HOUSEHOLD_CONSUMPTION_PATTERNS[1]
+  );
+}
+
+export function getPeakConsumptionPeriodOption(
+  periodId?: PeakConsumptionPeriodId
+): PeakConsumptionPeriodOption {
+  return (
+    PEAK_CONSUMPTION_PERIODS.find((p) => p.id === periodId) ??
+    PEAK_CONSUMPTION_PERIODS[1]
+  );
+}
+
+export type SeasonProfileId = 'annual_balanced' | 'summer_peak' | 'winter_peak';
+
+export interface SeasonProfileOption {
+  id: SeasonProfileId;
+  labelAr: string;
+  subtitleAr: string;
+}
+
+export const SEASON_PROFILE_OPTIONS: SeasonProfileOption[] = [
+  {
+    id: 'annual_balanced',
+    labelAr: 'متوسط سنوي متوازن',
+    subtitleAr: 'تمثيل متوسط العام الكامل (صيف + شتاء + ربيع/خريف)',
+  },
+  {
+    id: 'summer_peak',
+    labelAr: 'ذروة الصيف (تكييف نهاري)',
+    subtitleAr: 'يرتفع الاستهلاك النهاري المباشر في المحافظات الحارة كالعقبة والزرقاء ومعان',
+  },
+  {
+    id: 'winter_peak',
+    labelAr: 'ذروة الشتاء (إضاءة وتدفئة)',
+    subtitleAr: 'قِصر النهار وتركز التدفئة مساءً يقلص الاستهلاك النهاري المباشر',
+  },
+];
+
+export interface ClimatePatternInsights {
+  governorateNameAr: string;
+  summerDaytimePct: number;
+  winterDaytimePct: number;
+  climateNoteAr: string;
+}
+
+function resolveGovernorateLookup(governorateId?: string): GovernorateData {
+  return (
+    JORDAN_GOVERNORATES.find((g) => g.id === governorateId) ??
+    JORDAN_GOVERNORATES[0]
+  );
+}
+
+export function computeClimatePatternInsights(
+  governorateId: string | undefined,
+  patternId?: HouseholdConsumptionPatternId,
+  peakPeriodId?: PeakConsumptionPeriodId,
+  householdSize?: number
+): ClimatePatternInsights {
+  const gov = resolveGovernorateLookup(governorateId ?? 'amman');
+  const isHotGov =
+    gov.id === 'aqaba' || gov.id === 'maan' || gov.id === 'zarqa' || gov.avgAnnualAmbientTempC >= 19.5;
+  const isCoolHighland =
+    gov.id === 'ajloun' || gov.id === 'tafilah' || gov.id === 'irbid' || gov.id === 'jerash';
+
+  const summerDaytimePct = resolveEffectivePatternDaytimePct(patternId, peakPeriodId, {
+    seasonMode: 'summer_peak',
+    governorateId: gov.id,
+    householdSize,
+  });
+  const winterDaytimePct = resolveEffectivePatternDaytimePct(patternId, peakPeriodId, {
+    seasonMode: 'winter_peak',
+    governorateId: gov.id,
+    householdSize,
+  });
+
+  const climateNoteAr = isHotGov
+    ? `في مناخ ${gov.nameAr} الحار، يرفع التكييف النهاري الاستهلاك المباشر صيفاً إلى نحو ${summerDaytimePct}% مقابل ${winterDaytimePct}% شتاءً.`
+    : isCoolHighland
+      ? `في مناخ ${gov.nameAr} المعتدل/الجبلي، يبلغ التوافق النهاري صيفاً نحو ${summerDaytimePct}% مقابل ${winterDaytimePct}% شتاءً بسبب أحمال التدفئة المسائية.`
+      : `في مناخ ${gov.nameAr}، يتراوح الاستهلاك النهاري المباشر ديناميكياً بين ${winterDaytimePct}% شتاءً و${summerDaytimePct}% صيفاً.`;
+
+  return {
+    governorateNameAr: gov.nameAr,
+    summerDaytimePct,
+    winterDaytimePct,
+    climateNoteAr,
+  };
+}
+
+export function resolveEffectivePatternDaytimePct(
+  patternId?: HouseholdConsumptionPatternId,
+  peakPeriodId?: PeakConsumptionPeriodId,
+  climateContext?: {
+    seasonMode?: SeasonProfileId;
+    governorateId?: string;
+    householdSize?: number;
+  }
+): number {
+  const base = getHouseholdPatternOption(patternId).daytimeSelfConsumptionPct;
+  const delta = peakPeriodId ? getPeakConsumptionPeriodOption(peakPeriodId).daytimePctDelta : 0;
+  let seasonAndClimateDelta = 0;
+
+  if (climateContext?.seasonMode === 'summer_peak') {
+    const gov = climateContext.governorateId
+      ? resolveGovernorateLookup(climateContext.governorateId)
+      : null;
+    const isHotGov =
+      gov && (gov.id === 'aqaba' || gov.id === 'maan' || gov.id === 'zarqa' || gov.avgAnnualAmbientTempC >= 19.5);
+    seasonAndClimateDelta += isHotGov ? 8 : 5;
+  } else if (climateContext?.seasonMode === 'winter_peak') {
+    const gov = climateContext.governorateId
+      ? resolveGovernorateLookup(climateContext.governorateId)
+      : null;
+    const isMildWinter = gov && gov.id === 'aqaba';
+    seasonAndClimateDelta += isMildWinter ? -3 : -6;
+  }
+
+  if (typeof climateContext?.householdSize === 'number' && Number.isFinite(climateContext.householdSize)) {
+    const sizeDelta = Math.max(-4, Math.min(8, Math.round((climateContext.householdSize - 4) * 2)));
+    seasonAndClimateDelta += sizeDelta;
+  }
+
+  return Math.max(15, Math.min(90, base + delta + seasonAndClimateDelta));
+}
+
+export interface DynamicEngineeringRecommendation {
+  patternId: HouseholdConsumptionPatternId;
+  peakPeriodId?: PeakConsumptionPeriodId;
+  severity: 'hybrid_opportunity' | 'optimal' | 'balanced';
+  titleAr: string;
+  bodyAr: string;
+  suggestHybridSwitch: boolean;
+}
+
+export function buildDynamicPatternRecommendation(params: {
+  patternId: HouseholdConsumptionPatternId;
+  peakPeriodId?: PeakConsumptionPeriodId;
+  daytimePct: number;
+  directKwh: number;
+  nightKwh: number;
+  systemArchitecture: 'on_grid' | 'hybrid' | 'off_grid';
+}): DynamicEngineeringRecommendation {
+  const {
+    patternId,
+    peakPeriodId,
+    daytimePct,
+    directKwh,
+    nightKwh,
+    systemArchitecture,
+  } = params;
+
+  const periodOpt = peakPeriodId ? getPeakConsumptionPeriodOption(peakPeriodId) : null;
+  const periodTag = periodOpt ? ` · ذروة الاستهلاك ${periodOpt.labelAr} (${periodOpt.timeWindowAr})` : '';
+  const isNightPeak = peakPeriodId === 'maghrib' || peakPeriodId === 'isha_night';
+  const isAfternoonPeak = peakPeriodId === 'afternoon';
+  const isSolarNoonPeak = peakPeriodId === 'noon';
+
+  if (patternId === 'empty_day') {
+    if (!periodOpt) {
+      return {
+        patternId,
+        peakPeriodId,
+        severity: 'hybrid_opportunity',
+        titleAr: 'توصية هندسية ديناميكية — نمط الاستهلاك المسائي (فارغ نهاراً)',
+        bodyAr: EMPTY_DAY_RECOMMENDATION_AR,
+        suggestHybridSwitch: systemArchitecture === 'on_grid',
+      };
+    }
+
+    if (isSolarNoonPeak || peakPeriodId === 'morning') {
+      return {
+        patternId,
+        peakPeriodId,
+        severity: 'balanced',
+        titleAr: `توصية هندسية ديناميكية — فارغ نهاراً${periodTag}`,
+        bodyAr: `رغم أن المنزل غالباً فارغ نهاراً، إلا أن تركّز الذروة في فترة ${periodOpt.labelAr} (${periodOpt.timeWindowAr}) يرفع الاستهلاك المباشر إلى ${daytimePct}% (${directKwh} kWh/شهر)؛ استمر بتشغيل السخان والغسالة بين 11 صباحاً و3 عصراً أو أضف بطارية Hybrid صغيرة لتغطية باقي الاستهلاك الليلي (${nightKwh} kWh/شهر).`,
+        suggestHybridSwitch: systemArchitecture === 'on_grid',
+      };
+    }
+
+    return {
+      patternId,
+      peakPeriodId,
+      severity: 'hybrid_opportunity',
+      titleAr: `توصية هندسية ديناميكية — نمط فارغ نهاراً${periodTag}`,
+      bodyAr: `${EMPTY_DAY_RECOMMENDATION_AR} نظراً لتركّز ذروتك في فترة ${periodOpt.labelAr} (${periodOpt.timeWindowAr}) بعد تراجع الإشعاع، فإن الاستهلاك الليلي يبلغ نحو ${nightKwh} kWh/شهر مقابل ${directKwh} kWh/شهر نهاراً.`,
+      suggestHybridSwitch: systemArchitecture === 'on_grid',
+    };
+  }
+
+  if (patternId === 'night_heavy') {
+    return {
+      patternId,
+      peakPeriodId,
+      severity: 'hybrid_opportunity',
+      titleAr: `توصية هندسية ديناميكية — استهلاك ليلي مكثف (ليلاً)${periodTag}`,
+      bodyAr: `في هذا النمط يذهب نحو ${nightKwh} kWh/شهر إلى الاستهلاك الليلي مقابل ${directKwh} kWh/شهر (${daytimePct}%) فقط أثناء سطوع الشمس. تحت نظام صافي الفوترة، يُوصى بشدة بنظام هجين (Hybrid) مع بطارية LiFePO4 لتخزين فائض النهار واستخدامه ${periodOpt ? `في فترة ${periodOpt.labelAr} (${periodOpt.timeWindowAr})` : 'ليلاً'} بدلاً من التصدير بسعر مخفّض، مع ترحيل الأحمال المؤجّلة إلى 11 صباحاً – 3 عصراً.`,
+      suggestHybridSwitch: systemArchitecture === 'on_grid',
+    };
+  }
+
+  if (patternId === 'empty_night') {
+    return {
+      patternId,
+      peakPeriodId,
+      severity: 'optimal',
+      titleAr: `توصية هندسية ديناميكية — توافق نهاري مثالي (فارغ ليلاً)${periodTag}`,
+      bodyAr: isNightPeak
+        ? `الاستهلاك الليلي لديك محدود جداً، ورغم ذروة قصيرة فترة ${periodOpt?.labelAr} (${periodOpt?.timeWindowAr}) إلا أن ${directKwh} kWh/شهر (${daytimePct}%) تُستهلك مباشرة من الألواح نهاراً؛ النظام المرتبط بالشبكة (On-Grid) هو الأكثر جدوى اقتصادياً ولا حاجة لتكلفة البطاريات.`
+        : `أعلى توافق ممكن مع الطاقة الشمسية في الأردن: نحو ${directKwh} kWh/شهر (${daytimePct}%) تُستهلك فوراً أثناء النهار بتوفير 100% من التعرفة؛ نظام On-Grid كافٍ ومثالي مع أسرع فترة استرداد دون حاجة لبطارية Hybrid.`,
+      suggestHybridSwitch: false,
+    };
+  }
+
+  if (patternId === 'active_day') {
+    if (isNightPeak) {
+      return {
+        patternId,
+        peakPeriodId,
+        severity: 'balanced',
+        titleAr: `توصية هندسية ديناميكية — نشط نهاراً${periodTag}`,
+        bodyAr: `المنزل نشط نهاراً (${directKwh} kWh/شهر بنسبة ${daytimePct}%)، إلا أن ذروة ${periodOpt?.labelAr} (${periodOpt?.timeWindowAr}) تضيف سحباً مسائياً بنحو ${nightKwh} kWh/شهر. نظام On-Grid مناسب حالياً، ويمكنك تعظيم العائد بتشغيل المكيفات والسخان قبل الساعة 3 عصراً أو إضافة بطارية Hybrid صغيرة لاحقاً.`,
+        suggestHybridSwitch: false,
+      };
+    }
+
+    return {
+      patternId,
+      peakPeriodId,
+      severity: 'optimal',
+      titleAr: `توصية هندسية ديناميكية — توافق نهاري مرتفع (نشط نهاراً)${periodTag}`,
+      bodyAr: `يُستهلك نحو ${directKwh} kWh/شهر (${daytimePct}%) مباشرة أثناء النهار${isSolarNoonPeak ? ' ومتطابق مع ذروة الظهيرة (11 ص – 3 ع)' : ''}، مما يحقق توفيراً فورياً بنسبة 100% من التعرفة؛ النظام المرتبط بالشبكة (On-Grid) كافٍ ومثالي دون تكلفة بطاريات.`,
+      suggestHybridSwitch: false,
+    };
+  }
+
+  // balanced_high ('متوازن')
+  if (isNightPeak || isAfternoonPeak) {
+    return {
+      patternId: 'balanced_high',
+      peakPeriodId,
+      severity: isNightPeak ? 'hybrid_opportunity' : 'balanced',
+      titleAr: `توصية هندسية ديناميكية — نمط متوازن${periodTag}`,
+      bodyAr: `مع نمط متوازن وذروة استهلاك في فترة ${periodOpt?.labelAr} (${periodOpt?.timeWindowAr})، ينخفض التزامن المباشر إلى ${daytimePct}% (${directKwh} kWh نهاراً مقابل ${nightKwh} kWh ليلاً). لتحسين العائد تحت صافي الفوترة، برمج الأحمال الثقيلة بين 11 صباحاً و3 عصراً أو قارن تكلفة إضافة بطارية Hybrid صغيرة.`,
+      suggestHybridSwitch: isNightPeak && systemArchitecture === 'on_grid',
+    };
+  }
+
+  return {
+    patternId: 'balanced_high',
+    peakPeriodId,
+    severity: 'balanced',
+    titleAr: `توصية هندسية ديناميكية — حمل متوازن${periodTag || ' (50% نهاري)'}`,
+    bodyAr: `ينقسم استهلاكك الشهري إلى ${directKwh} kWh نهاراً (${daytimePct}%) و${nightKwh} kWh ليلاً؛ يغطي النظام النهاري 100% من تعرفة النهار${isSolarNoonPeak ? ' خاصة مع ذروة الظهيرة (11 ص – 3 ع)' : ''}، ويمكن رفع التوفير أكثر بترحيل الأحمال الثقيلة إلى ساعات الذروة الشمسية.`,
+    suggestHybridSwitch: false,
+  };
+}
+
 export type DustImpactLevel = 'low' | 'moderate' | 'high';
 
 export interface LoadProfileOption {
