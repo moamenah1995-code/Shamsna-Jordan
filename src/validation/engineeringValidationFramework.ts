@@ -26,6 +26,12 @@ import {
 import { analyzeGovernorateTiltAngles } from '../utils/tiltOptimizerEngine';
 import { calculateIecCableSizing } from '../utils/cableSizingEngine';
 import {
+  calculate25YearProjection,
+  runDynamicProjectionTests,
+} from '../utils/dynamicProjectionEngine';
+import { resolveClimateStressByCoordinates } from '../utils/jordanGeoCsfResolver';
+import { computeSeasonalThermalEfficiencyCurve } from '../utils/seasonalThermalModel';
+import {
   calculateStandaloneBillFromKwh,
   calculateStandaloneKwhFromBill,
   calculateStandaloneSolarFeasibility,
@@ -1787,6 +1793,261 @@ export function runEngineeringValidationSuite(): EngineeringValidationSummary {
     tolerancePct: 0.05,
     status: case4NpvDiff <= 0.05 ? 'PASS' : 'FAIL',
     detailsAr: 'التحقق من دقة المعادلة المعتمدة لمعالجة انحراف $6,278.50 الناتج عن أخطاء الصيغ اليدوية.',
+  });
+
+  // 20. Dynamic 25-Year Non-Linear Projection Engine (Amman 7kWp On-Grid & Aqaba 10kWp Hybrid + Error Guard)
+  const dynTests = runDynamicProjectionTests();
+  let dynThrowsOnInvalid = false;
+  try {
+    calculate25YearProjection({
+      systemCapacity_kWp: -5,
+      totalCost_JOD: 3000,
+      governorate: 'amman',
+      systemType: 'on-grid',
+      panelType: 'N-Type',
+      inverterCost_JOD: 600,
+      inverterWarranty_years: 10,
+      initialTariff_filsPerKWh: 120,
+      annualProduction_kWh: 10000,
+      discountRate: 0.06,
+      maintenanceCost_annual_JOD: 50,
+      cleaningCost_perSession_JOD: 20,
+      cleaningFrequency: 4,
+    });
+  } catch {
+    dynThrowsOnInvalid = true;
+  }
+
+  const dynEnginePass = dynTests.allChecksPassed && dynThrowsOnInvalid;
+  cases.push({
+    id: 'financial-dynamic-25yr-nonlinear-projection',
+    category: 'financial',
+    equationNameAr: 'المحرك الديناميكي لـ 25 عاماً (LID + الإجهاد المناخي + Arrhenius + 3 سيناريوهات)',
+    equationNameEn: 'Dynamic 25-Year Non-Linear Projection Engine (Amman 7kWp & Aqaba 10kWp Hybrid)',
+    codeLocation: 'dynamicProjectionEngine.ts -> calculate25YearProjection',
+    formula: 'NPV(Opt) > NPV(Real) > NPV(Pess) && Inv@Yr12(85%) && BatSOH@[10..12] && ErrorGuard',
+    units: 'JOD / % / Score',
+    inputsSummary: 'Amman 7kWp On-Grid (CSF=0.6%) & Aqaba 10kWp Hybrid (CSF=1.0%, 34°C)',
+    expectedDisplay: 'Monotonic 3 Scenarios + Resilience + Validation Guard',
+    actualDisplay: `Amman NPV_real=${dynTests.ammanOnGrid.npvRange.realistic} JOD (Score ${dynTests.ammanOnGrid.resilienceScore}) | Aqaba BatYr=${dynTests.aqabaHybrid.batteryReplacementYear}`,
+    relativeDiffPct: dynEnginePass ? 0 : 100,
+    tolerancePct: 0,
+    status: dynEnginePass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من التدهور غير الخطي ومعامل الإجهاد المناخي وصندوق إحلال العاكس وتدهور البطاريات الحراري.',
+  });
+
+  // 21. Spatial Coordinate-to-CSF, Temperature & Dust Auto-Resolution
+  const geoAmman = resolveClimateStressByCoordinates(31.965, 35.915, { ambientTempC: 30 });
+  const geoAjloun = resolveClimateStressByCoordinates(32.333, 35.752);
+  const geoAqaba = resolveClimateStressByCoordinates(29.532, 35.006);
+  const geoMaan = resolveClimateStressByCoordinates(30.193, 35.734);
+  const geoOutside = resolveClimateStressByCoordinates(24.7136, 46.6753);
+
+  const geoCsfPass =
+    geoAmman.governorateId === 'amman' &&
+    geoAmman.csfPct === 0.6 &&
+    geoAmman.dustImpactLevel === 'moderate' &&
+    geoAmman.liveAmbientTempC === 30 &&
+    geoAmman.estimatedCellTempC > 48 &&
+    geoAjloun.governorateId === 'ajloun' &&
+    geoAjloun.csfPct === 0.3 &&
+    geoAjloun.dustImpactLevel === 'low' &&
+    geoAjloun.recommendedCleaningFrequency === 3 &&
+    geoAqaba.governorateId === 'aqaba' &&
+    geoAqaba.csfPct === 1.0 &&
+    geoAqaba.dustImpactLevel === 'high' &&
+    geoAqaba.recommendedBatteryRoomTempC >= 30 &&
+    geoMaan.governorateId === 'maan' &&
+    geoMaan.csfPct === 1.0 &&
+    geoOutside.isWithinJordan === false;
+
+  cases.push({
+    id: 'spatial-geo-csf-temp-dust-resolution',
+    category: 'governorates',
+    equationNameAr: 'الربط المكاني التلقائي لعامل الإجهاد المناخي (CSF) والحرارة والغبار عبر الإحداثيات',
+    equationNameEn: 'Spatial Coordinate Resolution for Jordan Governorate, CSF, Temp & Dust',
+    codeLocation: 'jordanGeoCsfResolver.ts -> resolveClimateStressByCoordinates',
+    formula: '(lat, lng) -> Haversine(12 Govs) -> { CSF (0.3/0.6/1.0%), T_amb, Dust%, CleaningFreq }',
+    units: '% / °C / km',
+    inputsSummary: 'Amman (31.96,35.91@30°C), Ajloun, Aqaba, Maan, Riyadh (outside bounds)',
+    expectedDisplay: 'Amman=0.6%/mod, Ajloun=0.3%/low, Aqaba=1.0%/high, Outside=false',
+    actualDisplay: `Amman=${geoAmman.csfPct}%/Tcell=${geoAmman.estimatedCellTempC}°C | Ajloun=${geoAjloun.csfPct}%/${geoAjloun.dustImpactPct}% | Aqaba=${geoAqaba.csfPct}%/${geoAqaba.dustImpactPct}%`,
+    relativeDiffPct: geoCsfPass ? 0 : 100,
+    tolerancePct: 0,
+    status: geoCsfPass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من استخراج المحافظة وشركة التوزيع وعامل الإجهاد المناخي ودرجات الحرارة ومستوى الغبار تلقائياً من الإحداثيات.',
+  });
+
+  // 22. Jordan 12-Month Seasonal Thermal Efficiency Curve (NOCT + Mounting + Tech + Year Aging)
+  const ammanTopconY1 = computeSeasonalThermalEfficiencyCurve({
+    governorateIdOrName: 'amman',
+    panelTechnology: 'ntopcon',
+    mountingVentilation: 'rooftop',
+    irradianceWm2: 1000,
+    inspectionYear: 1,
+    yearRetentionRatio: 0.98,
+  });
+  const ammanTopconElevatedY1 = computeSeasonalThermalEfficiencyCurve({
+    governorateIdOrName: 'amman',
+    panelTechnology: 'ntopcon',
+    mountingVentilation: 'elevated',
+    irradianceWm2: 1000,
+    inspectionYear: 1,
+    yearRetentionRatio: 0.98,
+  });
+  const aqabaTopconY1 = computeSeasonalThermalEfficiencyCurve({
+    governorateIdOrName: 'aqaba',
+    panelTechnology: 'ntopcon',
+    mountingVentilation: 'rooftop',
+    irradianceWm2: 1000,
+    inspectionYear: 1,
+    yearRetentionRatio: 0.98,
+  });
+  const ajlounTopconY1 = computeSeasonalThermalEfficiencyCurve({
+    governorateIdOrName: 'ajloun',
+    panelTechnology: 'ntopcon',
+    mountingVentilation: 'rooftop',
+    irradianceWm2: 1000,
+    inspectionYear: 1,
+    yearRetentionRatio: 0.98,
+  });
+  const ammanTopconY25 = computeSeasonalThermalEfficiencyCurve({
+    governorateIdOrName: 'amman',
+    panelTechnology: 'ntopcon',
+    mountingVentilation: 'rooftop',
+    irradianceWm2: 1000,
+    inspectionYear: 25,
+    yearRetentionRatio: 0.85,
+  });
+
+  const seasonalCurvePass =
+    ammanTopconY1.points.length === 12 &&
+    ammanTopconY1.peakEfficiencyMonth.effectiveModuleEffPct >
+      ammanTopconY1.lowestEfficiencyMonth.effectiveModuleEffPct &&
+    aqabaTopconY1.peakEfficiencyMonth.effectiveModuleEffPct >
+      aqabaTopconY1.lowestEfficiencyMonth.effectiveModuleEffPct &&
+    aqabaTopconY1.summerMaxCellTempC > ajlounTopconY1.summerMaxCellTempC &&
+    aqabaTopconY1.julyThermalLossPct > ajlounTopconY1.julyThermalLossPct &&
+    aqabaTopconY1.lowestEfficiencyMonth.effectiveModuleEffPct >
+      aqabaTopconY1.lowestEfficiencyMonth.compareModuleEffPct &&
+    ammanTopconElevatedY1.summerMaxCellTempC < ammanTopconY1.summerMaxCellTempC &&
+    ammanTopconY25.lowestEfficiencyMonth.effectiveModuleEffPct <
+      ammanTopconY1.lowestEfficiencyMonth.effectiveModuleEffPct;
+
+  cases.push({
+    id: 'seasonal-jordan-thermal-efficiency-curve',
+    category: 'pr_losses',
+    equationNameAr: 'منحنى الكفاءة الحرارية الموسمي لـ 12 شهراً في الأردن (NOCT + التهوية + التقنية)',
+    equationNameEn: 'Jordan 12-Month Seasonal PV Efficiency & Cell Thermal Curve',
+    codeLocation: 'seasonalThermalModel.ts -> computeSeasonalThermalEfficiencyCurve',
+    formula: 'eta(m, Y) = eta_STC * [1 + gamma*(T_cell(m,mount) - 25)] * Retention(Y)',
+    units: '% / °C',
+    inputsSummary: 'Amman, Aqaba & Ajloun @ 1000W/m2; N-Type TOPCon vs Mono-PERC; Rooftop vs Elevated; Y1 vs Y25',
+    expectedDisplay: 'WinterEff > SummerEff, AqabaLoss > AjlounLoss, TOPCon > PERC, Elevated < Rooftop Tcell',
+    actualDisplay: `Amman Swing=${ammanTopconY1.seasonalEfficiencySwingPct}%, Aqaba July=${aqabaTopconY1.summerMaxCellTempC}°C (-${aqabaTopconY1.julyThermalLossPct}%) vs Ajloun=${ajlounTopconY1.summerMaxCellTempC}°C (-${ajlounTopconY1.julyThermalLossPct}%)`,
+    relativeDiffPct: seasonalCurvePass ? 0 : 100,
+    tolerancePct: 0,
+    status: seasonalCurvePass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من تغير كفاءة الألواح موسمياً بين الشتاء والصيف وتفوق N-Type في حر العقبة وتأثير تهوية الهيكل وتقادم السنة 25.',
+  });
+
+  // 23. Automatic Geo-Telemetry Recalibration (Annual Temp + Dust -> CSF + PR + 25yr DCF)
+  const balqaBaselineGeo = resolveClimateStressByCoordinates(32.0392, 35.7272);
+  const deirAllaTelemetryGeo = resolveClimateStressByCoordinates(32.196, 35.622, {
+    annualMeanTempC: 24.8,
+    annualSummerMaxTempC: 43.2,
+    annualWinterMinTempC: 6.5,
+    elevationM: -220,
+    pm10UgM3: 86,
+    annualPm10UgM3: 82,
+    annualDustUgM3: 68,
+    climateDataSource: 'era5_google_aq',
+  });
+
+  const baseProj = calculate25YearProjection({
+    systemCapacity_kWp: 6,
+    totalCost_JOD: 3400,
+    governorate: balqaBaselineGeo.governorateId,
+    systemType: 'on-grid',
+    panelType: 'N-Type',
+    inverterCost_JOD: 700,
+    inverterWarranty_years: 10,
+    initialTariff_filsPerKWh: 120,
+    annualProduction_kWh: 10200,
+    discountRate: 0.06,
+    maintenanceCost_annual_JOD: 60,
+    cleaningCost_perSession_JOD: 20,
+    cleaningFrequency: balqaBaselineGeo.recommendedCleaningFrequency,
+    csfOverride: balqaBaselineGeo.csf,
+  });
+
+  const hotDustyProj = calculate25YearProjection({
+    systemCapacity_kWp: 6,
+    totalCost_JOD: 3400,
+    governorate: deirAllaTelemetryGeo.governorateId,
+    systemType: 'on-grid',
+    panelType: 'N-Type',
+    inverterCost_JOD: 700,
+    inverterWarranty_years: 10,
+    initialTariff_filsPerKWh: 120,
+    annualProduction_kWh: 10200,
+    discountRate: 0.06,
+    maintenanceCost_annual_JOD: 60,
+    cleaningCost_perSession_JOD: 20,
+    cleaningFrequency: deirAllaTelemetryGeo.recommendedCleaningFrequency,
+    csfOverride: deirAllaTelemetryGeo.csf,
+  });
+
+  const balqaCalcBase = calculateSolarFeasibility(makeDefaultCalculatorInput({ governorateId: 'balqa' }));
+  const deirAllaCalcGeo = calculateSolarFeasibility(
+    makeDefaultCalculatorInput({
+      governorateId: deirAllaTelemetryGeo.governorateId,
+      siteLocation: {
+        lat: 32.196,
+        lng: 35.622,
+        addressAr: 'دير علا، الأغوار الوسطى',
+        source: 'map_click',
+        weather: {
+          temperatureC: 31,
+          windSpeedKmh: 12,
+          humidityPct: 35,
+          cloudCoverPct: 5,
+          conditionAr: 'صحو حار',
+          winterDesignMinTempC: deirAllaTelemetryGeo.winterDesignTempC,
+          summerDesignMaxTempC: deirAllaTelemetryGeo.summerDesignTempC,
+          annualMeanTempC: deirAllaTelemetryGeo.avgAnnualAmbientTempC,
+          annualDustImpactPct: deirAllaTelemetryGeo.dustImpactPct,
+          csfPct: deirAllaTelemetryGeo.csfPct,
+          source: 'live_open_meteo',
+        },
+      },
+    })
+  );
+
+  const geoTelemetryRecalcPass =
+    deirAllaTelemetryGeo.csfSource === 'coordinate_telemetry' &&
+    deirAllaTelemetryGeo.csfPct > balqaBaselineGeo.csfPct &&
+    deirAllaTelemetryGeo.dustImpactPct > balqaBaselineGeo.dustImpactPct &&
+    deirAllaTelemetryGeo.recommendedCleaningFrequency >= 6 &&
+    hotDustyProj.scenarios.realistic.years[24].production_kWh <
+      baseProj.scenarios.realistic.years[24].production_kWh &&
+    deirAllaCalcGeo.pureSystemPr < balqaCalcBase.pureSystemPr;
+
+  cases.push({
+    id: 'geo-telemetry-auto-csf-and-pr-recalc',
+    category: 'governorates',
+    equationNameAr: 'تحديث عامل الإجهاد المناخي (CSF) وفواقد الغبار والجدوى تلقائياً من قراءات الموقع على الخريطة',
+    equationNameEn: 'Google Maps Coordinate Annual Temp & Dust Auto-Recalibration of CSF & Yield',
+    codeLocation: 'jordanGeoCsfResolver.ts + dynamicProjectionEngine.ts + calculatorEngine.ts',
+    formula: 'CSF_site = clamp(CSF_gov + ΔT_annual*0.04% + ΔDust*0.05%, 0.2%, 1.6%); PR_site(T_site, Dust_site)',
+    units: '% CSF / % PR / kWh',
+    inputsSummary: 'Balqa Baseline vs Deir Alla (-220m, Annual 24.8°C, PM10=82 µg/m³, Dust=68 µg/m³)',
+    expectedDisplay: 'CSF_site > 0.6%, Dust_site > baseline, Year25_kWh & PR_site drop automatically',
+    actualDisplay: `Base CSF=${balqaBaselineGeo.csfPct}%/Dust=${balqaBaselineGeo.dustImpactPct}% -> Site CSF=${deirAllaTelemetryGeo.csfPct}%/Dust=${deirAllaTelemetryGeo.dustImpactPct}% (PR ${balqaCalcBase.pureSystemPrPct}% -> ${deirAllaCalcGeo.pureSystemPrPct}%)`,
+    relativeDiffPct: geoTelemetryRecalcPass ? 0 : 100,
+    tolerancePct: 0,
+    status: geoTelemetryRecalcPass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من استجابة معامل الإجهاد المناخي وفواقد الاتساخ والعاكس/الألواح تلقائياً لتغير الحرارة السنوية والغبار عند تحريك الدبوس داخل نفس المحافظة.',
   });
 
   // =========================================================================

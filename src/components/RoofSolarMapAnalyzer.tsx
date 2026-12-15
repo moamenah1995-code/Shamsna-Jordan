@@ -36,6 +36,7 @@ import {
   estimateOrientationEfficiency,
   formatNumber,
 } from '../utils/calculatorEngine';
+import { resolveClimateStressByCoordinates } from '../utils/jordanGeoCsfResolver';
 
 const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
 
@@ -46,6 +47,16 @@ interface SolarAnalyzeResponse {
   municipalityAr?: string | null;
   plusCode: string | null;
   weather?: SiteWeatherSnapshot | null;
+  annualClimate?: {
+    annualMeanTempC: number | null;
+    annualSummerMaxTempC: number | null;
+    annualWinterMinTempC: number | null;
+    monthlyAmbientTempC: number[] | null;
+    elevationM: number | null;
+    annualDustUgM3: number | null;
+    annualPm10UgM3: number | null;
+    dataSource: 'open_meteo_archive' | 'governorate_baseline';
+  } | null;
   nearestGovernorate: {
     id: string;
     nameAr: string;
@@ -281,6 +292,22 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
         const detectedArea =
           data.solarPotential?.maxArrayAreaMeters2 || data.buildingAreaM2 || null;
 
+        const geoResolved = resolveClimateStressByCoordinates(lat, lng, {
+          ambientTempC: data.weather?.temperatureC ?? null,
+          annualMeanTempC: data.annualClimate?.annualMeanTempC ?? data.weather?.annualMeanTempC ?? null,
+          annualSummerMaxTempC:
+            data.annualClimate?.annualSummerMaxTempC ?? data.weather?.summerDesignMaxTempC ?? null,
+          annualWinterMinTempC:
+            data.annualClimate?.annualWinterMinTempC ?? data.weather?.winterDesignMinTempC ?? null,
+          monthlyAmbientTempC:
+            data.annualClimate?.monthlyAmbientTempC ?? data.weather?.monthlyAmbientTempC ?? null,
+          elevationM: data.annualClimate?.elevationM ?? data.weather?.elevationM ?? null,
+          pm10UgM3: data.annualClimate?.annualPm10UgM3 ?? data.weather?.pm10UgM3 ?? null,
+          annualPm10UgM3: data.annualClimate?.annualPm10UgM3 ?? data.weather?.pm10UgM3 ?? null,
+          annualDustUgM3: data.annualClimate?.annualDustUgM3 ?? data.weather?.dustUgM3 ?? null,
+          climateDataSource: data.annualClimate?.dataSource ?? 'governorate_baseline',
+        });
+
         onChangeInput({
           governorateId: data.nearestGovernorate.id,
           municipalityAr: data.municipalityAr || input.municipalityAr,
@@ -295,7 +322,18 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
             source,
             buildingAreaM2: detectedArea,
             solarApiSunshineHours: data.solarPotential?.maxSunshineHoursPerYear ?? null,
-            weather: data.weather ?? null,
+            weather: data.weather
+              ? {
+                  ...data.weather,
+                  annualMeanTempC: geoResolved.avgAnnualAmbientTempC,
+                  monthlyAmbientTempC: geoResolved.monthlyAmbientTempC,
+                  annualDustImpactPct: geoResolved.dustImpactPct,
+                  pm10UgM3: geoResolved.annualPm10UgM3 ?? data.weather.pm10UgM3 ?? null,
+                  dustUgM3: geoResolved.annualDustUgM3 ?? data.weather.dustUgM3 ?? null,
+                  csfPct: geoResolved.csfPct,
+                  elevationM: geoResolved.elevationM,
+                }
+              : null,
           },
         });
       } catch {
@@ -430,6 +468,33 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   const shadowRatio = analysis?.astronomy.shadowRatioWinter ?? 2.05;
   const waterTankClearanceM = (1.4 * shadowRatio).toFixed(1);
   const parapetClearanceM = (0.9 * shadowRatio).toFixed(1);
+  const siteClimateGeo = resolveClimateStressByCoordinates(pinPos.lat, pinPos.lng, {
+    ambientTempC: analysis?.weather?.temperatureC ?? input.siteLocation?.weather?.temperatureC ?? null,
+    annualMeanTempC:
+      analysis?.annualClimate?.annualMeanTempC ??
+      input.siteLocation?.weather?.annualMeanTempC ??
+      null,
+    annualSummerMaxTempC:
+      analysis?.annualClimate?.annualSummerMaxTempC ??
+      input.siteLocation?.weather?.summerDesignMaxTempC ??
+      null,
+    annualWinterMinTempC:
+      analysis?.annualClimate?.annualWinterMinTempC ??
+      input.siteLocation?.weather?.winterDesignMinTempC ??
+      null,
+    monthlyAmbientTempC:
+      analysis?.annualClimate?.monthlyAmbientTempC ??
+      input.siteLocation?.weather?.monthlyAmbientTempC ??
+      null,
+    elevationM:
+      analysis?.annualClimate?.elevationM ?? input.siteLocation?.weather?.elevationM ?? null,
+    pm10UgM3:
+      analysis?.annualClimate?.annualPm10UgM3 ?? input.siteLocation?.weather?.pm10UgM3 ?? null,
+    annualPm10UgM3:
+      analysis?.annualClimate?.annualPm10UgM3 ?? input.siteLocation?.weather?.pm10UgM3 ?? null,
+    annualDustUgM3:
+      analysis?.annualClimate?.annualDustUgM3 ?? input.siteLocation?.weather?.dustUgM3 ?? null,
+  });
 
   return (
     <div className="space-y-6">
@@ -626,6 +691,27 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                 <span className="text-slate-500 block">كفاءة التوجيه والظل الصافية</span>
                 <strong className="font-mono-num text-sm text-emerald-700">
                   {Math.round((result.performanceRatio / 0.81) * 100)}% من المثالي
+                </strong>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+              <div>
+                <span className="text-slate-500 block text-[11px]">الإجهاد المناخي (CSF)</span>
+                <strong className="font-mono-num tabular-nums text-slate-900">
+                  {siteClimateGeo.csfPct.toFixed(1)}% / سنة
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">متوسط الحرارة</span>
+                <strong className="font-mono-num tabular-nums text-slate-900">
+                  {siteClimateGeo.avgAnnualAmbientTempC}°C (صيف {siteClimateGeo.summerDesignTempC}°C)
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">مستوى الغبار</span>
+                <strong className="font-mono-num tabular-nums text-amber-800">
+                  {siteClimateGeo.dustImpactPct}% ({siteClimateGeo.dustImpactLevel === 'low' ? 'منخفض' : siteClimateGeo.dustImpactLevel === 'high' ? 'مرتفع' : 'متوسط'})
                 </strong>
               </div>
             </div>

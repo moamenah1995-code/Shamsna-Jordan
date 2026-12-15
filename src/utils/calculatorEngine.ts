@@ -78,6 +78,13 @@ export interface SiteWeatherSnapshot {
   winterDesignMinTempC: number;
   summerDesignMaxTempC: number;
   source: 'live_open_meteo' | 'governorate_baseline';
+  annualMeanTempC?: number | null;
+  monthlyAmbientTempC?: number[] | null;
+  annualDustImpactPct?: number | null;
+  pm10UgM3?: number | null;
+  dustUgM3?: number | null;
+  csfPct?: number | null;
+  elevationM?: number | null;
 }
 
 export interface SolarCalculationInput {
@@ -1950,14 +1957,33 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
   const resolvedMismatchLossPct =
     input.mismatchLossPct ?? (usesMicroInvertersOrOptimizers ? 0.5 : 2.0);
 
+  const siteAnnualMeanTempC =
+    typeof input.siteLocation?.weather?.annualMeanTempC === 'number' &&
+    Number.isFinite(input.siteLocation.weather.annualMeanTempC)
+      ? input.siteLocation.weather.annualMeanTempC
+      : governorate.avgAnnualAmbientTempC;
+  const siteAnnualTempDeltaC = siteAnnualMeanTempC - governorate.avgAnnualAmbientTempC;
+  const siteJulyAmbientTempC =
+    Array.isArray(input.siteLocation?.weather?.monthlyAmbientTempC) &&
+    input.siteLocation.weather.monthlyAmbientTempC.length === 12 &&
+    Number.isFinite(input.siteLocation.weather.monthlyAmbientTempC[6])
+      ? input.siteLocation.weather.monthlyAmbientTempC[6]
+      : governorate.monthlyAmbientTempC[6];
+  const siteDustLossPct =
+    input.dustLossPct ??
+    (typeof input.siteLocation?.weather?.annualDustImpactPct === 'number' &&
+    Number.isFinite(input.siteLocation.weather.annualDustImpactPct)
+      ? input.siteLocation.weather.annualDustImpactPct
+      : governorate.dustImpactPct);
+
   const engineeringAssumptions = computeEngineeringAssumptions({
     latitudeDeg: input.siteLocation?.lat ?? governorate.lat,
     optimalTiltDeg: governorate.optimalTiltDeg,
-    avgAnnualAmbientTempC: governorate.avgAnnualAmbientTempC,
-    avgDaytimeCellTempC: governorate.avgDaytimeCellTempC,
+    avgAnnualAmbientTempC: siteAnnualMeanTempC,
+    avgDaytimeCellTempC: Number((governorate.avgDaytimeCellTempC + siteAnnualTempDeltaC).toFixed(1)),
     summerMaxAmbientTempC:
       input.siteLocation?.weather?.summerDesignMaxTempC ?? governorate.summerDesignTempC,
-    julyAmbientTempC: governorate.monthlyAmbientTempC[6],
+    julyAmbientTempC: siteJulyAmbientTempC,
     panelTechnology: input.panelTechnology,
     panelNoctC: input.panelNoctC,
     roofOrientationMode,
@@ -1969,7 +1995,7 @@ export function calculateSolarFeasibility(input: CalculatorInput): FullSolarFeas
     cellSummerMaxTempC: input.cellSummerMaxTempC,
     cableLossPct: input.cableLossPct ?? computedCableLossPct,
     inverterLossPct: input.inverterLossPct ?? defaultInverterLoss,
-    dustLossPct: input.dustLossPct ?? governorate.dustImpactPct,
+    dustLossPct: siteDustLossPct,
     mismatchLossPct: resolvedMismatchLossPct,
     shadingLossPct,
     availabilityLossPct: input.availabilityLossPct ?? 1.2,

@@ -341,6 +341,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             <MethodologyPage
               input={input}
               result={result}
+              onChangeInput={onChangeInput}
               onOpenCalculator={(mode) =>
                 onSelectService('calculator', mode ? `mode=${mode}` : undefined)
               }

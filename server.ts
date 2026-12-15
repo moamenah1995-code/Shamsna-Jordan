@@ -106,6 +106,174 @@ async function fetchSiteWeatherSnapshot(
   };
 }
 
+interface AnnualClimateAndDustSnapshot {
+  annualMeanTempC: number | null;
+  annualSummerMaxTempC: number | null;
+  annualWinterMinTempC: number | null;
+  monthlyAmbientTempC: number[] | null;
+  elevationM: number | null;
+  annualDustUgM3: number | null;
+  annualPm10UgM3: number | null;
+  dataSource: 'open_meteo_archive' | 'governorate_baseline';
+}
+
+const annualClimateCache = new Map<
+  string,
+  { expiresAt: number; data: AnnualClimateAndDustSnapshot }
+>();
+
+async function fetchSiteAnnualClimateAndDust(
+  lat: number,
+  lng: number
+): Promise<AnnualClimateAndDustSnapshot> {
+  const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const nowMs = Date.now();
+  const cached = annualClimateCache.get(cacheKey);
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.data;
+  }
+
+  // Completed 365-day window ending 5 days ago (ensuring finalized ERA5 daily records)
+  const endDate = new Date(nowMs - 5 * 86_400_000);
+  const startDate = new Date(endDate.getTime() - 364 * 86_400_000);
+  const fmtIsoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+  const archiveUrl =
+    `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}` +
+    `&start_date=${fmtIsoDate(startDate)}&end_date=${fmtIsoDate(endDate)}` +
+    `&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min&timezone=Asia%2FAmman`;
+
+  const aqDustUrl =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}` +
+    `&hourly=pm10,dust&past_days=30&forecast_days=1&timezone=Asia%2FAmman`;
+
+  let annualMeanTempC: number | null = null;
+  let annualSummerMaxTempC: number | null = null;
+  let annualWinterMinTempC: number | null = null;
+  let monthlyAmbientTempC: number[] | null = null;
+  let elevationM: number | null = null;
+  let annualDustUgM3: number | null = null;
+  let annualPm10UgM3: number | null = null;
+  let gotArchive = false;
+
+  const [archiveRes, aqDustRes] = await Promise.allSettled([
+    fetch(archiveUrl, { signal: AbortSignal.timeout(4500) }),
+    fetch(aqDustUrl, { signal: AbortSignal.timeout(3500) }),
+  ]);
+
+  if (archiveRes.status === 'fulfilled' && archiveRes.value.ok) {
+    try {
+      const json = (await archiveRes.value.json()) as {
+        elevation?: number;
+        daily?: {
+          time?: string[];
+          temperature_2m_mean?: Array<number | null>;
+          temperature_2m_max?: Array<number | null>;
+          temperature_2m_min?: Array<number | null>;
+        };
+      };
+      if (typeof json.elevation === 'number' && Number.isFinite(json.elevation)) {
+        elevationM = Math.round(json.elevation);
+      }
+      const times = json.daily?.time ?? [];
+      const means = json.daily?.temperature_2m_mean ?? [];
+      const maxes = json.daily?.temperature_2m_max ?? [];
+      const mins = json.daily?.temperature_2m_min ?? [];
+
+      const validMeans: number[] = [];
+      const validMaxes: number[] = [];
+      const validMins: number[] = [];
+      const monthSums = Array.from({ length: 12 }, () => 0);
+      const monthCounts = Array.from({ length: 12 }, () => 0);
+
+      for (let i = 0; i < times.length; i++) {
+        const mVal = means[i];
+        if (typeof mVal === 'number' && Number.isFinite(mVal)) {
+          validMeans.push(mVal);
+          const monthIdx = Number(times[i].slice(5, 7)) - 1;
+          if (monthIdx >= 0 && monthIdx < 12) {
+            monthSums[monthIdx] += mVal;
+            monthCounts[monthIdx] += 1;
+          }
+        }
+        const hi = maxes[i];
+        if (typeof hi === 'number' && Number.isFinite(hi)) validMaxes.push(hi);
+        const lo = mins[i];
+        if (typeof lo === 'number' && Number.isFinite(lo)) validMins.push(lo);
+      }
+
+      if (validMeans.length >= 200) {
+        gotArchive = true;
+        annualMeanTempC = Number(
+          (validMeans.reduce((a, b) => a + b, 0) / validMeans.length).toFixed(1)
+        );
+        if (validMaxes.length >= 20) {
+          const sortedHi = [...validMaxes].sort((a, b) => b - a).slice(0, 14);
+          annualSummerMaxTempC = Number(
+            (sortedHi.reduce((a, b) => a + b, 0) / sortedHi.length).toFixed(1)
+          );
+        }
+        if (validMins.length >= 20) {
+          const sortedLo = [...validMins].sort((a, b) => a - b).slice(0, 10);
+          annualWinterMinTempC = Number(
+            (sortedLo.reduce((a, b) => a + b, 0) / sortedLo.length).toFixed(1)
+          );
+        }
+        if (monthCounts.every((c) => c >= 10)) {
+          monthlyAmbientTempC = monthSums.map((s, idx) =>
+            Number((s / monthCounts[idx]).toFixed(1))
+          );
+        }
+      }
+    } catch {
+      // Fallback gracefully if ERA5 payload is malformed
+    }
+  }
+
+  if (aqDustRes.status === 'fulfilled' && aqDustRes.value.ok) {
+    try {
+      const aqJson = (await aqDustRes.value.json()) as {
+        hourly?: {
+          pm10?: Array<number | null>;
+          dust?: Array<number | null>;
+        };
+      };
+      const pm10Arr = (aqJson.hourly?.pm10 ?? []).filter(
+        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+      );
+      const dustArr = (aqJson.hourly?.dust ?? []).filter(
+        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+      );
+      if (pm10Arr.length >= 24) {
+        annualPm10UgM3 = Number((pm10Arr.reduce((a, b) => a + b, 0) / pm10Arr.length).toFixed(1));
+      }
+      if (dustArr.length >= 24) {
+        annualDustUgM3 = Number((dustArr.reduce((a, b) => a + b, 0) / dustArr.length).toFixed(1));
+      }
+    } catch {
+      // Optional air quality enrichment
+    }
+  }
+
+  const snapshot: AnnualClimateAndDustSnapshot = {
+    annualMeanTempC,
+    annualSummerMaxTempC,
+    annualWinterMinTempC,
+    monthlyAmbientTempC,
+    elevationM,
+    annualDustUgM3,
+    annualPm10UgM3,
+    dataSource: gotArchive ? 'open_meteo_archive' : 'governorate_baseline',
+  };
+
+  if (annualClimateCache.size >= 300) {
+    const oldestKey = annualClimateCache.keys().next().value;
+    if (oldestKey) annualClimateCache.delete(oldestKey);
+  }
+  annualClimateCache.set(cacheKey, { expiresAt: nowMs + 6 * 3600_000, data: snapshot });
+  return snapshot;
+}
+
 // SEO metadata registry for server-side head injection on root & sub-routes
 const PUBLIC_FALLBACK_URL = CANONICAL_SITE_ORIGIN;
 
@@ -513,6 +681,7 @@ async function startServer() {
       nearestGov.winterDesignMinTempC,
       nearestGov.summerDesignMaxTempC
     );
+    const annualClimatePromise = fetchSiteAnnualClimateAndDust(lat, lng);
 
     if (mapsApiKey) {
       const reverseUrl = new URL('https://geocode.googleapis.com/v4/geocode/location');
@@ -697,7 +866,7 @@ async function startServer() {
       });
     }
 
-    const weather = await weatherPromise;
+    const [weather, annualClimate] = await Promise.all([weatherPromise, annualClimatePromise]);
 
     return res.json({
       lat,
@@ -707,7 +876,17 @@ async function startServer() {
       plusCode,
       nearestGovernorate: nearestGov,
       astronomy,
-      weather,
+      weather: {
+        ...weather,
+        winterDesignMinTempC: annualClimate.annualWinterMinTempC ?? weather.winterDesignMinTempC,
+        summerDesignMaxTempC: annualClimate.annualSummerMaxTempC ?? weather.summerDesignMaxTempC,
+        annualMeanTempC: annualClimate.annualMeanTempC,
+        monthlyAmbientTempC: annualClimate.monthlyAmbientTempC,
+        pm10UgM3: annualClimate.annualPm10UgM3,
+        dustUgM3: annualClimate.annualDustUgM3,
+        elevationM: annualClimate.elevationM,
+      },
+      annualClimate,
       buildingPolygon,
       buildingAreaM2,
       solarCoverage,
@@ -733,6 +912,290 @@ async function startServer() {
       lng,
       governorate: nearestGov,
       weather,
+    });
+  });
+
+  // Spatial CSF Climate & Dust Telemetry Proxy (Geocoding + Weather + Air Quality)
+  app.post('/api/solar/climate-profile', async (req, res) => {
+    const lat = Number(req.body?.lat);
+    const lng = Number(req.body?.lng);
+
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return res.status(400).json({ error: 'إحداثيات غير صالحة للموقع.' });
+    }
+
+    const nearestGov = findNearestGovernorate(lat, lng);
+    const mapsApiKey = getMapsApiKey();
+
+    let formattedAddressAr = `قرب ${nearestGov.nameAr}`;
+    let municipalityAr: string | null = null;
+    let quotaExceeded = false;
+
+    let googleWeather: {
+      temperatureC: number;
+      windSpeedKmh: number;
+      humidityPct: number;
+      cloudCoverPct: number;
+      conditionAr: string;
+    } | null = null;
+
+    let airQuality: {
+      uaqi: number | null;
+      aqiCategoryAr: string | null;
+      pm10UgM3: number | null;
+      pm25UgM3: number | null;
+    } = {
+      uaqi: null,
+      aqiCategoryAr: null,
+      pm10UgM3: null,
+      pm25UgM3: null,
+    };
+
+    const fallbackWeatherPromise = fetchSiteWeatherSnapshot(
+      lat,
+      lng,
+      nearestGov.winterDesignMinTempC,
+      nearestGov.summerDesignMaxTempC
+    );
+    const annualClimatePromise = fetchSiteAnnualClimateAndDust(lat, lng);
+
+    if (mapsApiKey) {
+      const reverseUrl = new URL('https://geocode.googleapis.com/v4/geocode/location');
+      reverseUrl.searchParams.append('location.latitude', lat.toFixed(6));
+      reverseUrl.searchParams.append('location.longitude', lng.toFixed(6));
+      reverseUrl.searchParams.append('languageCode', 'ar');
+      reverseUrl.searchParams.append('regionCode', 'JO');
+
+      const weatherUrl = new URL('https://weather.googleapis.com/v1/currentConditions:lookup');
+      weatherUrl.searchParams.append('key', mapsApiKey);
+      weatherUrl.searchParams.append('location.latitude', lat.toFixed(5));
+      weatherUrl.searchParams.append('location.longitude', lng.toFixed(5));
+      weatherUrl.searchParams.append('unitsSystem', 'METRIC');
+
+      const aqUrl = `https://airquality.googleapis.com/v1/currentConditions:lookup?key=${mapsApiKey}`;
+      const aqHistoryUrl = `https://airquality.googleapis.com/v1/history:lookup?key=${mapsApiKey}`;
+
+      const [reverseRes, weatherRes, aqRes, aqHistoryRes] = await Promise.allSettled([
+        fetch(reverseUrl.toString(), {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': mapsApiKey,
+            'X-Goog-FieldMask': 'results.formattedAddress,results.addressComponents',
+            'X-Goog-Maps-Solution-ID': GMP_ATTRIBUTION_HEADER,
+          },
+          signal: AbortSignal.timeout(3500),
+        }),
+        fetch(weatherUrl.toString(), {
+          method: 'GET',
+          headers: {
+            'X-Goog-Maps-Solution-ID': GMP_ATTRIBUTION_HEADER,
+          },
+          signal: AbortSignal.timeout(3500),
+        }),
+        fetch(aqUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Maps-Solution-ID': GMP_ATTRIBUTION_HEADER,
+          },
+          body: JSON.stringify({
+            universalAqi: true,
+            location: { latitude: lat, longitude: lng },
+            extraComputations: ['POLLUTANT_CONCENTRATION'],
+            languageCode: 'ar',
+          }),
+          signal: AbortSignal.timeout(3500),
+        }),
+        fetch(aqHistoryUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Maps-Solution-ID': GMP_ATTRIBUTION_HEADER,
+          },
+          body: JSON.stringify({
+            hours: 168,
+            pageSize: 168,
+            location: { latitude: lat, longitude: lng },
+            extraComputations: ['POLLUTANT_CONCENTRATION'],
+            languageCode: 'ar',
+          }),
+          signal: AbortSignal.timeout(3500),
+        }),
+      ]);
+
+      if (reverseRes.status === 'fulfilled') {
+        const r = reverseRes.value;
+        if (r.status === 429) quotaExceeded = true;
+        if (r.ok) {
+          const data = (await r.json()) as {
+            results?: Array<{
+              formattedAddress?: string;
+              addressComponents?: Array<{
+                longText?: string;
+                types?: string[];
+              }>;
+            }>;
+          };
+          const first = data.results?.[0];
+          if (first?.formattedAddress) {
+            formattedAddressAr = first.formattedAddress;
+          }
+          if (Array.isArray(first?.addressComponents)) {
+            const locComp =
+              first.addressComponents.find((c) => c.types?.includes('locality')) ||
+              first.addressComponents.find((c) =>
+                c.types?.includes('administrative_area_level_2')
+              ) ||
+              first.addressComponents.find((c) => c.types?.includes('sublocality'));
+            municipalityAr = locComp?.longText || null;
+          }
+        } else {
+          const errJson = (await r.json().catch(() => null)) as { error?: { status?: string } } | null;
+          if (errJson?.error?.status === 'RESOURCE_EXHAUSTED') quotaExceeded = true;
+        }
+      }
+
+      if (weatherRes.status === 'fulfilled') {
+        const r = weatherRes.value;
+        if (r.status === 429) quotaExceeded = true;
+        if (r.ok) {
+          const w = (await r.json()) as {
+            temperature?: { degrees?: number };
+            relativeHumidity?: number;
+            cloudCover?: number;
+            wind?: { speed?: { value?: number } };
+            weatherCondition?: { description?: { text?: string } };
+          };
+          if (typeof w.temperature?.degrees === 'number' && Number.isFinite(w.temperature.degrees)) {
+            googleWeather = {
+              temperatureC: Math.round(w.temperature.degrees * 10) / 10,
+              windSpeedKmh: Math.round(w.wind?.speed?.value ?? 12),
+              humidityPct: Math.round(w.relativeHumidity ?? 40),
+              cloudCoverPct: Math.round(w.cloudCover ?? 10),
+              conditionAr: w.weatherCondition?.description?.text || 'طقس حي عبر Google Weather',
+            };
+          }
+        } else if (r.status !== 404 && r.status !== 400) {
+          const errJson = (await r.json().catch(() => null)) as { error?: { status?: string } } | null;
+          if (errJson?.error?.status === 'RESOURCE_EXHAUSTED') quotaExceeded = true;
+        }
+      }
+
+      if (aqRes.status === 'fulfilled') {
+        const r = aqRes.value;
+        if (r.status === 429) quotaExceeded = true;
+        if (r.ok) {
+          const aq = (await r.json()) as {
+            indexes?: Array<{ code?: string; aqi?: number; category?: string }>;
+            pollutants?: Array<{ code?: string; concentration?: { value?: number } }>;
+          };
+          const uaqiEntry = aq.indexes?.find((i) => i.code === 'uaqi') ?? aq.indexes?.[0];
+          const pm10Entry = aq.pollutants?.find((p) => p.code === 'pm10');
+          const pm25Entry = aq.pollutants?.find((p) => p.code === 'pm25');
+          airQuality = {
+            uaqi: typeof uaqiEntry?.aqi === 'number' ? Math.round(uaqiEntry.aqi) : null,
+            aqiCategoryAr: uaqiEntry?.category ?? null,
+            pm10UgM3:
+              typeof pm10Entry?.concentration?.value === 'number'
+                ? Math.round(pm10Entry.concentration.value * 10) / 10
+                : null,
+            pm25UgM3:
+              typeof pm25Entry?.concentration?.value === 'number'
+                ? Math.round(pm25Entry.concentration.value * 10) / 10
+                : null,
+          };
+        } else if (r.status !== 404 && r.status !== 400) {
+          const errJson = (await r.json().catch(() => null)) as { error?: { status?: string } } | null;
+          if (errJson?.error?.status === 'RESOURCE_EXHAUSTED') quotaExceeded = true;
+        }
+      }
+
+      if (aqHistoryRes.status === 'fulfilled' && aqHistoryRes.value.ok) {
+        try {
+          const hist = (await aqHistoryRes.value.json()) as {
+            hoursInfo?: Array<{
+              pollutants?: Array<{ code?: string; concentration?: { value?: number } }>;
+            }>;
+          };
+          const pm10Samples: number[] = [];
+          const pm25Samples: number[] = [];
+          for (const h of hist.hoursInfo ?? []) {
+            const p10 = h.pollutants?.find((p) => p.code === 'pm10')?.concentration?.value;
+            const p25 = h.pollutants?.find((p) => p.code === 'pm25')?.concentration?.value;
+            if (typeof p10 === 'number' && Number.isFinite(p10)) pm10Samples.push(p10);
+            if (typeof p25 === 'number' && Number.isFinite(p25)) pm25Samples.push(p25);
+          }
+          if (pm10Samples.length >= 12 && airQuality.pm10UgM3 === null) {
+            airQuality.pm10UgM3 = Number(
+              (pm10Samples.reduce((a, b) => a + b, 0) / pm10Samples.length).toFixed(1)
+            );
+          }
+          if (pm25Samples.length >= 12 && airQuality.pm25UgM3 === null) {
+            airQuality.pm25UgM3 = Number(
+              (pm25Samples.reduce((a, b) => a + b, 0) / pm25Samples.length).toFixed(1)
+            );
+          }
+        } catch {
+          // Optional rolling PM10 enrichment
+        }
+      }
+    }
+
+    if (quotaExceeded) {
+      return res.status(429).json({
+        error: 'RESOURCE_EXHAUSTED',
+        status: 'RESOURCE_EXHAUSTED',
+      });
+    }
+
+    const [fallbackWeather, annualClimate] = await Promise.all([
+      fallbackWeatherPromise,
+      annualClimatePromise,
+    ]);
+
+    const resolvedPm10 = airQuality.pm10UgM3 ?? annualClimate.annualPm10UgM3;
+    const climateDataSource =
+      annualClimate.dataSource === 'open_meteo_archive' &&
+      (airQuality.pm10UgM3 !== null || airQuality.uaqi !== null)
+        ? 'era5_google_aq'
+        : annualClimate.dataSource;
+
+    return res.json({
+      lat,
+      lng,
+      nearestGovernorate: nearestGov,
+      formattedAddressAr,
+      municipalityAr,
+      telemetry: {
+        ambientTempC: googleWeather?.temperatureC ?? fallbackWeather.temperatureC,
+        windSpeedKmh: googleWeather?.windSpeedKmh ?? fallbackWeather.windSpeedKmh,
+        humidityPct: googleWeather?.humidityPct ?? fallbackWeather.humidityPct,
+        cloudCoverPct: googleWeather?.cloudCoverPct ?? fallbackWeather.cloudCoverPct,
+        conditionAr: googleWeather?.conditionAr ?? fallbackWeather.conditionAr,
+        weatherSource: googleWeather ? 'google_weather' : fallbackWeather.source,
+        annualMeanTempC: annualClimate.annualMeanTempC,
+        annualSummerMaxTempC: annualClimate.annualSummerMaxTempC,
+        annualWinterMinTempC: annualClimate.annualWinterMinTempC,
+        monthlyAmbientTempC: annualClimate.monthlyAmbientTempC,
+        elevationM: annualClimate.elevationM,
+        pm10UgM3: resolvedPm10,
+        pm25UgM3: airQuality.pm25UgM3,
+        annualPm10UgM3: annualClimate.annualPm10UgM3 ?? resolvedPm10,
+        annualDustUgM3: annualClimate.annualDustUgM3,
+        uaqi: airQuality.uaqi,
+        aqiCategoryAr: airQuality.aqiCategoryAr,
+        climateDataSource,
+        formattedAddressAr,
+        municipalityAr,
+      },
     });
   });
 

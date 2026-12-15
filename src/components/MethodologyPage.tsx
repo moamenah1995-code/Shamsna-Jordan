@@ -41,6 +41,7 @@ import { AccordionCard } from './AccordionCard';
 import { EngineeringAuditReportView } from './EngineeringAuditReportView';
 import { CableSizingCalculator } from './CableSizingCalculator';
 import { VerificationProtocolLab } from './VerificationProtocolLab';
+import { DynamicScenarioProjectionSection } from './DynamicScenarioProjectionSection';
 
 type ReferenceTabId =
   | 'equations'
@@ -72,12 +73,14 @@ interface MethodologyPageProps {
   input: CalculatorInput;
   result: FullSolarFeasibilityResult;
   onOpenCalculator: (mode?: 'simple' | 'engineer') => void;
+  onChangeInput?: (patch: Partial<CalculatorInput>) => void;
 }
 
 export const MethodologyPage: React.FC<MethodologyPageProps> = ({
   input,
   result,
   onOpenCalculator,
+  onChangeInput,
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get('tab') as ReferenceTabId | null;
@@ -627,6 +630,12 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               isElevatedMounting={input.mountingType === 'elevated'}
               specificYieldPoaKwhPerKwp={result.specificYieldPoaKwhPerKwp}
               pureSystemPr={result.pureSystemPr}
+            />
+
+            <DynamicScenarioProjectionSection
+              input={input}
+              result={result}
+              onChangeInput={onChangeInput}
             />
 
             {/* Direct Comparison Table (Collapsible) */}
