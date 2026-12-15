@@ -23,6 +23,7 @@ import {
   MapPin,
   Maximize2,
   MessageCircle,
+  RefreshCw,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -31,6 +32,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { formatJordanPriceDateAr, usePrices } from '../lib/hooks/usePrices';
 import {
   HOUSEHOLD_CONSUMPTION_PATTERNS,
   HouseholdConsumptionPatternId,
@@ -175,6 +177,11 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
     modeParam === 'engineer' ? 'engineer' : 'simple'
   );
   const [showFullReportPreview, setShowFullReportPreview] = useState(false);
+  const {
+    data: livePrices,
+    isLoading: isRefreshingPrices,
+    refresh: refreshPrices,
+  } = usePrices();
 
   const resultTabs = useMemo(
     () =>
@@ -3636,6 +3643,25 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       </div>
                     </div>
                   )}
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span>
+                      مؤشر الأسعار ({result.marketPriceIndex.indexCode}) · آخر تحديث:{' '}
+                      {formatJordanPriceDateAr(livePrices.last_updated)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void refreshPrices()}
+                      disabled={isRefreshingPrices}
+                      className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={`w-3 h-3 ${isRefreshingPrices ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>تحديث الأسعار</span>
+                    </button>
+                  </div>
                 </div>
                 )}
 

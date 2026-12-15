@@ -22,6 +22,29 @@ const BASE_INVERTER_JOD_PER_KW = 85; // Approved On-Grid string inverter benchma
 const BASE_BATTERY_JOD_PER_KWH = 185; // LiFePO4 rack/wall module benchmark (2026)
 const BASE_YEAR12_INVERTER_RESERVE_JOD_PER_KW = 115; // 110-120 JOD/kW contingency reserve
 
+export interface LiveMarketPriceOverride {
+  panelPerWp?: number;
+  inverterPerKw?: number;
+  batteryPerKwh?: number;
+  year12InverterReservePerKw?: number;
+  indexCode?: string;
+  labelAr?: string;
+  lastUpdated?: string;
+}
+
+let activeLiveOverride: LiveMarketPriceOverride | null = null;
+
+/**
+ * Updates active runtime benchmarks when live /data/prices.json is fetched via /api/prices.
+ */
+export function setLiveMarketPriceBenchmarks(override: LiveMarketPriceOverride | null): void {
+  activeLiveOverride = override;
+}
+
+export function resetLiveMarketPriceBenchmarks(): void {
+  activeLiveOverride = null;
+}
+
 // Published / calibrated Jordan annual market index multipliers (relative to base year 2026 = 1.000)
 const PUBLISHED_ANNUAL_FACTORS: Record<
   number,
@@ -114,23 +137,49 @@ export function getActiveSolarMarketIndex(
     labelAr = `مؤشر السوق الأردني التلقائي لعام ${year}`;
   }
 
+  const live = activeLiveOverride;
+  if (live && year === BASE_YEAR) {
+    if (typeof live.panelPerWp === 'number' && live.panelPerWp > 0) {
+      pvModuleFactor = Number((live.panelPerWp / BASE_PV_JOD_PER_WP).toFixed(3));
+    }
+    if (typeof live.inverterPerKw === 'number' && live.inverterPerKw > 0) {
+      inverterFactor = Number((live.inverterPerKw / BASE_INVERTER_JOD_PER_KW).toFixed(3));
+    }
+    if (typeof live.batteryPerKwh === 'number' && live.batteryPerKwh > 0) {
+      batteryFactor = Number((live.batteryPerKwh / BASE_BATTERY_JOD_PER_KWH).toFixed(3));
+    }
+    if (live.labelAr) {
+      labelAr = live.labelAr;
+    }
+  }
+
   // Weighted turnkey kWp system cost index: 42% PV modules + 22% inverter + 36% BOS/structure/installation
   const systemKwpIndexFactor = Number(
     (pvModuleFactor * 0.42 + inverterFactor * 0.22 + bosStructureFactor * 0.36).toFixed(3)
   );
 
-  const pvBenchmarkJodPerWp = Number((BASE_PV_JOD_PER_WP * pvModuleFactor).toFixed(3));
-  const inverterBenchmarkJodPerKw = Math.round(BASE_INVERTER_JOD_PER_KW * inverterFactor);
-  const batteryBenchmarkJodPerKwh = Math.round(BASE_BATTERY_JOD_PER_KWH * batteryFactor);
-  const year12InverterReservePerKwJod = Math.max(
-    110,
-    Math.min(125, Math.round(BASE_YEAR12_INVERTER_RESERVE_JOD_PER_KW * inverterFactor))
-  );
+  const pvBenchmarkJodPerWp =
+    live && year === BASE_YEAR && typeof live.panelPerWp === 'number' && live.panelPerWp > 0
+      ? Number(live.panelPerWp.toFixed(3))
+      : Number((BASE_PV_JOD_PER_WP * pvModuleFactor).toFixed(3));
+  const inverterBenchmarkJodPerKw =
+    live && year === BASE_YEAR && typeof live.inverterPerKw === 'number' && live.inverterPerKw > 0
+      ? Math.round(live.inverterPerKw)
+      : Math.round(BASE_INVERTER_JOD_PER_KW * inverterFactor);
+  const batteryBenchmarkJodPerKwh =
+    live && year === BASE_YEAR && typeof live.batteryPerKwh === 'number' && live.batteryPerKwh > 0
+      ? Math.round(live.batteryPerKwh)
+      : Math.round(BASE_BATTERY_JOD_PER_KWH * batteryFactor);
+  const reserveBase =
+    live && year === BASE_YEAR && typeof live.year12InverterReservePerKw === 'number'
+      ? live.year12InverterReservePerKw
+      : BASE_YEAR12_INVERTER_RESERVE_JOD_PER_KW * inverterFactor;
+  const year12InverterReservePerKwJod = Math.max(110, Math.min(125, Math.round(reserveBase)));
 
   return {
     year,
     baseYear: BASE_YEAR,
-    indexCode: `JO-PV-IDX-${year}`,
+    indexCode: (live && year === BASE_YEAR && live.indexCode) || `JO-PV-IDX-${year}`,
     labelAr,
     pvModuleFactor,
     inverterFactor,
@@ -143,6 +192,6 @@ export function getActiveSolarMarketIndex(
     year12InverterReservePerKwJod,
     annualChangePct,
     sourceNoteAr:
-      'يُحدَّث التسعير المرجعي آلياً حسب المؤشر السنوي لأسعار الألواح والعاكسات والبطاريات في السوق الأردني (تقدير هندسي أولي).',
+      'يُحدَّث التسعير المرجعي آلياً من ملف مؤشر الأسعار الديناميكي لأسعار الألواح والعاكسات والبطاريات في السوق الأردني.',
   };
 }

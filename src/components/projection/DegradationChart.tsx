@@ -6,6 +6,7 @@ import {
   Legend,
   Line,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -71,13 +72,15 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
   monthlyAmbientTempOverride,
 }) => {
   const [scenarioOverride, setScenarioOverride] = useState<ScenarioId | null>(null);
-  const [viewMode, setViewMode] = useState<ChartViewMode>('seasonal_12mo');
-  const [inspectionYear, setInspectionYear] = useState<number>(1);
+  const [viewMode, setViewMode] = useState<ChartViewMode>('annual_25yr');
+  const [inspectionYear, setInspectionYear] = useState<number>(25);
   const [panelTechOverride, setPanelTechOverride] = useState<PanelTechnologyId | null>(null);
   const [mountingOverride, setMountingOverride] = useState<MountingVentilationId | null>(null);
   const [irradianceWm2, setIrradianceWm2] = useState<800 | 1000>(1000);
   const [showCellTempLine, setShowCellTempLine] = useState<boolean>(true);
   const [showCompareCurve, setShowCompareCurve] = useState<boolean>(true);
+  const [showNoCsfCurve, setShowNoCsfCurve] = useState<boolean>(true);
+  const [showJulyDeratedCurve, setShowJulyDeratedCurve] = useState<boolean>(false);
   const [pinnedMonthIndex, setPinnedMonthIndex] = useState<number | null>(null);
 
   const activeScenario = scenarioOverride ?? primaryScenario;
@@ -92,7 +95,7 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
 
   const csfFactor =
     typeof csfOverride === 'number' && Number.isFinite(csfOverride)
-      ? csfOverride
+      ? Math.max(0.001, Math.min(0.025, csfOverride))
       : climateProfile.csf;
   const csfPctLabel = (csfFactor * 100).toFixed(2).replace(/\.?0+$/, '');
 
@@ -106,7 +109,7 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
   const selectedYearRow = rows[safeInspectionYear - 1] ?? rows[0];
   const selectedYearRetentionRatio = useMemo(() => {
     if (!selectedYearRow || nameplateBaselineKwh <= 0) return 0.98;
-    return Math.max(0.65, Math.min(1.0, selectedYearRow.production_kWh / nameplateBaselineKwh));
+    return Math.max(0.65, Math.min(1.05, selectedYearRow.production_kWh / nameplateBaselineKwh));
   }, [nameplateBaselineKwh, selectedYearRow]);
 
   // Seasonal 12-month thermal + aging curve for Jordan governorates or site-measured monthly temps
@@ -118,7 +121,7 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
         mountingVentilation: activeMounting,
         irradianceWm2,
         inspectionYear: safeInspectionYear,
-        yearRetentionRatio: selectedYearRetentionRatio,
+        yearRetentionRatio: Math.min(1, selectedYearRetentionRatio),
         monthlyAmbientTempOverride,
       }),
     [
@@ -133,22 +136,23 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
     ]
   );
 
-  // 25-year degradation curve enriched with annual summer-peak thermal efficiency equivalent
+  // 25-year non-linear degradation curve with exact CSF deduction & Year 25 85% warranty floor
   const annualChartData = useMemo(() => {
     const julyThermalRatio = 1 - seasonalSummary.julyThermalLossPct / 100;
     const annualThermalRatio = 1 - seasonalSummary.annualAvgThermalLossPct / 100;
 
     return rows.map((row) => {
-      const panelOnlyLoss =
-        row.year === 1
-          ? 0.015
-          : row.year <= 10
-            ? 0.015 + (row.year - 1) * 0.004
-            : 0.015 + 9 * 0.004 + (row.year - 10) * 0.006;
-      const standardNoCsfKwh = Math.round(nameplateBaselineKwh * (1 - panelOnlyLoss));
+      const climateRetention = Math.max(
+        0.88,
+        (1 - csfFactor) * Math.pow(1 - csfFactor * 0.15, row.year - 1)
+      );
+      const standardNoCsfKwh = Math.round(row.production_kWh / climateRetention);
       const csfGapKwh = Math.max(0, standardNoCsfKwh - row.production_kWh);
       const retainedPct = Number(
         ((row.production_kWh / Math.max(1, nameplateBaselineKwh)) * 100).toFixed(1)
+      );
+      const noCsfRetainedPct = Number(
+        ((standardNoCsfKwh / Math.max(1, nameplateBaselineKwh)) * 100).toFixed(1)
       );
       const julyDeratedKwh = Math.round(
         row.production_kWh * (julyThermalRatio / Math.max(0.75, annualThermalRatio))
@@ -166,16 +170,47 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
         production_kWh: row.production_kWh,
         standardNoCsfKwh,
         julyDeratedKwh,
+        warrantyFloorKwh: warranty85ThresholdKwh,
         csfGapKwh,
         retainedPct,
+        noCsfRetainedPct,
         phaseLabel,
       };
     });
   }, [
+    csfFactor,
     nameplateBaselineKwh,
     rows,
     seasonalSummary.annualAvgThermalLossPct,
     seasonalSummary.julyThermalLossPct,
+    warranty85ThresholdKwh,
+  ]);
+
+  const year1ChartPoint = annualChartData[0];
+  const year25ChartPoint = annualChartData[annualChartData.length - 1];
+  const selectedAnnualPoint = annualChartData[safeInspectionYear - 1] ?? year1ChartPoint;
+  const total25YrCsfLossKwh = useMemo(
+    () => annualChartData.reduce((sum, pt) => sum + pt.csfGapKwh, 0),
+    [annualChartData]
+  );
+
+  const annualYAxisDomain = useMemo<[number, number]>(() => {
+    const values: number[] = [warranty85ThresholdKwh, nameplateBaselineKwh];
+    for (const pt of annualChartData) {
+      values.push(pt.production_kWh);
+      if (showNoCsfCurve) values.push(pt.standardNoCsfKwh);
+      if (showJulyDeratedCurve) values.push(pt.julyDeratedKwh);
+    }
+    const minVal = Math.min(...values);
+    const maxVal = Math.max(...values);
+    const pad = Math.max(250, Math.round((maxVal - minVal) * 0.14));
+    return [Math.max(0, Math.floor(minVal - pad)), Math.ceil(maxVal + pad * 0.6)];
+  }, [
+    annualChartData,
+    nameplateBaselineKwh,
+    showJulyDeratedCurve,
+    showNoCsfCurve,
+    warranty85ThresholdKwh,
   ]);
 
   const focusedMonthPoint = useMemo(() => {
@@ -212,13 +247,13 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
           <div className="flex items-center gap-2 text-xs font-extrabold text-amber-700">
             <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
-              تدهور الأداء والإجهاد الحراري الموسمي ({seasonalSummary.governorate.nameAr} · CSF = {csfPctLabel}%)
+              تدهور الإنتاج غير الخطي والإجهاد المناخي ({seasonalSummary.governorate.nameAr} · CSF = {csfPctLabel}%)
             </span>
           </div>
           <h4 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
-            {viewMode === 'seasonal_12mo'
-              ? `منحنى كفاءة الألواح وتغير حرارة الخلية على مدار السنة (${seasonalSummary.panelTechLabelAr} · السنة ${safeInspectionYear})`
-              : 'مراحل LID (س1)، الاستقرار (س2–10)، التدهور المتسارع (س11–25) وضمان المصنع 85%'}
+            {viewMode === 'annual_25yr'
+              ? 'منحنى تدهور الإنتاج (س1–25)، أثر الإجهاد المناخي CSF، وضمان المصنع 85% في السنة 25'
+              : `منحنى كفاءة الألواح وتغير حرارة الخلية على مدار السنة (${seasonalSummary.panelTechLabelAr} · السنة ${safeInspectionYear})`}
           </h4>
         </div>
 
@@ -232,6 +267,19 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={viewMode === 'annual_25yr'}
+              onClick={() => setViewMode('annual_25yr')}
+              className={`px-2.5 py-1 text-[11px] font-extrabold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                viewMode === 'annual_25yr'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              تدهور 25 سنة وضمان 85%
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={viewMode === 'seasonal_12mo'}
               onClick={() => setViewMode('seasonal_12mo')}
               className={`px-2.5 py-1 text-[11px] font-extrabold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
@@ -241,19 +289,6 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
               }`}
             >
               الحرارة الموسمية (12 شهراً)
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'annual_25yr'}
-              onClick={() => setViewMode('annual_25yr')}
-              className={`px-2.5 py-1 text-[11px] font-extrabold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'annual_25yr'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              منحنى 25 سنة
             </button>
           </div>
 
@@ -399,12 +434,12 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
             </span>
           </div>
 
-          {viewMode === 'seasonal_12mo' && (
+          {viewMode === 'seasonal_12mo' ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowCellTempLine((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                   showCellTempLine
                     ? 'bg-rose-50 border-rose-300 text-rose-800'
                     : 'bg-white border-slate-200 text-slate-500'
@@ -415,13 +450,38 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCompareCurve((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                   showCompareCurve
                     ? 'bg-slate-900 border-slate-900 text-white'
                     : 'bg-white border-slate-200 text-slate-500'
                 }`}
               >
                 مقارنة {seasonalSummary.compareTechLabelAr}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowNoCsfCurve((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                  showNoCsfCurve
+                    ? 'bg-amber-50 border-amber-300 text-amber-900'
+                    : 'bg-white border-slate-200 text-slate-500'
+                }`}
+              >
+                {showNoCsfCurve ? 'إخفاء الخط بدون CSF' : 'إظهار الخط بدون CSF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowJulyDeratedCurve((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                  showJulyDeratedCurve
+                    ? 'bg-rose-50 border-rose-300 text-rose-800'
+                    : 'bg-white border-slate-200 text-slate-500'
+                }`}
+              >
+                {showJulyDeratedCurve ? 'إخفاء ذروة تموز' : 'إظهار ذروة تموز'}
               </button>
             </div>
           )}
@@ -590,10 +650,7 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
                 tickFormatter={(v) => `س${v}`}
               />
               <YAxis
-                domain={[
-                  Math.floor(warranty85ThresholdKwh * 0.84),
-                  Math.ceil(nameplateBaselineKwh * 1.03),
-                ]}
+                domain={annualYAxisDomain}
                 tick={{ fontSize: 11, fill: '#475569' }}
                 tickFormatter={(v) => fmtInt(Number(v))}
               />
@@ -601,10 +658,11 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
                 content={({ active, payload }) => {
                   if (!active || !payload || payload.length === 0) return null;
                   const d = payload[0].payload as (typeof annualChartData)[number];
+                  const warrantyDeltaPct = Number((d.retainedPct - 85).toFixed(1));
                   return (
                     <div
                       dir="rtl"
-                      className="bg-slate-900 text-white border border-slate-700 rounded-xl p-3 text-xs space-y-1.5 shadow-lg min-w-[240px]"
+                      className="bg-slate-900 text-white border border-slate-700 rounded-xl p-3 text-xs space-y-1.5 shadow-lg min-w-[250px]"
                     >
                       <div className="font-extrabold text-amber-300">
                         السنة {d.year} · السيناريو {SCENARIO_LABEL[activeScenario]}
@@ -612,14 +670,22 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
                       <div className="font-mono-num tabular-nums">
                         الإنتاج الفعلي (مع CSF): <strong>{fmtInt(d.production_kWh)} kWh</strong> ({d.retainedPct}%)
                       </div>
-                      <div className="font-mono-num tabular-nums text-[11px] text-rose-300">
-                        المكافئ في ذروة الصيف (تموز): {fmtInt(d.julyDeratedKwh)} kWh
-                      </div>
-                      <div className="font-mono-num tabular-nums text-[11px] text-slate-300">
-                        الخط المعياري بدون CSF: {fmtInt(d.standardNoCsfKwh)} kWh
+                      <div className="font-mono-num tabular-nums text-[11px] text-amber-200">
+                        الخط النظري بدون CSF: {fmtInt(d.standardNoCsfKwh)} kWh ({d.noCsfRetainedPct}%)
                         {d.csfGapKwh > 0 && (
-                          <span className="text-rose-300"> (فقد CSF: -{fmtInt(d.csfGapKwh)} kWh)</span>
+                          <span className="text-rose-300"> · أثر CSF: -{fmtInt(d.csfGapKwh)} kWh</span>
                         )}
+                      </div>
+                      {showJulyDeratedCurve && (
+                        <div className="font-mono-num tabular-nums text-[11px] text-rose-300">
+                          المكافئ في ذروة الصيف (تموز): {fmtInt(d.julyDeratedKwh)} kWh
+                        </div>
+                      )}
+                      <div className="font-mono-num tabular-nums text-[11px] text-slate-300">
+                        مقارنة بضمان 85% ({fmtInt(d.warrantyFloorKwh)} kWh):{' '}
+                        <span className={warrantyDeltaPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                          {warrantyDeltaPct >= 0 ? `+${warrantyDeltaPct}%` : `${warrantyDeltaPct}%`}
+                        </span>
                       </div>
                       <div className="text-[11px] text-emerald-300 border-t border-slate-700 pt-1">
                         {d.phaseLabel} (انقر لتثبيت السنة)
@@ -638,11 +704,11 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
               <ReferenceLine
                 y={warranty85ThresholdKwh}
                 stroke="#dc2626"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
+                strokeWidth={1.6}
+                strokeDasharray="5 4"
                 label={{
-                  value: `ضمان المصنع 85% (${fmtInt(warranty85ThresholdKwh)} kWh)`,
-                  position: 'insideBottomRight',
+                  value: `ضمان المصنع 85% في س25 (${fmtInt(warranty85ThresholdKwh)} kWh)`,
+                  position: 'insideTopLeft',
                   fontSize: 10,
                   fill: '#dc2626',
                 }}
@@ -656,25 +722,39 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
                 fill="url(#degradationProdFill)"
                 isAnimationActive={false}
               />
-              <Line
-                type="monotone"
-                dataKey="julyDeratedKwh"
-                name="الأداء الحراري في ذروة الصيف (kWh)"
-                stroke="#e11d48"
-                strokeWidth={1.6}
-                dot={false}
-                isAnimationActive={false}
-              />
-              <Line
-                type="monotone"
-                dataKey="standardNoCsfKwh"
-                name="الخط النظري بدون CSF (kWh)"
-                stroke="#F59E0B"
-                strokeWidth={1.8}
-                strokeDasharray="4 4"
-                dot={false}
-                isAnimationActive={false}
-              />
+              {showNoCsfCurve && (
+                <Line
+                  type="monotone"
+                  dataKey="standardNoCsfKwh"
+                  name="الخط النظري بدون CSF (kWh)"
+                  stroke="#F59E0B"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              )}
+              {showJulyDeratedCurve && (
+                <Line
+                  type="monotone"
+                  dataKey="julyDeratedKwh"
+                  name="الأداء الحراري في ذروة الصيف (kWh)"
+                  stroke="#e11d48"
+                  strokeWidth={1.6}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              )}
+              {year25ChartPoint && (
+                <ReferenceDot
+                  x={25}
+                  y={year25ChartPoint.production_kWh}
+                  r={5}
+                  fill={year25ChartPoint.retainedPct >= 85 ? '#059669' : '#dc2626'}
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                />
+              )}
             </ComposedChart>
           )}
         </ResponsiveContainer>
@@ -728,53 +808,102 @@ export const DegradationChart: React.FC<DegradationChartProps> = ({
         </div>
       )}
 
-      {/* 4 Live Seasonal & Degradation Telemetry Readouts */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 text-xs">
-        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
-          <div className="text-[11px] text-slate-500">ذروة الكفاءة الشتوية</div>
-          <div className="font-mono-num tabular-nums font-extrabold text-emerald-700 text-sm">
-            {seasonalSummary.peakEfficiencyMonth.effectiveModuleEffPct}% (
-            {seasonalSummary.peakEfficiencyMonth.monthShortAr})
+      {/* 4 Mode-Aware Degradation & Telemetry Readouts */}
+      {viewMode === 'annual_25yr' ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 text-xs">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">السنة 1 (تدهور LID الأولي)</div>
+            <div className="font-mono-num tabular-nums font-extrabold text-slate-900 text-sm">
+              {fmtInt(year1ChartPoint?.production_kWh ?? 0)} kWh
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num tabular-nums">
+              احتفاظ {year1ChartPoint?.retainedPct ?? 98}% · أساسي {fmtInt(nameplateBaselineKwh)} kWh
+            </div>
           </div>
-          <div className="text-[10px] text-slate-600 font-mono-num">
-            حرارة الخلية: {seasonalSummary.peakEfficiencyMonth.cellTempC}°C
-          </div>
-        </div>
 
-        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
-          <div className="text-[11px] text-slate-500">
-            الشهر المحدد ({focusedMonthPoint.monthNameAr})
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">أثر الإجهاد المناخي (CSF = {csfPctLabel}%)</div>
+            <div className="font-mono-num tabular-nums font-extrabold text-amber-700 text-sm">
+              -{fmtInt(total25YrCsfLossKwh)} kWh / 25 سنة
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num tabular-nums">
+              فقد السنة 25: -{fmtInt(year25ChartPoint?.csfGapKwh ?? 0)} kWh/سنة
+            </div>
           </div>
-          <div className="font-mono-num tabular-nums font-extrabold text-rose-700 text-sm">
-            {focusedMonthPoint.effectiveModuleEffPct}% (فقد -{focusedMonthPoint.thermalLossPct}%)
-          </div>
-          <div className="text-[10px] text-slate-600 font-mono-num">
-            خلية {focusedMonthPoint.cellTempC}°C · جو {focusedMonthPoint.daytimePeakAmbientC}°C
-          </div>
-        </div>
 
-        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
-          <div className="text-[11px] text-slate-500">التذبذب الحراري وميزة التقنية</div>
-          <div className="font-mono-num tabular-nums font-extrabold text-slate-900 text-sm">
-            فرق {seasonalSummary.seasonalEfficiencySwingPct}% شتاء/صيف
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">السنة 25 مقابل ضمان المصنع 85%</div>
+            <div
+              className={`font-mono-num tabular-nums font-extrabold text-sm ${
+                (year25ChartPoint?.retainedPct ?? 0) >= 85 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {fmtInt(year25ChartPoint?.production_kWh ?? 0)} kWh ({year25ChartPoint?.retainedPct ?? 0}%)
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num tabular-nums">
+              حد الضمان 85%: {fmtInt(warranty85ThresholdKwh)} kWh ·{' '}
+              {(year25ChartPoint?.retainedPct ?? 0) >= 85 ? 'مطابق للضمان' : 'دون 85% (إجهاد محافظ)'}
+            </div>
           </div>
-          <div className="text-[10px] text-slate-600 font-mono-num">
-            {summerTechAdvantagePct >= 0
-              ? `يتفوق على ${seasonalSummary.compareTechLabelAr} بـ +${summerTechAdvantagePct}% صيفاً`
-              : `أقل من ${seasonalSummary.compareTechLabelAr} بـ ${summerTechAdvantagePct}% صيفاً`}
-          </div>
-        </div>
 
-        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
-          <div className="text-[11px] text-slate-500">إنتاج السنة {safeInspectionYear}</div>
-          <div className="font-mono-num tabular-nums font-extrabold text-slate-900 text-sm">
-            {fmtInt(selectedYearRow?.production_kWh ?? 0)} kWh
-          </div>
-          <div className="text-[10px] text-slate-600 font-mono-num">
-            احتفاظ {(selectedYearRetentionRatio * 100).toFixed(1)}% · CSF {csfPctLabel}%
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">نقطة الفحص (السنة {safeInspectionYear})</div>
+            <div className="font-mono-num tabular-nums font-extrabold text-slate-900 text-sm">
+              {fmtInt(selectedAnnualPoint?.production_kWh ?? 0)} kWh ({selectedAnnualPoint?.retainedPct ?? 0}%)
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num tabular-nums">
+              بدون CSF: {fmtInt(selectedAnnualPoint?.standardNoCsfKwh ?? 0)} kWh
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 text-xs">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">ذروة الكفاءة الشتوية</div>
+            <div className="font-mono-num tabular-nums font-extrabold text-emerald-700 text-sm">
+              {seasonalSummary.peakEfficiencyMonth.effectiveModuleEffPct}% (
+              {seasonalSummary.peakEfficiencyMonth.monthShortAr})
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num">
+              حرارة الخلية: {seasonalSummary.peakEfficiencyMonth.cellTempC}°C
+            </div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">
+              الشهر المحدد ({focusedMonthPoint.monthNameAr})
+            </div>
+            <div className="font-mono-num tabular-nums font-extrabold text-rose-700 text-sm">
+              {focusedMonthPoint.effectiveModuleEffPct}% (فقد -{focusedMonthPoint.thermalLossPct}%)
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num">
+              خلية {focusedMonthPoint.cellTempC}°C · جو {focusedMonthPoint.daytimePeakAmbientC}°C
+            </div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">التذبذب الحراري وميزة التقنية</div>
+            <div className="font-mono-num tabular-nums font-extrabold text-slate-900 text-sm">
+              فرق {seasonalSummary.seasonalEfficiencySwingPct}% شتاء/صيف
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num">
+              {summerTechAdvantagePct >= 0
+                ? `يتفوق على ${seasonalSummary.compareTechLabelAr} بـ +${summerTechAdvantagePct}% صيفاً`
+                : `أقل من ${seasonalSummary.compareTechLabelAr} بـ ${summerTechAdvantagePct}% صيفاً`}
+            </div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-0.5">
+            <div className="text-[11px] text-slate-500">إنتاج السنة {safeInspectionYear}</div>
+            <div className="font-mono-num tabular-nums font-extrabold text-slate-900 text-sm">
+              {fmtInt(selectedYearRow?.production_kWh ?? 0)} kWh
+            </div>
+            <div className="text-[10px] text-slate-600 font-mono-num">
+              احتفاظ {(selectedYearRetentionRatio * 100).toFixed(1)}% · CSF {csfPctLabel}%
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 3-Phase Non-Linear Degradation Legend */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-center">

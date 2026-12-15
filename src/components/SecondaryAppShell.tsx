@@ -35,6 +35,7 @@ import {
   findSeoPageByPath,
 } from '../data/seoPages';
 import { findStaticSeoPageByPath, normalizeSitePath } from '../data/siteSeoConfig';
+import { usePrices } from '../lib/hooks/usePrices';
 import { CalculatorInput, calculateSolarFeasibility } from '../utils/calculatorEngine';
 
 const DetailedSolarReport = lazy(() =>
@@ -396,7 +397,11 @@ export const SecondaryAppShell: React.FC = () => {
     [isProCalculatorRoute, isEngineerRoute, headDescription]
   );
 
-  const result = useMemo(() => calculateSolarFeasibility(input), [input]);
+  const { versionTick: priceVersionTick } = usePrices();
+  const result = useMemo(
+    () => calculateSolarFeasibility(input),
+    [input, priceVersionTick]
+  );
 
   const handleChangeInput = useCallback((patch: Partial<CalculatorInput>) => {
     setInput((prev) => ({ ...prev, ...patch }));

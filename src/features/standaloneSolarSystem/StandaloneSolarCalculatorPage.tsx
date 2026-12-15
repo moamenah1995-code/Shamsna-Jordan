@@ -22,6 +22,7 @@ import {
   Calculator,
   Camera,
   CheckCircle2,
+  ChevronDown,
   Download,
   Factory,
   FileText,
@@ -31,6 +32,7 @@ import {
   Leaf,
   Loader2,
   MapPin,
+  RefreshCw,
   Sun,
   Zap,
 } from 'lucide-react';
@@ -73,6 +75,8 @@ import { UtilityConstraintsComparison } from '../../components/UtilityConstraint
 import { SiteEnvironmentalChecklist } from '../../components/SiteEnvironmentalChecklist';
 import { ShadingAnalysisReportSection } from '../../components/ShadingAnalysisReportSection';
 import { buildShadingReportData } from '../../utils/shadingReportExport';
+import { calculateSystemCost } from '../../lib/prices/calculator';
+import { formatJordanPriceDateAr, usePrices } from '../../lib/hooks/usePrices';
 
 const RoofShadingSimulator = lazy(() =>
   import('../../components/RoofShadingSimulator').then((m) => ({
@@ -128,9 +132,17 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
   }>({ loading: false, error: null, note: null });
 
   const [showReportPreview, setShowReportPreview] = useState(false);
+  const [showPriceBreakdown, setShowPriceBreakdown] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState('');
   const reportContainerRef = useRef<HTMLDivElement | null>(null);
+  const {
+    data: livePrices,
+    isLoading: isRefreshingPrices,
+    error: priceFetchError,
+    refresh: refreshPrices,
+    versionTick: priceVersionTick,
+  } = usePrices();
 
   const handleBillImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -237,7 +249,33 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
     reader.readAsDataURL(file);
   };
 
-  const result = useMemo(() => calculateStandaloneSolarFeasibility(input), [input]);
+  const result = useMemo(
+    () => calculateStandaloneSolarFeasibility(input),
+    [input, priceVersionTick]
+  );
+
+  const dynamicCostEstimate = useMemo(() => {
+    const sysType =
+      input.architecture === 'hybrid'
+        ? 'hybrid'
+        : input.architecture === 'off_grid'
+          ? 'off-grid'
+          : 'on-grid';
+    return calculateSystemCost(result.systemSizeKwp, sysType, livePrices, {
+      batteryKwh: result.batteryKwh,
+      includeMeterUpgrade:
+        input.architecture !== 'off_grid' &&
+        result.inverterKw > 5.0 &&
+        input.contractualPhase !== '3_phase',
+    });
+  }, [
+    input.architecture,
+    input.contractualPhase,
+    livePrices,
+    result.batteryKwh,
+    result.inverterKw,
+    result.systemSizeKwp,
+  ]);
 
   const shadingReportData = useMemo(
     () =>
@@ -1361,25 +1399,134 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                   </div>
                 </div>
 
-                {/* Automated Annual Market Price Index */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <strong className="text-slate-900">{result.marketPriceIndex.labelAr}</strong>
-                    <span className="font-mono-num text-[11px] text-amber-800 mr-1.5">
-                      ({result.marketPriceIndex.indexCode})
-                    </span>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      {result.marketPriceIndex.sourceNoteAr}
+                {/* Dynamic Jordan Market Price Index (with Opt-In Breakdown & Live Refresh) */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <strong className="text-slate-900">{result.marketPriceIndex.labelAr}</strong>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="font-mono-num text-[11px] text-amber-800 font-bold">
+                          {result.marketPriceIndex.indexCode}
+                        </span>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="text-[11px] text-slate-500">
+                          آخر تحديث: {formatJordanPriceDateAr(livePrices.last_updated)}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {result.marketPriceIndex.sourceNoteAr}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowPriceBreakdown((v) => !v)}
+                        aria-expanded={showPriceBreakdown}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-slate-800 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <span>{showPriceBreakdown ? 'إخفاء التفصيل' : 'تفصيل التكلفة والماركات'}</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${showPriceBreakdown ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void refreshPrices()}
+                        disabled={isRefreshingPrices}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 ${isRefreshingPrices ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        <span>تحديث الأسعار</span>
+                      </button>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 font-mono-num text-[11px] font-bold text-slate-800">
-                    <span className="bg-white border border-slate-200 rounded-md px-2 py-1">
-                      ألواح: {result.marketPriceIndex.pvBenchmarkJodPerWp} د.أ/Wp
-                    </span>
-                    <span className="bg-white border border-slate-200 rounded-md px-2 py-1">
-                      عاكس: {result.marketPriceIndex.inverterBenchmarkJodPerKw} د.أ/kW
-                    </span>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-num tabular-nums text-[11px] font-bold text-slate-800 pt-1 border-t border-slate-200/70">
+                    <span>ألواح: {result.marketPriceIndex.pvBenchmarkJodPerWp} د.أ/Wp</span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span>عاكس: {result.marketPriceIndex.inverterBenchmarkJodPerKw} د.أ/kW</span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span>بطاريات LiFePO4: {result.marketPriceIndex.batteryBenchmarkJodPerKwh} د.أ/kWh</span>
                   </div>
+
+                  {priceFetchError && (
+                    <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      {priceFetchError}
+                    </div>
+                  )}
+
+                  {showPriceBreakdown && (
+                    <div className="pt-2.5 border-t border-slate-200 space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-num tabular-nums text-[11px]">
+                        <div className="bg-white border border-slate-200 rounded-lg p-2">
+                          <span className="text-slate-500 block">الألواح الشمسية</span>
+                          <strong className="text-slate-900">{formatNum(dynamicCostEstimate.breakdown.panels)} د.أ</strong>
+                        </div>
+                        <div className="bg-white border border-slate-200 rounded-lg p-2">
+                          <span className="text-slate-500 block">العاكس (Inverter)</span>
+                          <strong className="text-slate-900">{formatNum(dynamicCostEstimate.breakdown.inverter)} د.أ</strong>
+                        </div>
+                        <div className="bg-white border border-slate-200 rounded-lg p-2">
+                          <span className="text-slate-500 block">الهيكل والكوابل والتركيب</span>
+                          <strong className="text-slate-900">
+                            {formatNum(
+                              dynamicCostEstimate.breakdown.structure +
+                                dynamicCostEstimate.breakdown.cables +
+                                dynamicCostEstimate.breakdown.installation
+                            )}{' '}
+                            د.أ
+                          </strong>
+                        </div>
+                        <div className="bg-white border border-slate-200 rounded-lg p-2">
+                          <span className="text-slate-500 block">
+                            {dynamicCostEstimate.breakdown.battery > 0
+                              ? 'البطاريات'
+                              : dynamicCostEstimate.breakdown.meterUpgrade > 0
+                                ? 'ترقية العداد 3 فاز'
+                                : 'التكلفة المرجعية / Wp'}
+                          </span>
+                          <strong className="text-emerald-800">
+                            {dynamicCostEstimate.breakdown.battery > 0
+                              ? `${formatNum(dynamicCostEstimate.breakdown.battery)} د.أ`
+                              : dynamicCostEstimate.breakdown.meterUpgrade > 0
+                                ? `${formatNum(dynamicCostEstimate.breakdown.meterUpgrade)} د.أ`
+                                : `${dynamicCostEstimate.costPerWp} د.أ/Wp`}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                        <div className="bg-white border border-slate-200 rounded-lg p-2.5 space-y-1">
+                          <div className="font-extrabold text-slate-900">أسعار العاكسات المرجعية (د.أ/kW)</div>
+                          <div className="space-y-0.5 text-slate-600 font-mono-num tabular-nums">
+                            {Object.values(livePrices.inverter_brands).slice(0, 4).map((inv) => (
+                              <div key={inv.brand} className="flex justify-between gap-2">
+                                <span>{inv.brand} (ضمان {inv.warranty_years}س)</span>
+                                <strong className="text-slate-900">{inv.price_per_kw} د.أ/kW</strong>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="bg-white border border-slate-200 rounded-lg p-2.5 space-y-1">
+                          <div className="font-extrabold text-slate-900">أسعار بطاريات LiFePO4 المرجعية</div>
+                          <div className="space-y-0.5 text-slate-600 font-mono-num tabular-nums">
+                            {Object.values(livePrices.battery_brands).slice(0, 4).map((bat) => (
+                              <div key={bat.brand} className="flex justify-between gap-2">
+                                <span>{bat.brand} ({bat.voltage})</span>
+                                <strong className="text-slate-900">{bat.price_per_kwh} د.أ/kWh</strong>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="overflow-x-auto">

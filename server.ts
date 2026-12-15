@@ -552,6 +552,27 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Dynamic Jordan Market Price Engine Endpoint (serves /data/prices.json without rebuilding)
+  app.get('/api/prices', (req, res) => {
+    const pricesPath = path.join(__dirname, 'data', 'prices.json');
+    const forceFresh = req.query.fresh === '1';
+
+    try {
+      const raw = fs.readFileSync(pricesPath, 'utf-8');
+      const parsed = JSON.parse(raw);
+      res.setHeader(
+        'Cache-Control',
+        forceFresh
+          ? 'no-store'
+          : 'public, max-age=3600, stale-while-revalidate=1800'
+      );
+      return res.json(parsed);
+    } catch (err) {
+      console.error('Failed to load /data/prices.json:', err instanceof Error ? err.message : err);
+      return res.status(500).json({ error: 'تعذر قراءة ملف مؤشر الأسعار الحالي.' });
+    }
+  });
+
   // CliQ Transfer Receipt Submission & Verification
   app.post('/api/orders/cliq', (req, res) => {
     const customerName = String(req.body?.customerName ?? '').trim().slice(0, 120);

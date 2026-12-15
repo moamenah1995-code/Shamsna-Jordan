@@ -31,6 +31,13 @@ import {
 } from '../utils/dynamicProjectionEngine';
 import { resolveClimateStressByCoordinates } from '../utils/jordanGeoCsfResolver';
 import { computeSeasonalThermalEfficiencyCurve } from '../utils/seasonalThermalModel';
+import { DEFAULT_PRICE_DATA } from '../lib/prices/defaultPrices';
+import { calculateSystemCost } from '../lib/prices/calculator';
+import {
+  getActiveSolarMarketIndex,
+  resetLiveMarketPriceBenchmarks,
+  setLiveMarketPriceBenchmarks,
+} from '../data/marketPriceIndex';
 import {
   calculateStandaloneBillFromKwh,
   calculateStandaloneKwhFromBill,
@@ -2048,6 +2055,61 @@ export function runEngineeringValidationSuite(): EngineeringValidationSummary {
     tolerancePct: 0,
     status: geoTelemetryRecalcPass ? 'PASS' : 'FAIL',
     detailsAr: 'التحقق من استجابة معامل الإجهاد المناخي وفواقد الاتساخ والعاكس/الألواح تلقائياً لتغير الحرارة السنوية والغبار عند تحريك الدبوس داخل نفس المحافظة.',
+  });
+
+  // 24. Dynamic Jordan Price Engine (JSON benchmarks + itemized breakdown + live override)
+  const onGrid6kwCost = calculateSystemCost(6, 'on-grid', DEFAULT_PRICE_DATA, {
+    includeMeterUpgrade: true,
+  });
+  const hybrid10kwCost = calculateSystemCost(10, 'hybrid', DEFAULT_PRICE_DATA, {
+    batteryKwh: 15,
+    includeMeterUpgrade: true,
+  });
+
+  let livePriceOverrideOk = false;
+  try {
+    setLiveMarketPriceBenchmarks({
+      panelPerWp: 0.125,
+      inverterPerKw: 95,
+      batteryPerKwh: 195,
+      indexCode: 'JO-PV-TEST',
+    });
+    const liveIdx = getActiveSolarMarketIndex(2026);
+    const liveCalc = calculateSolarFeasibility(makeDefaultCalculatorInput({ governorateId: 'amman' }));
+    livePriceOverrideOk =
+      liveIdx.pvBenchmarkJodPerWp === 0.125 &&
+      liveIdx.inverterBenchmarkJodPerKw === 95 &&
+      liveIdx.batteryBenchmarkJodPerKwh === 195 &&
+      liveIdx.indexCode === 'JO-PV-TEST' &&
+      liveCalc.marketPriceIndex.pvBenchmarkJodPerWp === 0.125;
+  } finally {
+    resetLiveMarketPriceBenchmarks();
+  }
+
+  const priceEnginePass =
+    onGrid6kwCost.breakdown.panels === 690 &&
+    onGrid6kwCost.breakdown.battery === 0 &&
+    onGrid6kwCost.breakdown.meterUpgrade === 250 &&
+    hybrid10kwCost.breakdown.battery === 2775 &&
+    hybrid10kwCost.totalCost > onGrid6kwCost.totalCost &&
+    livePriceOverrideOk &&
+    getActiveSolarMarketIndex(2026).pvBenchmarkJodPerWp === 0.115;
+
+  cases.push({
+    id: 'dynamic-price-engine-capex-override',
+    category: 'financial',
+    equationNameAr: 'محرك الأسعار الديناميكي وتفصيل التكلفة الاستثمارية وتحديث المؤشر الحي',
+    equationNameEn: 'Dynamic Price Engine Breakdown & Live Market Benchmark Sync',
+    codeLocation: 'data/prices.json + lib/prices/calculator.ts + marketPriceIndex.ts',
+    formula: 'CapEx = Panels(Wp*P_pv) + Inv(kW*P_inv) + Bat(kWh*P_bat) + BOS + Labor + Meter',
+    units: 'JOD · JOD/Wp',
+    inputsSummary: '6kWp On-Grid vs 10kWp Hybrid (15kWh); Live override (0.125/Wp) + clean reset',
+    expectedDisplay: '6kWp panels=690 JOD, 10kWp bat=2775 JOD, live override active & reset=0.115',
+    actualDisplay: `6kWp=${onGrid6kwCost.totalCost} JOD (${onGrid6kwCost.costPerWp}/Wp), 10kWp Hybrid=${hybrid10kwCost.totalCost} JOD`,
+    relativeDiffPct: priceEnginePass ? 0 : 100,
+    tolerancePct: 0,
+    status: priceEnginePass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من دقة تفصيل بنود التكلفة الاستثمارية من بيانات الأسعار المنفصلة واستجابة المؤشر لتحديث الأسعار الحي.',
   });
 
   // =========================================================================
