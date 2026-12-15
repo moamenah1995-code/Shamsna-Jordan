@@ -273,19 +273,31 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
         const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
         const resp = await fetch('/api/bill/extract', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
           body: JSON.stringify({
             imageBase64: base64,
             mimeType: file.type || 'image/jpeg',
           }),
         });
-        const data = (await resp.json()) as {
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        const rawText = await resp.text();
+        if (!contentType.includes('application/json') || rawText.trimStart().startsWith('<')) {
+          throw new Error('خدمة قراءة الفاتورة غير متاحة مؤقتاً؛ يمكنك إدخال الاستهلاك (kWh) يدوياً.');
+        }
+        const data = JSON.parse(rawText) as {
           ok?: boolean;
           error?: string;
           monthlyKwh?: number | null;
           billJod?: number | null;
           auxiliaryFeesJod?: number | null;
+          subscriptionNumber?: string | null;
           tariffSectorGuess?: SectorType | 'unknown';
+          meterPhaseGuess?: '1_phase' | '3_phase' | 'unknown';
+          utilityIdGuess?: 'JEPCO' | 'IDECO' | 'EDCO' | 'unknown';
+          billingMonthAr?: string;
           confidence?: string;
           notesAr?: string;
         };
@@ -309,15 +321,42 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
         ) {
           patch.sector = data.tariffSectorGuess;
         }
+        if (data.meterPhaseGuess === '1_phase' || data.meterPhaseGuess === '3_phase') {
+          patch.contractualPhase = data.meterPhaseGuess;
+        }
+        if (data.utilityIdGuess && data.utilityIdGuess !== 'unknown') {
+          const currentGov = JORDAN_GOVERNORATES.find((g) => g.id === input.governorateId);
+          if (currentGov && currentGov.utilityId !== data.utilityIdGuess) {
+            const matchedGov = JORDAN_GOVERNORATES.find((g) => g.utilityId === data.utilityIdGuess);
+            if (matchedGov) patch.governorateId = matchedGov.id;
+          }
+        }
         onChangeInput(patch);
+
+        const extractedBits: string[] = [];
+        if (data.utilityIdGuess && data.utilityIdGuess !== 'unknown') {
+          extractedBits.push(`الشركة: ${data.utilityIdGuess}`);
+        }
+        if (data.subscriptionNumber) {
+          extractedBits.push(`رقم الاشتراك: ${data.subscriptionNumber}`);
+        }
+        if (typeof data.monthlyKwh === 'number' && data.monthlyKwh > 0) {
+          extractedBits.push(`الاستهلاك: ${Math.round(data.monthlyKwh)} kWh`);
+        }
+        if (typeof data.billJod === 'number' && data.billJod > 0) {
+          extractedBits.push(`قيمة الفاتورة: ${data.billJod} د.أ`);
+        }
+        const summaryHeader =
+          extractedBits.length > 0 ? `${extractedBits.join(' · ')} — ` : '';
+
         setBillOcrStatus({
           loading: false,
           error: null,
           note:
-            data.notesAr ||
-            (typeof data.monthlyKwh === 'number'
-              ? `تم استخراج الاستهلاك: ${Math.round(data.monthlyKwh)} kWh/شهر (دقة: ${data.confidence || 'متوسطة'}).`
-              : 'تمت قراءة الفاتورة وتحديث الحقول تلقائياً.'),
+            `${summaryHeader}${
+              data.notesAr ||
+              'تمت قراءة الفاتورة وتحديث حقول الحاسبة تلقائياً.'
+            }`,
         });
       } catch (err) {
         setBillOcrStatus({

@@ -6,6 +6,7 @@ import {
   Cable,
   Calculator,
   Compass,
+  Droplets,
   HardHat,
   Home,
   LayoutGrid,
@@ -67,6 +68,18 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
       icon: Wrench,
       highlighted: false,
       onClick: onOpenInstallGuide,
+    },
+    {
+      id: 'pumping',
+      order: '04',
+      title: 'حاسبة الزراعة والضخ الشمسي للآبار',
+      meta: 'الأزرق · المفرق · الغور · VFD & DC',
+      description:
+        'صمّم منظومة ضخ مياه الآبار الزراعية بدون صافي فوترة واحسب استرداد التكلفة مقارنة بالديزل.',
+      outcome: 'حاسبة الضخ الشمسي',
+      icon: Droplets,
+      highlighted: false,
+      onClick: () => onOpenServiceSection('pumping'),
     },
   ];
 
@@ -198,7 +211,11 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
           }
           className="space-y-4"
         >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div
+            className={`grid grid-cols-1 gap-5 ${
+              cardsToRender.length >= 4 ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'
+            }`}
+          >
             {cardsToRender.map((card) => {
               const Icon = card.icon;
               const isEngineerFeatured = activeTrack === 'engineer' && card.highlighted;

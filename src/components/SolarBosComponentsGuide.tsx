@@ -16,6 +16,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { AccordionCard } from './AccordionCard';
+import { ContractorChecklistAndFieldAlerts } from './ContractorChecklistAndFieldAlerts';
+import { CableSizingCalculator } from './CableSizingCalculator';
 import {
   BOS_CATEGORIES,
   BOS_COMPONENTS,
@@ -1034,6 +1036,28 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
             );
           })}
         </div>
+
+        {/* 6B. Interactive IEC 60364-5-52 DC/AC Cable Sizing Calculator */}
+        <AccordionCard
+          defaultOpen={false}
+          icon={<Cable className="w-4 h-4 text-amber-600" aria-hidden="true" />}
+          title="حاسبة مقطع الكابلات الكهربائية (DC XLPO / AC) ومعاملات الحرارة والتمديد"
+          subtitle="IEC 60364-5-52 · تصحيح حرارة الصيف بالأردن (35°C–45°C) وحساب هبوط الجهد ΔV%"
+          meta="H1Z2Z2-K · ≤ 1.5% DC"
+        >
+          <CableSizingCalculator
+            defaultCurrentA={Math.max(10, Math.round((result.electricalDesign?.pvIscA ?? 13.5) * 10) / 10)}
+            defaultLengthM={25}
+            defaultVoltageV={600}
+            defaultSystemType="dc"
+          />
+        </AccordionCard>
+
+        {/* 7. Contractor Printable Checklist, Buyer Advice & Hidden Field Alerts */}
+        <ContractorChecklistAndFieldAlerts
+          systemSizeKwp={ctx.systemSizeKwp}
+          utilityNameAr={result.utility.shortName}
+        />
       </div>
     </section>
   );

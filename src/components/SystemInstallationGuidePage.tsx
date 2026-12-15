@@ -60,6 +60,7 @@ import {
   getGridConnectionAndMeterFeeJod,
   getTariffBracketBreakdown,
 } from '../utils/calculatorEngine';
+import { ContractorChecklistAndFieldAlerts } from './ContractorChecklistAndFieldAlerts';
 import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
 import { RoofSolarMapAnalyzer } from './RoofSolarMapAnalyzer';
 import { ShadingMapper } from './ShadingMapper';
@@ -1871,6 +1872,11 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                   </a>
                 </div>
               </div>
+              {/* Printable Contractor Checklist, Buyer Advice & Field Alerts */}
+              <ContractorChecklistAndFieldAlerts
+                systemSizeKwp={result.systemSizeKwp}
+                utilityNameAr={result.utility.shortName}
+              />
             </div>
 
             <div className="flex items-center justify-between">

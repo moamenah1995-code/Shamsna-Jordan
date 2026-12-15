@@ -152,19 +152,29 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
         const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
         const resp = await fetch('/api/bill/extract', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
           body: JSON.stringify({
             imageBase64: base64,
             mimeType: file.type || 'image/jpeg',
           }),
         });
-        const data = (await resp.json()) as {
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        const rawText = await resp.text();
+        if (!contentType.includes('application/json') || rawText.trimStart().startsWith('<')) {
+          throw new Error('خدمة قراءة الفاتورة غير متاحة مؤقتاً؛ يمكنك إدخال الاستهلاك (kWh) يدوياً.');
+        }
+        const data = JSON.parse(rawText) as {
           ok?: boolean;
           error?: string;
           monthlyKwh?: number | null;
           billJod?: number | null;
           auxiliaryFeesJod?: number | null;
+          subscriptionNumber?: string | null;
           tariffSectorGuess?: StandaloneSectorId | 'unknown';
+          utilityIdGuess?: 'JEPCO' | 'IDECO' | 'EDCO' | 'unknown';
           confidence?: string;
           notesAr?: string;
         };
@@ -186,14 +196,28 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
           patch.sector = data.tariffSectorGuess;
         }
         updateInput(patch);
+
+        const extractedBits: string[] = [];
+        if (data.utilityIdGuess && data.utilityIdGuess !== 'unknown') {
+          extractedBits.push(`الشركة: ${data.utilityIdGuess}`);
+        }
+        if (data.subscriptionNumber) {
+          extractedBits.push(`رقم الاشتراك: ${data.subscriptionNumber}`);
+        }
+        if (typeof data.monthlyKwh === 'number' && data.monthlyKwh > 0) {
+          extractedBits.push(`الاستهلاك: ${Math.round(data.monthlyKwh)} kWh`);
+        }
+        if (typeof data.billJod === 'number' && data.billJod > 0) {
+          extractedBits.push(`الفاتورة: ${data.billJod} د.أ`);
+        }
+        const summaryHeader = extractedBits.length > 0 ? `${extractedBits.join(' · ')} — ` : '';
+
         setBillOcrState({
           loading: false,
           error: null,
-          note:
-            data.notesAr ||
-            (typeof data.monthlyKwh === 'number'
-              ? `تم استخراج الاستهلاك: ${Math.round(data.monthlyKwh)} kWh/شهر (دقة: ${data.confidence || 'متوسطة'}).`
-              : 'تمت قراءة الفاتورة وتحديث الحقول تلقائياً.'),
+          note: `${summaryHeader}${
+            data.notesAr || 'تمت قراءة الفاتورة وتحديث الحقول تلقائياً.'
+          }`,
         });
       } catch (err) {
         setBillOcrState({

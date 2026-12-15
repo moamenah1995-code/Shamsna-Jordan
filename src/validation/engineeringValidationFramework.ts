@@ -24,6 +24,7 @@ import {
   createDefaultBatterySizingInput,
 } from '../utils/batterySizingEngine';
 import { analyzeGovernorateTiltAngles } from '../utils/tiltOptimizerEngine';
+import { calculateIecCableSizing } from '../utils/cableSizingEngine';
 import {
   calculateStandaloneBillFromKwh,
   calculateStandaloneKwhFromBill,
@@ -1713,6 +1714,79 @@ export function runEngineeringValidationSuite(): EngineeringValidationSummary {
     tolerancePct: 0,
     status: seasonalClimatePass ? 'PASS' : 'FAIL',
     detailsAr: 'التحقق من تعديل نسبة التزامن النهاري ديناميكياً تبعاً لمناخ المحافظة وذروة الصيف أو الشتاء.',
+  });
+
+  // =========================================================================
+  // 19. IEC 60364-5-52 CABLE SIZING & VERIFICATION PROTOCOL CASE 4 NPV AUDIT
+  // =========================================================================
+  const acCableVerify = calculateIecCableSizing({
+    systemType: 'ac_1ph',
+    loadCurrentA: 16,
+    oneWayLengthM: 25,
+    systemVoltageV: 230,
+    ambientTempC: 40,
+    installationMethod: 'conduit',
+    maxAllowedVDropPct: 1.5,
+  });
+  const dcCableVerify = calculateIecCableSizing({
+    systemType: 'dc',
+    loadCurrentA: 14,
+    oneWayLengthM: 25,
+    systemVoltageV: 600,
+    ambientTempC: 45,
+    installationMethod: 'conduit',
+    maxAllowedVDropPct: 1.5,
+  });
+  const cableSuitePass =
+    acCableVerify.recommendedSizeMm2 === 6 &&
+    acCableVerify.meetsIecLimit &&
+    acCableVerify.recommendedCandidate.voltageDropPct <= 1.5 &&
+    dcCableVerify.recommendedSizeMm2 >= 4 &&
+    dcCableVerify.meetsIecLimit &&
+    dcCableVerify.recommendedCandidate.voltageDropPct <= 1.5;
+
+  cases.push({
+    id: 'electrical-cable-sizing-iec60364',
+    category: 'electrical',
+    equationNameAr: 'حاسبة مقطع الكابلات (IEC 60364-5-52) وتصحيح الحرارة',
+    equationNameEn: 'IEC 60364-5-52 DC XLPO & AC Cable Sizing + Derating',
+    codeLocation: 'cableSizingEngine.ts -> calculateIecCableSizing',
+    formula: 'Derated_A >= 1.25 * I_load && Delta_V% <= Limit%',
+    units: 'mm² / %',
+    inputsSummary: 'AC 16A/25m@40°C conduit & DC 14A/25m@45°C conduit (<=1.5%)',
+    expectedDisplay: 'AC 6mm² (<=1.5%) & DC >=4mm² (<=1.5%)',
+    actualDisplay: `AC=${acCableVerify.recommendedSizeMm2}mm² (${acCableVerify.recommendedCandidate.voltageDropPct}%), DC=${dcCableVerify.recommendedSizeMm2}mm² (${dcCableVerify.recommendedCandidate.voltageDropPct}%)`,
+    relativeDiffPct: cableSuitePass ? 0 : 100,
+    tolerancePct: 0,
+    status: cableSuitePass ? 'PASS' : 'FAIL',
+    detailsAr: 'مطابقة اختيار المقطع النحاسي وتصحيح درجة الحرارة وطريقة التمديد وفق IEC 60364-5-52.',
+  });
+
+  // Explicit Case 4 Source-of-Truth Verification ($5,000 CapEx, 10k kWh/yr, 70% self, 8% WACC -> $7,840.38 NPV)
+  const case4Cfs: number[] = [];
+  for (let y = 1; y <= 25; y++) {
+    const prod = 10000 * Math.pow(0.995, y - 1);
+    const pSelf = 0.125 * Math.pow(1.03, y - 1);
+    const pExp = 0.045 * Math.pow(1.03, y - 1);
+    case4Cfs.push(prod * 0.7 * pSelf + prod * 0.3 * pExp - 50);
+  }
+  const case4Excel = excelNpvAndIrr(5000, case4Cfs, 0.08);
+  const case4NpvDiff = relDiffPct(7840.38, case4Excel.npv);
+  cases.push({
+    id: 'financial-verification-protocol-case4-npv',
+    category: 'financial',
+    equationNameAr: 'حالة الاختبار المرجعية رقم 4: مطابقة Excel NPV ($7,840.38)',
+    equationNameEn: 'Verification Protocol Case 4 Excel NPV Parity ($7,840.38)',
+    codeLocation: 'VerificationProtocolLab.tsx & engineeringValidationFramework.ts',
+    formula: 'NPV = -5000 + NPV(8%, CF1:CF25) == $7,840.38',
+    units: 'USD',
+    inputsSummary: 'CapEx=5000, 10000kWh/yr, 70%@0.125, 30%@0.045, 3%esc, 0.5%deg, r=8%',
+    expectedDisplay: '7840.38 $',
+    actualDisplay: `${case4Excel.npv.toFixed(2)} $`,
+    relativeDiffPct: case4NpvDiff,
+    tolerancePct: 0.05,
+    status: case4NpvDiff <= 0.05 ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من دقة المعادلة المعتمدة لمعالجة انحراف $6,278.50 الناتج عن أخطاء الصيغ اليدوية.',
   });
 
   // =========================================================================

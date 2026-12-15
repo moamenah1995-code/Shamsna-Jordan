@@ -41,6 +41,11 @@ const TiltAngleOptimizerTool = lazy(() =>
     default: m.TiltAngleOptimizerTool,
   }))
 );
+const SolarWaterPumpingCalculator = lazy(() =>
+  import('./SolarWaterPumpingCalculator').then((m) => ({
+    default: m.SolarWaterPumpingCalculator,
+  }))
+);
 
 interface ServiceSectionDetailPageProps {
   serviceId: SiteServiceId;
@@ -318,6 +323,16 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         )}
 
         {serviceId === 'news' && <SolarNewsSection />}
+
+        {serviceId === 'pumping' && (
+          <Suspense fallback={<SectionFallback />}>
+            <SolarWaterPumpingCalculator
+              initialGovernorateId={input.governorateId}
+              onBackHome={() => onBackToServices('visitor')}
+              onOpenQuotePage={() => onNavigateSeoPath('/quote')}
+            />
+          </Suspense>
+        )}
 
         {serviceId === 'faq' && <FaqSection activeSeoPage={null} />}
 

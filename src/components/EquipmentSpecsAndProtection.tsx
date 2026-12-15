@@ -192,36 +192,48 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
           </ul>
         </AccordionCard>
 
-        {/* 4. الكابلات والحماية والسلامة من الحرائق */}
+        {/* 4. الكابلات والحماية الكهربائية ومتطلبات فحص JEPCO / IEC 60364 */}
         <AccordionCard
           defaultOpen={false}
           icon={<ShieldAlert className="w-4 h-4 text-rose-700" aria-hidden="true" />}
-          title="4. الكابلات والحماية والسلامة الكهربائية"
-          subtitle="قواطع DC/AC مخصصة · مانع صواعق SPD Type II · نظام تأريض نحاسي"
-          meta="SPD Type II · ≤ 10 Ω"
+          title="4. الكابلات والحماية الكهربائية ومتطلبات فحص JEPCO / IEC 60364"
+          subtitle="قواطع DC/AC بالمعامل 1.25× · SPD Type II بنقطة تلامس عن بُعد · RCCB Type A/B · تأريض 16/25 ملم²"
+          meta="SPD Type II · < 5 Ω · Type A/B"
           contentClassName="p-4 sm:p-5"
         >
           <ul className="space-y-2 text-xs text-slate-700 leading-relaxed">
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span className="text-slate-500">كابلات التيار المستمر (DC):</span>
               <strong className="text-slate-900 text-left">
-                PV1-F مزدوجة العزل مقاومة للـ UV · مقطع 4–6 mm²
+                XLPO / H1Z2Z2-K (EN 50618) مزدوجة العزل مقاومة للـ UV · مقطع 4–6 mm²
+              </strong>
+            </li>
+            <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
+              <span className="text-slate-500">قاطع التيار المستمر (DC MCB):</span>
+              <strong dir="ltr" className="font-mono-num text-slate-900 text-left">
+                I_rated = 1.25 × Isc × Strings · Curve C · ≥ 1000V DC (2P/4P)
               </strong>
             </li>
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
               <span dir="ltr" className="font-mono-num font-bold text-slate-900">
-                DC &amp; AC Disconnect
+                DC SPD Type 2
               </span>
               <span className="text-slate-700 text-left">
-                قواطع DC حتى 1000V DC + قاطع AC Disconnect و RCCB
+                Uc ≥ 1000V/1100V DC · In ≥ 20 kA (8/20µs) · مع مؤشر حالة ونقطة تلامس عن بُعد (DEHN / OBO / Phoenix)
               </span>
             </li>
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
-              <span dir="ltr" className="font-mono-num font-bold text-slate-900">
-                SPD Type II
-              </span>
-              <span className="text-slate-700 text-left">
-                حماية من الصواعق والتغيرات المفاجئة للجهد (DC &amp; AC)
+              <span className="text-slate-500">قاطع التيار المتردد (AC MCB) و AC SPD:</span>
+              <strong dir="ltr" className="font-mono-num text-slate-900 text-left">
+                1.25 × Imax AC (Curve C, 3P/4P) + AC SPD Type 2 (Uc 275–320V, In ≥ 20kA)
+              </strong>
+            </li>
+            <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
+              <span className="font-bold text-slate-900">قاطع التسرب الأرضي (RCCB / RCD):</span>
+              <span className="text-slate-800 text-left">
+                {architecture === 'hybrid' || architecture === 'off_grid'
+                  ? 'Type B (30mA) إلزامي للأنظمة الهجينة لحماية تسرب DC، أو شهادة معتمدة من مصنّع العاكس بوجود حماية Type B داخلية (Huawei / SMA)'
+                  : 'Type A (30mA) كحد أدنى للمنازل المتصلة بالشبكة (ويُلزم Type B للعاكس غير المعزول أو الهجين)'}
               </span>
             </li>
             <li className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
@@ -229,16 +241,16 @@ export const EquipmentSpecsAndProtection: React.FC<EquipmentSpecsAndProtectionPr
                 Earthing System
               </span>
               <span className="text-slate-700 text-left">
-                نظام تأريض نحاسي بمقاومة ≤ 10 Ohm (المستهدف &lt; 5 Ω)
+                نحاس 16 mm² للربط الداخلي و 25 mm² للوتد الرئيسي · مقاومة فحص Earth Tester &lt; 5 Ω (المفضل &lt; 2 Ω) وتأريض كيميائي للتربة الصخرية (عمّان/الكرك/الطفيلة)
               </span>
             </li>
             <li className="flex items-start justify-between gap-3">
               <span className="font-bold text-rose-800 flex items-center gap-1 shrink-0">
                 <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Fire Safety:</span>
+                <span>العزل والسلامة (JEPCO):</span>
               </span>
               <span className="text-slate-700 text-left">
-                حماية قوس كهربائي (AFCI)، عزل مسار DC عن AC، ومطابقة IEC/JS
+                مفتاح عزل خارجي قابل للقفل (Lockable Isolation Point) + ملصقات تحذير ثنائية اللغة (مصدران للتغذية / خطر DC) + فصل تام لمسار DC عن AC
               </span>
             </li>
           </ul>

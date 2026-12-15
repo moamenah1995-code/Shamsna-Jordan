@@ -42,6 +42,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       currentSearch.includes('tab=solar_data') ||
       currentSearch.includes('tab=equipment') ||
       currentSearch.includes('tab=licensing'));
+  const isKnowledgeHubActive =
+    currentPath === '/knowledge-hub' ||
+    currentPath === '/news' ||
+    currentPath === '/articles' ||
+    activeServiceId === 'news';
   const isEngineerPortalActive =
     isEngineerRoute ||
     activeServiceId === 'pro-calculator' ||
@@ -50,7 +55,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     isEngineerCalculatorQuery ||
     isEngineerMethodologyQuery ||
     activeServiceId === 'report' ||
-    activeServiceId === 'news' ||
     isEngineerTrackQuery;
   const isVisitorServicesRoot = isVisitorTrackQuery || currentPath === '/sections';
   const isQuoteRoute = currentPath === '/quote';
@@ -100,10 +104,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </a>
 
-        {/* Zone 2: 5 crisp single-line nav links separating visitor tools & engineer analytics */}
+        {/* Zone 2: Crisp single-line nav links separating visitor tools, knowledge hub & engineer analytics */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600"
+          className="hidden md:flex items-center gap-4 lg:gap-5 text-xs lg:text-sm font-medium text-slate-600"
         >
           <a
             href="/services?track=visitor"
@@ -144,6 +148,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             className={navLinkClass(isInstallGuideRoot)}
           >
             خطوات التركيب
+          </a>
+          <a
+            href="/news"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('news');
+            }}
+            className={navLinkClass(isKnowledgeHubActive)}
+          >
+            المعرفة والأخبار
           </a>
           <a
             href="/services?track=engineer"
@@ -266,6 +280,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           className={mobileLinkClass(isInstallGuideRoot)}
         >
           خطوات التركيب
+        </a>
+        <a
+          href="/news"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('news');
+          }}
+          className={mobileLinkClass(isKnowledgeHubActive)}
+        >
+          المعرفة والأخبار
         </a>
         <a
           href="/services?track=engineer"

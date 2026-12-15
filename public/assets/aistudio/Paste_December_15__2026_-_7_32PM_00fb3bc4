@@ -1,0 +1,1816 @@
+
+
+سأدخل معك في العمق التقني والهندسي لهذين الموضوعين الحيويين، لأن الخطأ في أي منهما قد يؤدي إما إلى فشل النظام في تلبية الاحتياجات (في حالة البطاريات) أو إلى رفض ربط الشبكة وخطر الحرائق (في حالة الحماية والقواطع).
+إليك الدليل الهندسي المفصل والمعملي:
+أولاً: كيفية حساب حجم بنك البطاريات بدقة (LiFePO4)
+الحساب الهندسي للبطاريات لا يعتمد على "مجموع استهلاك المنزل"، بل على الاستهلاك الليلي أو أثناء انقطاع التيار، مع أخذ عوامل الفقد وعمر البطارية الافتراضي في الحسبان.
+1. المعادلة الهندسية الأساسية:
+سعة البطارية المطلوبة (kWh)
+=
+الاستهلاك الليلي المستهدف (kWh)
+×
+أيام الاستقلالية
+كفاءة العاكس
+×
+عمق التفريغ المسموح (DoD)
+سعة البطارية المطلوبة (kWh)= 
+كفاءة العاكس×عمق التفريغ المسموح (DoD)
+الاستهلاك الليلي المستهدف (kWh)×أيام الاستقلالية
+​
+ 
+2. تفصيل المتغيرات (حسب السوق الأردني):
+الاستهلاك الليلي المستهدف: لنفترض أن فاتورتك تظهر استهلاكاً ليلياً (إضاءة، ثلاجة، إنترنت، وتكييف غرفة واحدة) يعادل 15 كيلوواط ساعي (kWh) يومياً.
+أيام الاستقلالية (Days of Autonomy): في الأنظمة الهجينة (Hybrid) في الأردن، يُكتفى بيوم واحد (1 Day) لتغطية انقطاع التيار المؤقت، لأن النظام يعيد الشحن نهاراً. (في أنظمة Off-Grid النائية نستخدم 2-3 أيام).
+كفاءة العاكس (Inverter Efficiency): متوسط كفاءة التحويل من DC إلى AC هو 95% (0.95).
+عمق التفريغ (Depth of Discharge - DoD): رغم أن بطاريات LiFePO4 تتحمل تفريغاً حتى 100%، إلا أن الممارسة الهندسية السليمة لإطالة العمر الافتراضي لأكثر من 6000 دورة هي تحديد الـ DoD عند 90% (0.90).
+3. تطبيق عملي على المثال:
+السعة المطلوبة
+=
+15
+×
+1
+0.95
+×
+0.90
+=
+15
+0.855
+≈
+17.54
+ kWh
+السعة المطلوبة= 
+0.95×0.90
+15×1
+​
+ = 
+0.855
+15
+​
+ ≈17.54 kWh
+التوصية الهندسية: نختار سعة قياسية قريبة وأعلى قليلاً، مثل 20 kWh (مثلاً: بطاريتين سعة كل منهما 10 kWh، أو 4 بطاريات من نوع Pylontech US5000 سعة 4.8 kWh لكل منها).
+4. نقطة هندسية حاسمة يغفل عنها الكثيرون: معدل التفريغ (C-Rate)
+لا يكفي أن تكون السعة كبيرة، بل يجب أن تتحمل تيار التفريغ المستمر للعاكس.
+إذا كان العاكس بقدرة 8 kW، والبطارية سعتها 5 kWh ومعدل تفريغها 0.5C، فإن أقصى طاقة يمكنها سحبها هي 
+5
+×
+0.5
+=
+2.5
+ kW
+5×0.5=2.5 kW فقط! وهذا سيسبب إغلاق النظام (Shutdown) عند تشغيل حمل عالٍ.
+القاعدة: تأكد أن أقصى تيار تفريغ مستمر للبطارية (Continuous Discharge Current) 
+≥
+≥ تيار الخرج الأقصى للعاكس. بطاريات مثل Huawei LUNA2000 أو Deye تدعم تفريغاً بمعدل 1C أو أعلى، مما يجعلها آمنة للأحمال العالية.
+ثانياً: تفاصيل مواصفات القواطع والـ SPD المطلوبة لـ JEPCO (وحماية النظام)
+تتبع شركة الكهرباء الأردنية (JEPCO) والمواصفات القياسية الدولية (IEC 60364 و IEC 62548) معايير صارمة للحماية. أي خلل هنا يعني رفض المعاينة أو خطر حقيقي.
+1. الجانب المستمر (DC Side) - بين الألواح والعاكس:
+قاطع تيار مستمر (DC MCB):
+النوع: يجب أن يكون مخصصاً للتيار المستمر (DC Rated) بوضوح، وليس قاطعاً عادياً.
+سعة التيار: تحسب بالمعادلة: 
+1.25
+×
+I
+s
+c
+1.25×I 
+sc
+​
+  (تيار القصر للوح) 
+×
+× عدد السلاسل المتوازية.
+مثال: إذا كان 
+I
+s
+c
+I 
+sc
+​
+  للوح 15 أمبير، ولديك سلسلتان متوازيتان، فإن التيار = 
+1.25
+×
+15
+×
+2
+=
+37.5
+1.25×15×2=37.5 أمبير. نختار قاطعاً تجارياً بأقرب قيمة أعلى، مثل 40 أمبير أو 50 أمبير، منحنى حماية (Curve C).
+عدد الأقطاب: 2-Pole (لنظام 1 MPPT) أو 4-Pole (لنظام 2 MPPT) لفصل الموجب والسالب معاً.
+جهاز حماية من زيادة الجهد (DC SPD Type 2):
+المواصفة: جهد تشغيل مستمر 
+U
+c
+≥
+1000
+V
+U 
+c
+​
+ ≥1000V DC (أو 1100V لأنظمة الألواح الحديثة).
+تيار التفريغ الاسمي (
+I
+n
+I 
+n
+​
+ ): لا يقل عن 20 kA (8/20 µs waveform).
+المؤشر: يجب أن يحتوي على نافذة بصرية خضراء/حمراء تبين حالة الجهاز، ويُفضل أن يكون مزوداً بملامس إشارة عن بعد (Remote Signaling Contact) لإيقاف العاكس في حال تلف الـ SPD.
+ماركات مقبولة: DEHN, OBO Bettermann, Phoenix Contact، أو ماركات صينية معتمدة ومختبرة محلياً (مثل Surge Arrester الحاصل على شهادات TÜV).
+2. الجانب المتردد (AC Side) - بين العاكس ولوحة التوزيع الرئيسية/العداد:
+قاطع تيار متردد (AC MCB):
+سعة التيار: تحسب بالمعادلة: 
+1.25
+×
+1.25× تيار الخرج الأقصى للعاكس.
+مثال: عاكس 3 فاز بقدرة 8 kW. التيار لكل فاز = 
+8000
+/
+(
+3
+×
+400
+)
+≈
+11.5
+8000/( 
+3
+​
+ ×400)≈11.5 أمبير. نضرب في 1.25 = 14.4 أمبير. نختار قاطعاً 16 أمبير أو 20 أمبير، 3-Pole أو 4-Pole، منحنى حماية (Curve C).
+قاطع التسرب الأرضي (RCCB / RCD) - أهم نقطة لـ JEPCO:
+النوع: يجب أن يكون Type A (30mA) كحد أدنى. ولكن المواصفات الحديثة والأكثر أماناً (والتي تطلبها JEPCO بشكل متزايد للأنظمة الهجينة) تشترط Type B (30mA) لأن العواكس تولد تيارات تسرب مستمرة (DC Fault Current) لا يكتشفها الـ Type A العادي.
+ملاحظة: بعض العواكس الحديثة (مثل Huawei أو SMA) تحتوي على مراقبة تسرب DC مدمجة معتمدة (Internal RCD 30mA Type B). في هذه الحالة، يجب إبراز شهادة الاعتماد هذه لمهندس JEPCO لإعفائك من تركيب RCD خارجي مزدوج، لكن تركيب RCD خارجي Type A يظل إجراءً وقائياً ممتازاً.
+جهاز حماية من زيادة الجهد (AC SPD Type 2):
+المواصفة: جهد تشغيل 
+U
+c
+=
+275
+V
+U 
+c
+​
+ =275V أو 
+320
+V
+320V AC (لشبكة 230/400V).
+تيار التفريغ (
+I
+n
+I 
+n
+​
+ ): لا يقل عن 20 kA (8/20 µs).
+3. نظام التأريض (Earthing/Grounding) - شرط القبول النهائي:
+يجب ربط هيكل الألواح، والعاكس، ووحدة الـ SPD، واللوحة الكهربائية بشبكة تأريض موحدة (Earth Bar).
+مقطع كابل التأريض: لا يقل عن 16 مم² نحاس معزول (أخضر/أصفر) للربط بين المكونات، و 25 مم² للربط مع قضيب التأريض الرئيسي.
+مقاومة التأريض: يجب أن يقيس الفني المقاومة بجهاز Earth Tester لتكون أقل من 5 أوم (والأفضل أقل من 2 أوم). في التربة الصخرية (مثل أجزاء من عمان أو الكرك)، قد يتطلب الأمر استخدام "أقطاب تأريض كيميائية" أو عدة أقطاب متوازية لتحقيق هذا الرقم.
+4. متطلبات إضافية لـ JEPCO (نصائح ميدانية):
+نقطة عزل مرئية وقابلة للقفل (Lockable Isolation Point): يجب أن يكون هناك قاطع رئيسي واضح يمكن لمفتش JEPCO عزله وقفله أثناء الصيانة.
+الملصقات التحذيرية: إلصاق ملصقات واضحة باللغة العربية والإنجليزية على لوحة الـ DC والـ AC تشير إلى "خطر الجهد المستمر" و "مصدر طاقة مزدوج" (Dual Power Source).
+تنظيم الكابلات: يجب أن تكون كابلات DC و AC مفصولة في مسارات مختلفة (أو على الأقل في حجرة واحدة من الكيبل تراي Cable Tray) لتجنب التداخل الكهرومغناطيسي وتسهيل الفحص.
+الخلاصة التنفيذية:
+عند مراجعة عرض سعر من أي شركة تركيب، اطلب منهم "جدول المواصفات الفنية" (Technical Datasheet) للقواطع والـ SPD. إذا وجدت أن القواطع من ماركات غير معروفة (No-name) أو أن الـ SPD غير مخصص للجهد المستمر (DC)، فهذا مؤشر أحمر على أن الشركة تضحي بالسلامة لتقليل التكلفة.
+حتوى هندسي شامل، منسق، وجاهز للنشر مباشرة على موقع "شمسنا الأردن" (engpvjo.com). تم صياغة هذا المحتوى ليكون مرجعاً موثوقاً يجمع بين الدقة الهندسية (للمهندسين والفنيين) والوضوح التام (لأصحاب المنازل والمستثمرين)، مما يعزز مصداقية الموقع كأفضل مرجع تقني في الأردن.
+الدليل الهندسي الشامل لأنظمة الطاقة الشمسية في الأردن
+(محتوى جاهز للإضافة كصفحة جديدة أو قسم متقدم في الموقع)
+يهدف هذا الدليل إلى تزويدك بالمعايير الهندسية الدقيقة لحساب سعة التخزين ومواصفات الحماية الكهربائية، بما يتوافق مع تعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) ومتطلبات شركات التوزيع (JEPCO, IDECO, EDCO) والمواصفات القياسية الدولية (IEC 60364 & IEC 62548).
+أولاً: الدليل الهندسي لحساب سعة بطاريات الليثيوم (LiFePO4)
+لا يعتمد التصميم الهندسي السليم على "مجموع استهلاك المنزل"، بل على الاستهلاك الليلي أو أثناء انقطاع التيار، مع مراعاة عوامل الفقد وعمر البطارية الافتراضي.
+1. المعادلة الحسابية المعتمدة:
+السعة المطلوبة (kWh)
+=
+الاستهلاك الليلي المستهدف (kWh)
+×
+أيام الاستقلالية
+كفاءة العاكس
+×
+عمق التفريغ المسموح (DoD)
+السعة المطلوبة (kWh)= 
+كفاءة العاكس×عمق التفريغ المسموح (DoD)
+الاستهلاك الليلي المستهدف (kWh)×أيام الاستقلالية
+​
+ 
+2. الثوابت الهندسية المعتمدة:
+كفاءة العاكس (Inverter Efficiency): 95% (0.95) متوسط كفاءة التحويل من DC إلى AC.
+عمق التفريغ (DoD): 90% (0.90). رغم أن بطاريات LiFePO4 تتحمل تفريغاً أعمق، فإن الالتزام بـ 90% يضمن عمراً افتراضياً يتجاوز 6000 دورة شحن.
+أيام الاستقلالية: يوم واحد (1 Day) للأنظمة الهجينة (Hybrid) في الأردن، حيث يعاد شحن النظام نهاراً.
+3. مثال تطبيقي عملي:
+إذا كان استهلاكك الليلي (إضاءة، ثلاجة، إنترنت، وتكييف غرفة) يعادل 15 كيلوواط ساعي (kWh) يومياً:
+السعة
+=
+15
+×
+1
+0.95
+×
+0.90
+=
+15
+0.855
+≈
+17.54
+ kWh
+السعة= 
+0.95×0.90
+15×1
+​
+ = 
+0.855
+15
+​
+ ≈17.54 kWh
+التوصية الهندسية: يتم اختيار سعة قياسية أعلى قليلاً لضمان الكفاءة، مثل 20 kWh (مثال: بطاريتين سعة 10 kWh، أو 4 وحدات من نوع Pylontech US5000 سعة 4.8 kWh).
+⚠️ تحذير هندسي حاسم: معدل التفريغ (C-Rate)
+لا يكفي أن تكون سعة البطارية كبيرة، بل يجب أن تتحمل تيار التفريغ المستمر للعاكس.
+القاعدة: إذا كانت سعة البطارية 5 kWh ومعدل تفريغها 0.5C، فإن أقصى طاقة يمكنها تزويدها هي 
+5
+×
+0.5
+=
+2.5
+ kW
+5×0.5=2.5 kW فقط. تشغيل حمل أعلى من ذلك سيؤدي إلى إغلاق النظام (Shutdown) فوراً.
+الحل: تأكد أن أقصى تيار تفريغ مستمر للبطارية 
+≥
+≥ تيار الخرج الأقصى للعاكس (ابحث عن بطاريات تدعم 1C أو أعلى مثل Huawei LUNA أو Deye).
+ثانياً: مواصفات الحماية الكهربائية والامتثال لمعايير JEPCO
+أي خلل في مكونات الحماية يعني رفض ربط الشبكة من قبل المفتش، أو خطر حقيقي على المنشأة. يجب أن تتضمن لوحة الحماية (Protection Panel) المواصفات التالية كحد أدنى:
+1. جانب التيار المستمر (DC Side) - بين الألواح والعاكس:
+قاطع التيار (DC MCB): يجب أن يكون مخصصاً للتيار المستمر (DC Rated) بوضوح، منحنى حماية (Curve C).
+طريقة الحساب: 
+1.25
+×
+I
+s
+c
+ (تيار القصر للوح)
+×
+عدد السلاسل المتوازية
+1.25×I 
+sc
+​
+  (تيار القصر للوح)×عدد السلاسل المتوازية.
+جهاز الحماية من زيادة الجهد (DC SPD Type 2):
+جهد التشغيل المستمر (
+U
+c
+U 
+c
+​
+ ): 
+≥
+1000
+V
+≥1000V أو 
+1100
+V
+1100V DC.
+تيار التفريغ الاسمي (
+I
+n
+I 
+n
+​
+ ): لا يقل عن 20 kA (موجة 8/20 µs).
+شرط أساسي: يجب أن يحتوي على مؤشر بصري (أخضر/أحمر) ويفضل أن يكون مزوداً بملامس إشارة عن بعد (Remote Signaling) لإيقاف العاكس عند تلف الجهاز.
+2. جانب التيار المتردد (AC Side) - بين العاكس والعداد:
+قاطع التيار (AC MCB): منحنى حماية (Curve C)، 3-Pole أو 4-Pole للأنظمة ثلاثية الطور.
+طريقة الحساب: 
+1.25
+×
+1.25× تيار الخرج الأقصى للعاكس.
+قاطع التسرب الأرضي (RCCB / RCD) - نقطة فحص حرجة:
+يجب أن يكون من النوع Type A (30mA) كحد أدنى.
+للأنظمة الهجينة (Hybrid)، تشترط المواصفات الحديثة استخدام Type B (30mA) لأن العواكس قد تولد تيارات تسرب مستمرة (DC Fault Current) لا يكتشفها النوع A. (ملاحظة: بعض العواكس الحديثة تحتوي على حماية Type B مدمجة ومعتمدة، مما يعفي من تركيبه خارجياً بشرط إبراز الشهادة لمفتش الشركة).
+جهاز الحماية من زيادة الجهد (AC SPD Type 2):
+جهد التشغيل (
+U
+c
+U 
+c
+​
+ ): 275V أو 320V AC.
+تيار التفريغ (
+I
+n
+I 
+n
+​
+ ): لا يقل عن 20 kA.
+3. نظام التأريض (Earthing System):
+يجب ربط هيكل الألواح، العاكس، الـ SPD، واللوحات الكهربائية بشبكة تأريض موحدة (Earth Bar).
+مقاطع الكابلات: لا يقل عن 16 مم² نحاس معزول (أخضر/أصفر) للربط الداخلي، و 25 مم² للربط مع قضيب التأريض الرئيسي.
+مقاومة التأريض: يجب أن تكون أقل من 5 أوم (ويُفضل أقل من 2 أوم). في المناطق الصخرية (أجزاء من عمان، الكرك، الطفيلة)، يُشترط استخدام أقطاب تأريض كيميائية أو عدة أقطاب متوازية لتحقيق هذا المعيار.
+ثالثاً: قائمة التدقيق للمقاولين (لا توقع العقد قبل التحقق من هذه النقاط)
+احفظ هذه القائمة أو اطبعها لمراجعتها مع عرض السعر المقدم لك من أي شركة تركيب:
+نوع الكابلات: التأكد من أن كابلات الألواح الشمسية هي من نوع XLPO (H1Z2Z2-K) المقاومة للأشعة فوق البنفسجية والحرارة، وليست كابلات نحاسية عادية (PVC) التي تتشقق خلال سنتين.
+تفاصيل الهيكل المعدني: ذكر سماكة الحديد ونوع الجلفنة بوضوح في العرض (G90 بسماكة 
+≥
+≥ 1.8 مم، أو HDG بـ 65-85 ميكرون للمناطق الرطبة والعاصفة مثل العقبة وعجلون).
+ماركات مكونات الحماية (BOS): يجب أن يذكر العرض اسم الماركة والموديل للقواطع (MCB/RCD) وأجهزة الـ SPD (مثل DEHN, OBO, Phoenix Contact، أو ماركات معتمدة محلياً)، وتجنب المنتجات مجهولة المصدر.
+ضمان المصنع الرسمي: التأكد من أن ضمان الألواح (25-30 سنة) والعاكس (5-10 سنوات) هو ضمان وكيل معتمد في الأردن، وليس مجرد "ورقة ضمان" من شركة التركيب.
+نقطة العزل والقفل: توفير قاطع عزل رئيسي واضح وقابل للقفل (Lockable Isolation Point) تطلبه شركات التوزيع لأغراض الصيانة الآمنة.
+💡 اقتراحات لتحسين تجربة المستخدم (UX) على الموقع عند إضافة هذا المحتوى:الكود البرمجي الكامل والجاهز (HTML + CSS + JavaScript) لبناء حاسبة سعة بطاريات الليثيوم التفاعلية بناءً على المعادلات الهندسية التي ناقشناها.
+هذا الكود مصمم ليكون خفيفاً، سريعاً، وسهل الدمج في أي موقع (سواء كان مبنياً على WordPress، React، أو HTML عادي)، مع واجهة عربية احترافية تناسب طابع "شمسنا الأردن" الهندسي.
+1. كود الهيكل (HTML)
+انسخ هذا الكود في المكان الذي تريد أن تظهر فيه الحاسبة في صفحتك: <div class="solar-battery-calculator">
+  <h3>🔋 الحاسبة الهندسية لسعة بطاريات الليثيوم (LiFePO4)</h3>
+  <p class="calc-desc">احسب السعة الدقيقة المطلوبة لنظامك الهجين أو المستقل بناءً على معايير هندسية معتمدة.</p>
+  
+  <div class="calc-grid">
+    <!-- المدخلات -->
+    <div class="input-group">
+      <label for="nightlyConsumption">الاستهلاك الليلي المستهدف (كيلوواط ساعي kWh):</label>
+      <input type="number" id="nightlyConsumption" value="15" min="1" step="0.5">
+      <small>مثال: مجموع استهلاك الإضاءة، الثلاجة، والإنترنت ليلاً.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="autonomyDays">أيام الاستقلالية (Days of Autonomy):</label>
+      <input type="number" id="autonomyDays" value="1" min="1" max="3" step="1">
+      <small>1 يوم للأنظمة الهجينة، 2-3 للأنظمة المستقلة (Off-Grid).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="inverterEfficiency">كفاءة العاكس (%):</label>
+      <input type="number" id="inverterEfficiency" value="95" min="80" max="99" step="1">
+    </div>
+
+    <div class="input-group">
+      <label for="dod">عمق التفريغ المسموح DoD (%):</label>
+      <input type="number" id="dod" value="90" min="50" max="100" step="5">
+      <small>يُنصح بـ 90% لإطالة عمر البطارية لأكثر من 6000 دورة.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="inverterPower">قدرة العاكس القصوى (كيلوواط kW):</label>
+      <input type="number" id="inverterPower" value="5" min="1" step="0.5">
+      <small>للتحقق من توافق معدل التفريغ (C-Rate).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="batteryModuleCapacity">سعة وحدة البطارية القياسية (kWh):</label>
+      <input type="number" id="batteryModuleCapacity" value="5" min="1" step="0.1">
+      <small>مثال: بطارية Pylontech US5000 سعتها 4.8 (أدخل 4.8).</small>
+    </div>
+  </div>
+
+  <button id="calculateBtn" class="calc-btn">احسب المواصفات الهندسية</button>
+
+  <!-- المخرجات -->
+  <div id="resultsArea" class="results-area" style="display: none;">
+    <div class="result-card main-result">
+      <h4>السعة الصافية المطلوبة</h4>
+      <div class="result-value"><span id="reqCapacity">0</span> kWh</div>
+    </div>
+    
+    <div class="result-card recommendation">
+      <h4>التوصية الهندسية للتركيب</h4>
+      <p>يُفضل تركيب <strong><span id="recModules">0</span> وحدات</strong> بسعة <span id="batteryModuleSize">0</span> kWh للوحدة.</p>
+      <p>إجمالي السعة المركبة الفعلي: <strong><span id="actualCapacity">0</span> kWh</strong></p>
+    </div>
+
+    <div id="cRateWarning" class="result-card warning" style="display: none;">
+      <h4>⚠️ تنبيه هندسي حاسم: معدل التفريغ (C-Rate)</h4>
+      <p>قدرة العاكس (<span id="warnInverterPower">0</span> kW) أعلى من أقصى طاقة تفريغ آمنة للبنك المقترح (<span id="warnMaxDischarge">0</span> kW) بافتراض معدل تفريغ 0.5C.</p>
+      <p><strong>الحل:</strong> إما زيادة سعة البطاريات، أو اختيار بطاريات تدعم معدل تفريغ 1C أو أعلى (مثل Huawei LUNA أو Deye).</p>
+    </div>
+
+    <div class="result-card success" id="cRateSuccess" style="display: none;">
+      <h4>✅ توافق معدل التفريغ (C-Rate)</h4>
+      <p>سعة البطارية المقترحة تتحمل بأمان سحب الطاقة المطلوبة لتشغيل العاكس عند أقصى حمل.</p>
+    </div>
+  </div>
+</div>
+أداة تفاعلية: تحويل "المعادلة الحسابية" في القسم الأول إلى حاسبة تفاعلية صغيرة (Slider) يدخل فيها المستخدم استهلاكه الليلي، ويظهر له حجم البطارية المقترح فوراً.
+تحميل كملف PDF: إضافة زر "تحميل قائمة التدقيق كملف PDF" ليأخذه العميل معه عند مقابلة شركات التركيب، مما يزيد من قيمة الموقع كأداة عملية.
+تنسيق بصري: استخدام أيقونات تحذير (⚠️) للنقاط الحرجة مثل "نوع الكابلات" و "C-Rate"، وأيقونات صح (✅) للمواصفات المطلوبة، لتسهيل القراءة السريعة.   2. كود التنسيق (CSS)
+أضف هذا الكود إلى ملف style.css الخاص بموقعك أو داخل وسم <style> لضمان مظهر هندسي احترافي ومتجاوب مع الجوال:.solar-battery-calculator {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 800px;
+  margin: 20px auto;
+  font-family: 'Tajawal', 'Cairo', sans-serif; /* استخدم خط موقعك */
+  direction: rtl;
+  text-align: right;
+}
+
+.solar-battery-calculator h3 {
+  color: #2c3e50;
+  margin-bottom: 8px;
+  font-size: 1.4rem;
+}
+
+.calc-desc {
+  color: #6c757d;
+  margin-bottom: 24px;
+  font-size: 0.95rem;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.input-group label {
+  display: block;
+  font-weight: 600;
+  color: #343a40;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+}
+
+.input-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  font-size: 1rem;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.input-group input:focus {
+  border-color: #2980b9;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(41, 128, 185, 0.1);
+}
+
+.input-group small {
+  display: block;
+  color: #6c757d;
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+
+.calc-btn {
+  width: 100%;
+  padding: 14px;
+  background-color: #2980b9;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.calc-btn:hover {
+  background-color: #1f6391;
+}
+
+.results-area {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  animation: fadeIn 0.4s ease-in-out;
+}
+
+.result-card {
+  background: white;
+  padding: 16px;
+  border-radius: 8px;
+  border-right: 4px solid #2980b9;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.result-card h4 {
+  margin: 0 0 8px 0;
+  font-size: 1rem;
+  color: #2c3e50;
+}
+
+.result-value {
+  font-size: 2rem;
+  font-weight: bold;
+  color: #2980b9;
+}
+
+.result-card.warning {
+  border-right-color: #e74c3c;
+  background-color: #fdf2f2;
+}
+
+.result-card.warning h4 { color: #c0392b; }
+
+.result-card.success {
+  border-right-color: #27ae60;
+  background-color: #f0fdf4;
+}
+
+.result-card.success h4 { color: #1e8449; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+2. كود التنسيق (CSS)
+أضف هذا الكود إلى ملف style.css الخاص بموقعك أو داخل وسم <style> لضمان مظهر هندسي احترافي ومتجاوب مع الجوال:
+.solar-battery-calculator {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 800px;
+  margin: 20px auto;
+  font-family: 'Tajawal', 'Cairo', sans-serif; /* استخدم خط موقعك */
+  direction: rtl;
+  text-align: right;
+}
+
+.solar-battery-calculator h3 {
+  color: #2c3e50;
+  margin-bottom: 8px;
+  font-size: 1.4rem;
+}
+
+.calc-desc {
+  color: #6c757d;
+  margin-bottom: 24px;
+  font-size: 0.95rem;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.input-group label {
+  display: block;
+  font-weight: 600;
+  color: #343a40;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+}
+
+.input-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  font-size: 1rem;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.input-group input:focus {
+  border-color: #2980b9;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(41, 128, 185, 0.1);
+}
+
+.input-group small {
+  display: block;
+  color: #6c757d;
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+
+.calc-btn {
+  width: 100%;
+  padding: 14px;
+  background-color: #2980b9;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.calc-btn:hover {
+  background-color: #1f6391;
+}
+
+.results-area {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  animation: fadeIn 0.4s ease-in-out;
+}
+
+.result-card {
+  background: white;
+  padding: 16px;
+  border-radius: 8px;
+  border-right: 4px solid #2980b9;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.result-card h4 {
+  margin: 0 0 8px 0;
+  font-size: 1rem;
+  color: #2c3e50;
+}
+
+.result-value {
+  font-size: 2rem;
+  font-weight: bold;
+  color: #2980b9;
+}
+
+.result-card.warning {
+  border-right-color: #e74c3c;
+  background-color: #fdf2f2;
+}
+
+.result-card.warning h4 { color: #c0392b; }
+
+.result-card.success {
+  border-right-color: #27ae60;
+  background-color: #f0fdf4;
+}
+
+.result-card.success h4 { color: #1e8449; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+} 
+
+3. كود المنطق البرمجي (JavaScript)
+أضف هذا الكود في أسفل الصفحة قبل إغلاق وسم </body>، أو في ملف .js منفصل. هذا الكود يطبق المعادلة الهندسية بدقة ويتحقق من شرط الـ C-Rate:
+document.addEventListener('DOMContentLoaded', function() {
+  const calculateBtn = document.getElementById('calculateBtn');
+  
+  calculateBtn.addEventListener('click', function() {
+    // 1. جلب القيم من المدخلات
+    const nightlyConsumption = parseFloat(document.getElementById('nightlyConsumption').value) || 0;
+    const autonomyDays = parseFloat(document.getElementById('autonomyDays').value) || 1;
+    const inverterEfficiency = (parseFloat(document.getElementById('inverterEfficiency').value) || 95) / 100;
+    const dod = (parseFloat(document.getElementById('dod').value) || 90) / 100;
+    const inverterPower = parseFloat(document.getElementById('inverterPower').value) || 0;
+    const batteryModuleCapacity = parseFloat(document.getElementById('batteryModuleCapacity').value) || 5;
+
+    // التحقق من صحة المدخلات
+    if (nightlyConsumption <= 0 || inverterPower <= 0) {
+      alert('يرجى إدخال قيم صحيحة للاستهلاك وقدرة العاكس.');
+      return;
+    }
+
+    // 2. تطبيق المعادلة الهندسية
+    const requiredCapacity = (nightlyConsumption * autonomyDays) / (inverterEfficiency * dod);
+    
+    // 3. حساب عدد الوحدات القياسية المطلوبة (تقريب للأعلى)
+    const recommendedModules = Math.ceil(requiredCapacity / batteryModuleCapacity);
+    const actualCapacity = recommendedModules * batteryModuleCapacity;
+
+    // 4. التحقق من توافق معدل التفريغ (C-Rate)
+    // نفترض هنا معدل تفريغ محافظ 0.5C كخط أساس للتحذير (شائع في العديد من البطاريات الاقتصادية)
+    // إذا كانت البطارية تدعم 1C، يمكن تعديل هذا المتغير أو جعله حقلاً إدخالاً إضافياً
+    const assumedCRate = 0.5; 
+    const maxSafeDischargePower = actualCapacity * assumedCRate;
+
+    // 5. عرض النتائج
+    document.getElementById('reqCapacity').textContent = requiredCapacity.toFixed(2);
+    document.getElementById('recModules').textContent = recommendedModules;
+    document.getElementById('batteryModuleSize').textContent = batteryModuleCapacity;
+    document.getElementById('actualCapacity').textContent = actualCapacity.toFixed(2);
+    
+    document.getElementById('warnInverterPower').textContent = inverterPower;
+    document.getElementById('warnMaxDischarge').textContent = maxSafeDischargePower.toFixed(2);
+
+    // إظهار/إخفاء تحذير C-Rate
+    const warningEl = document.getElementById('cRateWarning');
+    const successEl = document.getElementById('cRateSuccess');
+    
+    if (inverterPower > maxSafeDischargePower) {
+      warningEl.style.display = 'block';
+      successEl.style.display = 'none';
+    } else {
+      warningEl.style.display = 'none';
+      successEl.style.display = 'block';
+    }
+
+    // إظهار منطقة النتائج
+    document.getElementById('resultsArea').style.display = 'grid';
+  });
+});
+
+ملاحظات هامة لدمج الكود في موقعك:
+الخطوط: تأكد من أن موقعك يستخدم خطاً عربياً واضحاً مثل Tajawal أو Cairo (موجود في Google Fonts) لضمان ظهور الأرقام والنصوص بشكل احترافي.
+تخصيص الـ C-Rate: في الكود الحالي، افترضنا معدل تفريغ 0.5C كمعيار تحذيري آمن. إذا كنت تريد دقة أعلى، يمكنك إضافة حقل إدخال جديد في الـ HTML يسمح للمستخدم باختيار معدل تفريغ البطارية (مثلاً: 0.5C, 1.0C) وتمريره إلى المتغير assumedCRate في الجافاسكربت.
+أزرار المشاركة أو الطباعة: يمكنك مستقبلاً إضافة زر بسيط window.print() لمنطقة النتائج، ليتمكن العميل من طباعة "التوصية الهندسية" وأخذها معه كمعيار عند مناقشة عروض الشركات.
+هذا الكود جاهز للنسخ واللصق والعمل فوراً. إذا كنت تستخدم WordPress (مثل Elementor أو WPBakery)، يمكنك وضع كود HTML و JS في عنصر "HTML مخصص" (Custom HTML)، وكود CSS في "CSS مخصص" للصفحة.
+
+حاسبتان تفاعليتان إضافيتان مهمتان جداً لتعزيز الموقع:
+1. حاسبة حجم النظام الشمسي بناءً على فاتورة الكهرباء
+هذه الحاسبة تحسب القدرة المثلى للنظام (kWp) بناءً على فاتورة الكهرباء الشهرية، مع مراعاة ساعات الذروة الشمسية في كل محافظة أردنية.
+الكود الكامل (HTML + CSS + JavaScript):
+
+<div class="system-size-calculator">
+  <h3>☀️ حاسبة حجم النظام الشمسي بناءً على الفاتورة</h3>
+  <p class="calc-desc">احسب القدرة المثلى لنظامك الشمسي بناءً على استهلاكك الشهري وموقعك في الأردن.</p>
+  
+  <div class="calc-grid">
+    <div class="input-group">
+      <label for="monthlyBill">قيمة فاتورة الكهرباء الشهرية (د.أ):</label>
+      <input type="number" id="monthlyBill" value="100" min="10" step="5">
+      <small>القيمة الإجمالية للفاتورة قبل الخصومات.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="tariffRate">سعر التعرفة (فلس/kWh):</label>
+      <input type="number" id="tariffRate" value="125" min="50" max="200" step="5">
+      <small>متوسط التعرفة المنزلية: 120-130 فلس/kWh.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="province">المحافظة:</label>
+      <select id="province">
+        <option value="5.5">عمّان (5.5 PSH)</option>
+        <option value="5.3">إربد (5.3 PSH)</option>
+        <option value="5.5">الزرقاء (5.5 PSH)</option>
+        <option value="5.4">البلقاء (5.4 PSH)</option>
+        <option value="5.6">مادبا (5.6 PSH)</option>
+        <option value="5.7">الكرك (5.7 PSH)</option>
+        <option value="5.8">الطفيلة (5.8 PSH)</option>
+        <option value="6.1">معان (6.1 PSH)</option>
+        <option value="6.2">العقبة (6.2 PSH)</option>
+        <option value="5.3">جرش (5.3 PSH)</option>
+        <option value="5.2">عجلون (5.2 PSH)</option>
+        <option value="5.6">المفرق (5.6 PSH)</option>
+      </select>
+    </div>
+
+    <div class="input-group">
+      <label for="coverageRatio">نسبة التغطية المطلوبة (%):</label>
+      <input type="number" id="coverageRatio" value="90" min="50" max="100" step="5">
+      <small>يُنصح بـ 90% لتجنب تصدير فائض كبير.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="systemLosses">الفقد الكلي للنظام (%):</label>
+      <input type="number" id="systemLosses" value="20" min="10" max="30" step="1">
+      <small>يشمل: حرارة، غبار، كابلات، عاكس (20% متوسط).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="panelWatt">قدرة اللوح الشمسي (واط):</label>
+      <input type="number" id="panelWatt" value="580" min="400" max="700" step="10">
+      <small>الألواح الحديثة: 550-620 واط (N-Type TOPCon).</small>
+    </div>
+  </div>
+
+  <button id="calculateSystemBtn" class="calc-btn">احسب حجم النظام</button>
+
+  <div id="systemResults" class="results-area" style="display: none;">
+    <div class="result-card main-result">
+      <h4>الاستهلاك الشهري</h4>
+      <div class="result-value"><span id="monthlyConsumption">0</span> kWh</div>
+      <small>بناءً على الفاتورة والتعرفة المدخلة</small>
+    </div>
+
+    <div class="result-card main-result">
+      <h4>القدرة المطلوبة للنظام</h4>
+      <div class="result-value"><span id="requiredCapacity">0</span> kWp</div>
+      <small>لتغطية <span id="coveragePercent">0</span>% من الاستهلاك</small>
+    </div>
+
+    <div class="result-card recommendation">
+      <h4>عدد الألواح المطلوبة</h4>
+      <p>يحتاج النظام إلى <strong><span id="panelCount">0</span> لوح</strong> بقدرة <span id="panelWattResult">0</span> واط.</p>
+      <p>إجمالي القدرة المركبة: <strong><span id="totalCapacity">0</span> kWp</strong></p>
+    </div>
+
+    <div class="result-card success">
+      <h4>الإنتاج السنوي المتوقع</h4>
+      <p>سينتج النظام حوالي <strong><span id="annualProduction">0</span> kWh/سنة</strong></p>
+      <p>التوفير السنوي التقديري: <strong><span id="annualSaving">0</span> د.أ</strong></p>
+    </div>
+
+    <div class="result-card warning" id="roofAreaWarning">
+      <h4>⚠️ المساحة المطلوبة على السقف</h4>
+      <p>يحتاج النظام إلى مساحة تقريبية: <strong><span id="roofArea">0</span> م²</strong></p>
+      <small>تأكد من أن سطحك يتسع لهذه المساحة مع ترك هوامش للصيانة.</small>
+    </div>
+  </div>
+</div>
+
+
+كود JavaScript للحاسبة:
+document.addEventListener('DOMContentLoaded', function() {
+  const calculateSystemBtn = document.getElementById('calculateSystemBtn');
+  
+  calculateSystemBtn.addEventListener('click', function() {
+    // جلب القيم
+    const monthlyBill = parseFloat(document.getElementById('monthlyBill').value) || 0;
+    const tariffRate = (parseFloat(document.getElementById('tariffRate').value) || 125) / 1000; // تحويل من فلس إلى دينار
+    const psh = parseFloat(document.getElementById('province').value) || 5.5;
+    const coverageRatio = (parseFloat(document.getElementById('coverageRatio').value) || 90) / 100;
+    const systemLosses = (parseFloat(document.getElementById('systemLosses').value) || 20) / 100;
+    const panelWatt = parseFloat(document.getElementById('panelWatt').value) || 580;
+
+    if (monthlyBill <= 0 || tariffRate <= 0) {
+      alert('يرجى إدخال قيم صحيحة للفاتورة والتعرفة.');
+      return;
+    }
+
+    // 1. حساب الاستهلاك الشهري
+    const monthlyConsumption = monthlyBill / tariffRate;
+    
+    // 2. حساب الاستهلاك اليومي
+    const dailyConsumption = monthlyConsumption / 30;
+    
+    // 3. حساب القدرة المطلوبة (مع مراعاة نسبة التغطية والفقد)
+    const requiredCapacity = (dailyConsumption * coverageRatio) / (psh * (1 - systemLosses));
+    
+    // 4. حساب عدد الألواح
+    const panelCount = Math.ceil((requiredCapacity * 1000) / panelWatt);
+    const totalCapacity = (panelCount * panelWatt) / 1000;
+    
+    // 5. حساب الإنتاج السنوي
+    const annualProduction = totalCapacity * psh * 365 * (1 - systemLosses);
+    
+    // 6. حساب التوفير السنوي
+    const annualSaving = (annualProduction * tariffRate * coverageRatio);
+    
+    // 7. حساب المساحة المطلوبة (تقريبياً: 2.5 م² لكل كيلوواط)
+    const roofArea = totalCapacity * 2.5;
+
+    // عرض النتائج
+    document.getElementById('monthlyConsumption').textContent = monthlyConsumption.toFixed(0);
+    document.getElementById('requiredCapacity').textContent = requiredCapacity.toFixed(2);
+    document.getElementById('coveragePercent').textContent = (coverageRatio * 100).toFixed(0);
+    document.getElementById('panelCount').textContent = panelCount;
+    document.getElementById('panelWattResult').textContent = panelWatt;
+    document.getElementById('totalCapacity').textContent = totalCapacity.toFixed(2);
+    document.getElementById('annualProduction').textContent = annualProduction.toFixed(0);
+    document.getElementById('annualSaving').textContent = annualSaving.toFixed(0);
+    document.getElementById('roofArea').textContent = roofArea.toFixed(1);
+
+    // إظهار النتائج
+    document.getElementById('systemResults').style.display = 'grid';
+  });
+});
+
+2. حاسبة حساب أبعاد السلاسل (String Sizing Calculator)
+هذه الحاسبة تقنية جداً ومهمة للمهندسين، تحسب عدد الألواح المثالي في كل سلسلة بناءً على مواصفات العاكس ودرجة الحرارة.
+الكود الكامل:
+<div class="string-sizing-calculator">
+  <h3>🔌 حاسبة أبعاد السلاسل (String Sizing)</h3>
+  <p class="calc-desc">احسب عدد الألواح الأمثل في كل سلسلة بناءً على مواصفات العاكس والظروف المناخية.</p>
+  
+  <div class="calc-grid">
+    <div class="input-group">
+      <label for="vocSTC">جهد الدائرة المفتوحة للوح Voc_STC (فولت):</label>
+      <input type="number" id="vocSTC" value="49.5" min="20" max="60" step="0.1">
+      <small>من ورقة المواصفات (Datasheet) عند 25°م.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="tempCoeffVoc">معامل درجة الحرارة لـ Voc (%/°م):</label>
+      <input type="number" id="tempCoeffVoc" value="-0.25" min="-0.4" max="-0.1" step="0.01">
+      <small>عادة بين -0.25% إلى -0.30%/°م.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="minTemp">أدنى درجة حرارة متوقعة (°م):</label>
+      <input type="number" id="minTemp" value="-4" min="-20" max="10" step="1">
+      <small>عمّان: -4°م، العقبة: 5°م، المرتفعات: -8°م.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="maxInverterVoltage">أقصى جهد دخل للعاكس V_dc,max (فولت):</label>
+      <input type="number" id="maxInverterVoltage" value="1000" min="500" max="1500" step="50">
+      <small>معظم العواكس الحديثة: 1000V أو 1100V.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="minMPPTVoltage">أدنى جهد MPPT للعاكس (فولت):</label>
+      <input type="number" id="minMPPTVoltage" value="150" min="50" max="300" step="10">
+    </div>
+
+    <div class="input-group">
+      <label for="maxMPPTVoltage">أعلى جهد MPPT للعاكس (فولت):</label>
+      <input type="number" id="maxMPPTVoltage" value="850" min="300" max="1000" step="50">
+    </div>
+
+    <div class="input-group">
+      <label for="maxTemp">أعلى درجة حرارة متوقعة للخلية (°م):</label>
+      <input type="number" id="maxTemp" value="65" min="40" max="80" step="1">
+      <small>الصيف في الأردن: 60-70°م للخلية.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="vmpSTC">جهد نقطة القدرة القصوى Vmp_STC (فولت):</label>
+      <input type="number" id="vmpSTC" value="41.2" min="20" max="50" step="0.1">
+    </div>
+  </div>
+
+  <button id="calculateStringBtn" class="calc-btn">احسب أبعاد السلسلة</button>
+
+  <div id="stringResults" class="results-area" style="display: none;">
+    <div class="result-card main-result">
+      <h4>الحد الأقصى للألواح في السلسلة</h4>
+      <div class="result-value"><span id="maxPanels">0</span> لوح</div>
+      <small>بناءً على أقصى جهد شتوي (Voc_max)</small>
+    </div>
+
+    <div class="result-card main-result">
+      <h4>الحد الأدنى للألواح في السلسلة</h4>
+      <div class="result-value"><span id="minPanels">0</span> لوح</div>
+      <small>بناءً على أدنى جهد MPPT صيفاً</small>
+    </div>
+
+    <div class="result-card success">
+      <h4>✅ النطاق الآمن الموصى به</h4>
+      <p>عدد الألواح في السلسلة يجب أن يكون بين <strong><span id="safeRangeMin">0</span></strong> و <strong><span id="safeRangeMax">0</span></strong> لوح.</p>
+      <p>الجهد الشتوي المقدر: <strong><span id="winterVoltage">0</span> فولت</strong> (لـ <span id="recommendedPanels">0</span> لوح)</p>
+    </div>
+
+    <div class="result-card warning" id="voltageWarning" style="display: none;">
+      <h4>⚠️ تنبيه: تجاوز حدود الجهد</h4>
+      <p id="voltageWarningText"></p>
+    </div>
+  </div>
+</div>
+
+كود JavaScript لحاسبة السلاسل:
+document.addEventListener('DOMContentLoaded', function() {
+  const calculateStringBtn = document.getElementById('calculateStringBtn');
+  
+  calculateStringBtn.addEventListener('click', function() {
+    // جلب القيم
+    const vocSTC = parseFloat(document.getElementById('vocSTC').value) || 0;
+    const tempCoeffVoc = parseFloat(document.getElementById('tempCoeffVoc').value) || -0.25;
+    const minTemp = parseFloat(document.getElementById('minTemp').value) || 0;
+    const maxInverterVoltage = parseFloat(document.getElementById('maxInverterVoltage').value) || 1000;
+    const minMPPTVoltage = parseFloat(document.getElementById('minMPPTVoltage').value) || 150;
+    const maxMPPTVoltage = parseFloat(document.getElementById('maxMPPTVoltage').value) || 850;
+    const maxTemp = parseFloat(document.getElementById('maxTemp').value) || 65;
+    const vmpSTC = parseFloat(document.getElementById('vmpSTC').value) || 0;
+
+    if (vocSTC <= 0 || vmpSTC <= 0) {
+      alert('يرجى إدخال قيم صحيحة لـ Voc و Vmp.');
+      return;
+    }
+
+    // 1. حساب Voc عند أدنى درجة حرارة (شتاءً)
+    const vocMax = vocSTC * (1 + (tempCoeffVoc / 100) * (minTemp - 25));
+    
+    // 2. حساب Vmp عند أعلى درجة حرارة (صيفاً)
+    const vmpMin = vmpSTC * (1 + (tempCoeffVoc / 100) * (maxTemp - 25));
+    
+    // 3. حساب الحد الأقصى لعدد الألواح (بناءً على Voc_max)
+    const maxPanels = Math.floor(maxInverterVoltage / vocMax);
+    
+    // 4. حساب الحد الأدنى لعدد الألواح (بناءً على Vmp_min و minMPPT)
+    const minPanels = Math.ceil(minMPPTVoltage / vmpMin);
+    
+    // 5. تحديد النطاق الآمن (مع هامش أمان 10%)
+    const safeMaxPanels = Math.floor(maxPanels * 0.9);
+    const safeMinPanels = Math.ceil(minPanels * 1.1);
+    
+    // 6. التوصية بعدد الألواح (الوسط)
+    const recommendedPanels = Math.floor((safeMaxPanels + safeMinPanels) / 2);
+    const winterVoltage = vocMax * recommendedPanels;
+
+    // التحقق من التوافق
+    let warningText = '';
+    let showWarning = false;
+
+    if (minPanels > maxPanels) {
+      warningText = 'لا يوجد نطاق آمن! العاكس غير متوافق مع هذا اللوح في هذه الظروف المناخية.';
+      showWarning = true;
+    } else if (safeMinPanels > safeMaxPanels) {
+      warningText = 'النطاق الآمن ضيق جداً. يُنصح بمراجعة مواصفات العاكس أو اختيار لوح آخر.';
+      showWarning = true;
+    }
+
+    // عرض النتائج
+    document.getElementById('maxPanels').textContent = maxPanels;
+    document.getElementById('minPanels').textContent = minPanels;
+    document.getElementById('safeRangeMin').textContent = safeMinPanels;
+    document.getElementById('safeRangeMax').textContent = safeMaxPanels;
+    document.getElementById('recommendedPanels').textContent = recommendedPanels;
+    document.getElementById('winterVoltage').textContent = winterVoltage.toFixed(1);
+
+    if (showWarning) {
+      document.getElementById('voltageWarning').style.display = 'block';
+      document.getElementById('voltageWarningText').textContent = warningText;
+    } else {
+      document.getElementById('voltageWarning').style.display = 'none';
+    }
+
+    document.getElementById('stringResults').style.display = 'grid';
+  });
+});
+
+نصائح إضافية لتطوير الموقع:
+حفظ البيانات محلياً: استخدم localStorage في JavaScript لحفظ آخر حسابات المستخدم، ليتمكن من العودة إليها لاحقاً.
+تصدير النتائج كـ PDF: أضف زر "تحميل كـ PDF" باستخدام مكتبة مثل html2pdf.js ليتمكن المستخدم من طباعة التوصيات.
+مشاركة النتائج: أضف أزرار مشاركة على WhatsApp و Facebook لتسهيل مشاركة النتائج مع شركات التركيب.
+تحديث البيانات ديناميكياً: اجعل الحقول تتحدث تلقائياً عند تغيير القيم (بدون الحاجة للضغط على زر الحساب) باستخدام input event بدلاً من click.
+
+إليك حاسبتان تقنيتان متقدمتان ومهمتان جداً لإكمال المنظومة الهندسية للموقع:
+1. الحاسبة الاقتصادية المتقدمة (NPV, IRR, LCOE)
+هذه الحاسبة تحلل الجدوى المالية للمشروع باستخدام مؤشرات الاستثمار العالمية، مما يساعد العميل على اتخاذ قرار مبني على أرقام دقيقة.
+الكود الكامل:
+<div class="economic-calculator">
+  <h3>💰 الحاسبة الاقتصادية المتقدمة (NPV, IRR, LCOE)</h3>
+  <p class="calc-desc">حلل الجدوى المالية لمشروعك الشمسي باستخدام مؤشرات الاستثمار المعتمدة عالمياً.</p>
+  
+  <div class="calc-grid">
+    <div class="input-group">
+      <label for="systemCost">التكلفة الاستثمارية الكلية (د.أ):</label>
+      <input type="number" id="systemCost" value="5000" min="1000" step="100">
+      <small>شامل الألواح، العاكس، التركيب، والتراخيص.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="annualProduction">الإنتاج السنوي المتوقع (kWh):</label>
+      <input type="number" id="annualProduction" value="12000" min="1000" step="100">
+    </div>
+
+    <div class="input-group">
+      <label for="tariffRate">سعر الكهرباء الحالي (فلس/kWh):</label>
+      <input type="number" id="tariffRate" value="125" min="50" max="200" step="5">
+    </div>
+
+    <div class="input-group">
+      <label for="tariffEscalation">ارتفاع تعرفة الكهرباء سنوياً (%):</label>
+      <input type="number" id="tariffEscalation" value="3" min="0" max="10" step="0.5">
+      <small>المتوسط التاريخي في الأردن: 3-5%.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="exportRate">سعر تصدير الفائض (فلس/kWh):</label>
+      <input type="number" id="exportRate" value="45" min="0" max="100" step="5">
+      <small>صافي الفوترة: 45 فلس/kWh (تقديري).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="selfConsumptionRatio">نسبة الاستهلاك المباشر (%):</label>
+      <input type="number" id="selfConsumptionRatio" value="70" min="0" max="100" step="5">
+      <small>كمية الطاقة التي تستهلكها مباشرة من الألواح.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="annualMaintenance">تكلفة الصيانة السنوية (د.أ):</label>
+      <input type="number" id="annualMaintenance" value="50" min="0" step="10">
+      <small>تنظيف، فحص، قطع غيار (1-2% من التكلفة).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="discountRate">معدل الخصم Discount Rate (%):</label>
+      <input type="number" id="discountRate" value="8" min="0" max="20" step="0.5">
+      <small>تكلفة الفرصة البديلة لرأس المال.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="systemLifetime">العمر الافتراضي للنظام (سنة):</label>
+      <input type="number" id="systemLifetime" value="25" min="10" max="30" step="1">
+    </div>
+
+    <div class="input-group">
+      <label for="degradationRate">معدل تدهور الألواح سنوياً (%):</label>
+      <input type="number" id="degradationRate" value="0.5" min="0" max="2" step="0.1">
+      <small>N-Type TOPCon: 0.4-0.5%، PERC: 0.5-0.7%.</small>
+    </div>
+  </div>
+
+  <button id="calculateEconomicBtn" class="calc-btn">احسب المؤشرات الاقتصادية</button>
+
+  <div id="economicResults" class="results-area" style="display: none;">
+    <div class="result-card main-result">
+      <h4>فترة الاسترداد (Payback Period)</h4>
+      <div class="result-value"><span id="paybackPeriod">0</span> سنة</div>
+      <small>الوقت اللازم لاسترداد رأس المال المستثمر</small>
+    </div>
+
+    <div class="result-card main-result">
+      <h4>معدل العائد الداخلي (IRR)</h4>
+      <div class="result-value"><span id="irr">0</span>%</div>
+      <small>العائد السنوي الفعلي على الاستثمار</small>
+    </div>
+
+    <div class="result-card success">
+      <h4>صافي القيمة الحالية (NPV)</h4>
+      <div class="result-value"><span id="npv">0</span> د.أ</div>
+      <small>القيمة الحالية للتدفقات النقدية المستقبلية</small>
+    </div>
+
+    <div class="result-card success">
+      <h4>تكلفة الطاقة Levelized Cost (LCOE)</h4>
+      <div class="result-value"><span id="lcoe">0</span> فلس/kWh</div>
+      <small>التكلفة الفعلية لكل كيلوواط ساعي منتج</small>
+    </div>
+
+    <div class="result-card recommendation">
+      <h4>التوفير التراكمي (25 سنة)</h4>
+      <p>التوفير الصافي بعد خصم التكلفة والصيانة:</p>
+      <div class="result-value"><span id="totalSaving">0</span> د.أ</div>
+      <small>العائد على الاستثمار (ROI): <span id="roi">0</span>%</small>
+    </div>
+
+    <div class="result-card warning" id="economicWarning" style="display: none;">
+      <h4>⚠️ تنبيه اقتصادي</h4>
+      <p id="economicWarningText"></p>
+    </div>
+  </div>
+</div>
+
+كود JavaScript:
+document.addEventListener('DOMContentLoaded', function() {
+  const calculateEconomicBtn = document.getElementById('calculateEconomicBtn');
+  
+  calculateEconomicBtn.addEventListener('click', function() {
+    // جلب القيم
+    const systemCost = parseFloat(document.getElementById('systemCost').value) || 0;
+    const annualProduction = parseFloat(document.getElementById('annualProduction').value) || 0;
+    const tariffRate = (parseFloat(document.getElementById('tariffRate').value) || 125) / 1000;
+    const tariffEscalation = (parseFloat(document.getElementById('tariffEscalation').value) || 3) / 100;
+    const exportRate = (parseFloat(document.getElementById('exportRate').value) || 45) / 1000;
+    const selfConsumptionRatio = (parseFloat(document.getElementById('selfConsumptionRatio').value) || 70) / 100;
+    const annualMaintenance = parseFloat(document.getElementById('annualMaintenance').value) || 0;
+    const discountRate = (parseFloat(document.getElementById('discountRate').value) || 8) / 100;
+    const systemLifetime = parseFloat(document.getElementById('systemLifetime').value) || 25;
+    const degradationRate = (parseFloat(document.getElementById('degradationRate').value) || 0.5) / 100;
+
+    if (systemCost <= 0 || annualProduction <= 0) {
+      alert('يرجى إدخال قيم صحيحة للتكلفة والإنتاج.');
+      return;
+    }
+
+    // حساب التدفقات النقدية السنوية
+    let cumulativeCashFlow = -systemCost;
+    let paybackYear = 0;
+    let npv = -systemCost;
+    let totalSaving = 0;
+
+    for (let year = 1; year <= systemLifetime; year++) {
+      // الإنتاج الفعلي بعد التدهور
+      const actualProduction = annualProduction * Math.pow(1 - degradationRate, year - 1);
+      
+      // التوفير من الاستهلاك المباشر
+      const selfConsumption = actualProduction * selfConsumptionRatio;
+      const savingFromSelfConsumption = selfConsumption * tariffRate * Math.pow(1 + tariffEscalation, year - 1);
+      
+      // الدخل من تصدير الفائض
+      const exportedEnergy = actualProduction * (1 - selfConsumptionRatio);
+      const incomeFromExport = exportedEnergy * exportRate;
+      
+      // التدفق النقدي السنوي
+      const annualCashFlow = savingFromSelfConsumption + incomeFromExport - annualMaintenance;
+      
+      cumulativeCashFlow += annualCashFlow;
+      totalSaving += annualCashFlow;
+      
+      // حساب NPV
+      npv += annualCashFlow / Math.pow(1 + discountRate, year);
+      
+      // تحديد سنة الاسترداد
+      if (paybackYear === 0 && cumulativeCashFlow >= 0) {
+        paybackYear = year;
+      }
+    }
+
+    // حساب IRR (باستخدام طريقة التقريب)
+    let irr = 0;
+    let irrLow = 0;
+    let irrHigh = 0.5; // 50% كحد أقصى
+    let npvAtIRR = 0;
+    
+    for (let i = 0; i < 100; i++) {
+      irr = (irrLow + irrHigh) / 2;
+      npvAtIRR = -systemCost;
+      
+      for (let year = 1; year <= systemLifetime; year++) {
+        const actualProduction = annualProduction * Math.pow(1 - degradationRate, year - 1);
+        const selfConsumption = actualProduction * selfConsumptionRatio;
+        const savingFromSelfConsumption = selfConsumption * tariffRate * Math.pow(1 + tariffEscalation, year - 1);
+        const exportedEnergy = actualProduction * (1 - selfConsumptionRatio);
+        const incomeFromExport = exportedEnergy * exportRate;
+        const annualCashFlow = savingFromSelfConsumption + incomeFromExport - annualMaintenance;
+        
+        npvAtIRR += annualCashFlow / Math.pow(1 + irr, year);
+      }
+      
+      if (Math.abs(npvAtIRR) < 1) break;
+      
+      if (npvAtIRR > 0) {
+        irrLow = irr;
+      } else {
+        irrHigh = irr;
+      }
+    }
+
+    // حساب LCOE
+    let totalEnergyProduced = 0;
+    let totalCost = systemCost;
+    
+    for (let year = 1; year <= systemLifetime; year++) {
+      const actualProduction = annualProduction * Math.pow(1 - degradationRate, year - 1);
+      totalEnergyProduced += actualProduction;
+      totalCost += annualMaintenance / Math.pow(1 + discountRate, year);
+    }
+    
+    const lcoe = (totalCost / totalEnergyProduced) * 1000; // تحويل إلى فلس
+
+    // حساب ROI
+    const roi = (totalSaving / systemCost) * 100;
+
+    // عرض النتائج
+    document.getElementById('paybackPeriod').textContent = paybackYear || '> ' + systemLifetime;
+    document.getElementById('irr').textContent = (irr * 100).toFixed(1);
+    document.getElementById('npv').textContent = npv.toFixed(0);
+    document.getElementById('lcoe').textContent = lcoe.toFixed(1);
+    document.getElementById('totalSaving').textContent = totalSaving.toFixed(0);
+    document.getElementById('roi').textContent = roi.toFixed(0);
+
+    // تحذيرات
+    let warningText = '';
+    let showWarning = false;
+
+    if (paybackYear === 0) {
+      warningText = 'فترة الاسترداد تتجاوز العمر الافتراضي للنظام. المشروع غير مجدي اقتصادياً بالمدخلات الحالية.';
+      showWarning = true;
+    } else if (irr < discountRate) {
+      warningText = `معدل العائد (IRR: ${(irr * 100).toFixed(1)}%) أقل من معدل الخصم (${(discountRate * 100).toFixed(1)}%). قد يكون هناك استثمارات أفضل.`;
+      showWarning = true;
+    } else if (npv < 0) {
+      warningText = 'صافي القيمة الحالية سالب. المشروع لا يخلق قيمة مضافة مقارنة بالبديل الاستثماري.';
+      showWarning = true;
+    }
+
+    if (showWarning) {
+      document.getElementById('economicWarning').style.display = 'block';
+      document.getElementById('economicWarningText').textContent = warningText;
+    } else {
+      document.getElementById('economicWarning').style.display = 'none';
+    }
+
+    document.getElementById('economicResults').style.display = 'grid';
+  });
+});
+
+2. حاسبة حساب مقطع الكابلات (Cable Sizing Calculator)
+هذه الحاسبة تقنية جداً وحاسمة للسلامة والامتثال لمعايير JEPCO. تحسب مقطع الكابل المناسب بناءً على التيار وطول المسافة وهبوط الجهد المسموح.
+الكود الكامل:
+
+<div class="cable-sizing-calculator">
+  <h3>🔌 حاسبة مقطع الكابلات (Cable Sizing)</h3>
+  <p class="calc-desc">احسب مقطع الكابل المناسب بناءً على التيار والمسافة وهبوط الجهد المسموح.</p>
+  
+  <div class="calc-grid">
+    <div class="input-group">
+      <label for="cableType">نوع الكابل:</label>
+      <select id="cableType">
+        <option value="dc">تيار مستمر DC (XLPO)</option>
+        <option value="ac">تيار متردد AC (PVC/XLPE)</option>
+      </select>
+    </div>
+
+    <div class="input-group">
+      <label for="current">التيار المتوقع (أمبير):</label>
+      <input type="number" id="current" value="15" min="1" max="100" step="0.5">
+      <small>DC: Imp × 1.25، AC: تيار الخرج الأقصى.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="voltage">جهد النظام (فولت):</label>
+      <input type="number" id="voltage" value="600" min="12" max="1500" step="10">
+      <small>DC: جهد السلسلة، AC: 230V (1 فاز) أو 400V (3 فاز).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="cableLength">طول الكابل (متر):</label>
+      <input type="number" id="cableLength" value="20" min="1" max="200" step="1">
+      <small>المسافة من الألواح إلى العاكس أو من العاكس إلى اللوحة.</small>
+    </div>
+
+    <div class="input-group">
+      <label for="maxVoltageDrop">هبوط الجهد المسموح (%):</label>
+      <input type="number" id="maxVoltageDrop" value="1.5" min="0.5" max="5" step="0.1">
+      <small>DC: 1-2%، AC: 1-3% (حسب معايير IEC).</small>
+    </div>
+
+    <div class="input-group">
+      <label for="installationMethod">طريقة التمديد:</label>
+      <select id="installationMethod">
+        <option value="conduit">في ماسورة (Conduit)</option>
+        <option value="tray">في كيبل تراي (Cable Tray)</option>
+        <option value="direct">تمديد مباشر (Direct Burial)</option>
+      </select>
+    </div>
+
+    <div class="input-group">
+      <label for="ambientTemp">درجة الحرارة المحيطة (°م):</label>
+      <input type="number" id="ambientTemp" value="35" min="10" max="60" step="1">
+      <small>الصيف في الأردن: 35-45°م.</small>
+    </div>
+  </div>
+
+  <button id="calculateCableBtn" class="calc-btn">احسب مقطع الكابل</button>
+
+  <div id="cableResults" class="results-area" style="display: none;">
+    <div class="result-card main-result">
+      <h4>مقطع الكابل المطلوب</h4>
+      <div class="result-value"><span id="cableSize">0</span> مم²</div>
+      <small>بناءً على التيار وهبوط الجهد</small>
+    </div>
+
+    <div class="result-card success">
+      <h4>هبوط الجهد الفعلي</h4>
+      <div class="result-value"><span id="actualVoltageDrop">0</span>%</div>
+      <p>فولت: <strong><span id="voltageDropV">0</span> فولت</strong></p>
+    </div>
+
+    <div class="result-card recommendation">
+      <h4>التوصية الهندسية</h4>
+      <p>استخدم كابل بمقطع <strong><span id="recommendedSize">0</span> مم²</strong></p>
+      <p>نوع الكابل: <strong><span id="cableTypeResult">-</span></strong></p>
+      <p>سعة التيار القصوى: <strong><span id="maxCurrentCapacity">0</span> أمبير</strong></p>
+    </div>
+
+    <div class="result-card warning" id="cableWarning" style="display: none;">
+      <h4>⚠️ تنبيه هندسي</h4>
+      <p id="cableWarningText"></p>
+    </div>
+  </div>
+</div>
+
+كود JavaScript:
+document.addEventListener('DOMContentLoaded', function() {
+  const calculateCableBtn = document.getElementById('calculateCableBtn');
+  
+  calculateCableBtn.addEventListener('click', function() {
+    // جلب القيم
+    const cableType = document.getElementById('cableType').value;
+    const current = parseFloat(document.getElementById('current').value) || 0;
+    const voltage = parseFloat(document.getElementById('voltage').value) || 0;
+    const cableLength = parseFloat(document.getElementById('cableLength').value) || 0;
+    const maxVoltageDrop = (parseFloat(document.getElementById('maxVoltageDrop').value) || 1.5) / 100;
+    const installationMethod = document.getElementById('installationMethod').value;
+    const ambientTemp = parseFloat(document.getElementById('ambientTemp').value) || 35;
+
+    if (current <= 0 || voltage <= 0 || cableLength <= 0) {
+      alert('يرجى إدخال قيم صحيحة.');
+      return;
+    }
+
+    // جداول مقاطع الكابلات القياسية (مم²) وسعتها التيارية
+    const cableSizes = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240];
+    
+    // سعة التيار لكل مقطع (أمبير) - قيم تقريبية حسب IEC 60364
+    const currentCapacityDC = {
+      1.5: 17, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 101, 35: 125,
+      50: 153, 70: 196, 95: 238, 120: 276, 150: 319, 185: 363, 240: 427
+    };
+    
+    const currentCapacityAC = {
+      1.5: 15, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 66, 25: 84, 35: 104,
+      50: 125, 70: 160, 95: 194, 120: 225, 150: 260, 185: 296, 240: 346
+    };
+    
+    const currentCapacity = cableType === 'dc' ? currentCapacityDC : currentCapacityAC;
+    
+    // مقاومة الكابل (أوم/كم) - قيم تقريبية للنحاس عند 20°م
+    const resistancePerKm = {
+      1.5: 12.1, 2.5: 7.41, 4: 4.61, 6: 3.08, 10: 1.83, 16: 1.15, 25: 0.727,
+      35: 0.524, 50: 0.387, 70: 0.268, 95: 0.193, 120: 0.153, 150: 0.124,
+      185: 0.099, 240: 0.075
+    };
+
+    // معامل تصحيح درجة الحرارة
+    const tempCorrectionFactor = 1 - ((ambientTemp - 30) * 0.004); // تقريباً
+    
+    // معامل تصحيح طريقة التمديد
+    const installationFactors = {
+      conduit: 0.8,
+      tray: 0.9,
+      direct: 1.0
+    };
+    const installationFactor = installationFactors[installationMethod];
+
+    // حساب مقطع الكابل بناءً على التيار
+    let requiredSizeByCurrent = 0;
+    let maxCurrentCapacity = 0;
+    
+    for (let size of cableSizes) {
+      const adjustedCapacity = currentCapacity[size] * tempCorrectionFactor * installationFactor;
+      if (adjustedCapacity >= current) {
+        requiredSizeByCurrent = size;
+        maxCurrentCapacity = adjustedCapacity;
+        break;
+      }
+    }
+
+    // حساب مقطع الكابل بناءً على هبوط الجهد
+    let requiredSizeByVoltageDrop = 0;
+    let actualVoltageDrop = 0;
+    let voltageDropV = 0;
+    
+    for (let size of cableSizes) {
+      const resistance = (resistancePerKm[size] / 1000) * (cableLength * 2); // ×2 للذهاب والعودة
+      voltageDropV = current * resistance;
+      actualVoltageDrop = (voltageDropV / voltage) * 100;
+      
+      if (actualVoltageDrop <= maxVoltageDrop * 100) {
+        requiredSizeByVoltageDrop = size;
+        break;
+      }
+    }
+
+    // اختيار المقطع الأكبر (الأكثر أماناً)
+    const recommendedSize = Math.max(requiredSizeByCurrent, requiredSizeByVoltageDrop);
+    
+    // إعادة حساب هبوط الجهد بالمقطع المختار
+    const finalResistance = (resistancePerKm[recommendedSize] / 1000) * (cableLength * 2);
+    const finalVoltageDropV = current * finalResistance;
+    const finalVoltageDrop = (finalVoltageDropV / voltage) * 100;
+
+    // تحديد نوع الكابل
+    const cableTypeResult = cableType === 'dc' ? 'XLPO (H1Z2Z2-K) مقاوم للأشعة فوق البنفسجية' : 'PVC/XLPE معزول';
+
+    // عرض النتائج
+    document.getElementById('cableSize').textContent = recommendedSize;
+    document.getElementById('actualVoltageDrop').textContent = finalVoltageDrop.toFixed(2);
+    document.getElementById('voltageDropV').textContent = finalVoltageDropV.toFixed(2);
+    document.getElementById('recommendedSize').textContent = recommendedSize;
+    document.getElementById('cableTypeResult').textContent = cableTypeResult;
+    document.getElementById('maxCurrentCapacity').textContent = maxCurrentCapacity.toFixed(1);
+
+    // تحذيرات
+    let warningText = '';
+    let showWarning = false;
+
+    if (requiredSizeByCurrent === 0) {
+      warningText = 'التيار المطلوب أعلى من سعة أكبر مقطع كابل متاح. يرجى تقسيم الحمل أو استخدام كابلات متوازية.';
+      showWarning = true;
+    } else if (requiredSizeByVoltageDrop === 0) {
+      warningText = 'المسافة طويلة جداً ولا يمكن تحقيق هبوط الجهد المطلوب. قلل المسافة أو زد الجهد.';
+      showWarning = true;
+    } else if (finalVoltageDrop > maxVoltageDrop * 100) {
+      warningText = `هبوط الجهد (${finalVoltageDrop.toFixed(2)}%) يتجاوز الحد المسموح (${(maxVoltageDrop * 100).toFixed(1)}%).`;
+      showWarning = true;
+    }
+
+    if (showWarning) {
+      document.getElementById('cableWarning').style.display = 'block';
+      document.getElementById('cableWarningText').textContent = warningText;
+    } else {
+      document.getElementById('cableWarning').style.display = 'none';
+    }
+
+    document.getElementById('cableResults').style.display = 'grid';
+  });
+});
+
+الآن أصبح لديك 5 حاسبات تفاعلية متكاملة تغطي جميع الجوانب الهندسية والاقتصادية:
+✅ حاسبة سعة البطاريات - للتخزين
+✅ حاسبة حجم النظام - بناءً على الفاتورة
+✅ حاسبة أبعاد السلاسل - String Sizing
+✅ الحاسبة الاقتصادية - NPV, IRR, LCOE
+✅ حاسبة مقطع الكابلات - Cable Sizing
+
+
+هذه للتاكد من الحسابات وامثله للتاكد 
+بروتوكول التحقق الهندسي الشامل للحاسبات
+إليك المنهجية العلمية والخطوات العملية للتحقق من دقة جميع الحاسبات قبل نشرها على موقعك:
+أولاً: حالات اختبار معيارية (Standard Test Cases)
+1. حاسبة سعة البطاريات
+الحالة الاختبارية:
+الاستهلاك الليلي: 10 kWh
+أيام الاستقلالية: 1
+كفاءة العاكس: 95%
+عمق التفريغ: 90%
+النتيجة المتوقعة:
+10
+×
+1
+0.95
+×
+0.90
+=
+11.70
+ kWh
+0.95×0.90
+10×1
+​
+ =11.70 kWh
+كيفية التحقق:
+قارن مع حاسبة Huawei Battery Sizing Tool (متاحة على موقع Huawei الرسمي)
+قارن مع حاسبة Deye Battery Calculator
+الفرق المقبول: ±5%
+2. حاسبة حجم النظام
+الحالة الاختبارية:
+فاتورة شهرية: 100 د.أ
+تعرفة: 125 فلس/kWh
+محافظة: عمّان (5.5 PSH)
+نسبة تغطية: 90%
+فقد النظام: 20%
+لوح: 580W
+الحساب اليدوي:
+الاستهلاك الشهري = 100 / 0.125 = 800 kWh
+الاستهلاك اليومي = 800 / 30 = 26.67 kWh
+القدرة المطلوبة = (26.67 × 0.90) / (5.5 × 0.80) = 5.45 kWp
+عدد الألواح = 5450 / 580 = 9.4 → 10 ألواح
+القدرة الفعلية = 10 × 580 = 5.8 kWp
+كيفية التحقق:
+قارن مع PVGIS (المفوضية الأوروبية): https://re.jrc.ec.europa.eu/pvg_tools/
+قارن مع حاسبة SAM (System Advisor Model) من NREL
+الفرق المقبول: ±10% (بسبب اختلاف معاملات الفقد)
+3. حاسبة أبعاد السلاسل
+الحالة الاختبارية:
+Voc_STC: 49.5V
+معامل الحرارة: -0.25%/°م
+أدنى حرارة: -4°م
+أقصى جهد عاكس: 1000V
+Vmp_STC: 41.2V
+أعلى حرارة خلية: 65°م
+الحساب اليدوي:
+Voc عند -4°م = 49.5 × [1 + (-0.0025) × (-4 - 25)] = 49.5 × 1.0725 = 53.09V
+الحد الأقصى للألواح = 1000 / 53.09 = 18.8 → 18 لوح
+Vmp عند 65°م = 41.2 × [1 + (-0.0025) × (65 - 25)] = 41.2 × 0.90 = 37.08V
+الحد الأدنى للألواح = 150 / 37.08 = 4.04 → 5 ألواح
+كيفية التحقق:
+قارن مع حاسبة SMA Sunny Design
+قارن مع حاسبة Huawei FusionSolar
+قارن مع حاسبة Fronius Solar.config
+الفرق المقبول: 0% (يجب أن تكون النتيجة مطابقة تماماً)
+4. الحاسبة الاقتصادية
+الحالة الاختبارية:
+التكلفة: 5000 د.أ
+الإنتاج السنوي: 10,000 kWh
+تعرفة: 125 فلس/kWh
+ارتفاع التعرفة: 3%/سنة
+تصدير: 45 فلس/kWh
+استهلاك مباشر: 70%
+صيانة: 50 د.أ/سنة
+معدل خصم: 8%
+عمر النظام: 25 سنة
+تدهور: 0.5%/سنة
+الحساب المبسط للسنة الأولى:
+استهلاك مباشر = 10,000 × 0.70 = 7,000 kWh
+توفير = 7,000 × 0.125 = 875 د.أ
+تصدير = 10,000 × 0.30 = 3,000 kWh
+دخل التصدير = 3,000 × 0.045 = 135 د.أ
+التدفق النقدي السنة 1 = 875 + 135 - 50 = 960 د.أ
+فترة الاسترداد التقريبية:
+5000 / 960 ≈ 5.2 سنة (بدون حساب القيمة الزمنية للنقود)
+كيفية التحقق:
+قارن مع حاسبة PV*Sol
+قارن مع حاسبة Helioscope
+استخدم Excel لبناء نموذج مالي مستقل ومقارنة النتائج
+الفرق المقبول: ±15% (بسبب اختلاف افتراضات التضخم والخصم)
+5. حاسبة مقطع الكابلات
+الحالة الاختبارية:
+تيار: 20A
+جهد: 600V DC
+طول: 30 متر
+هبوط جهد مسموح: 1.5%
+تركيب في ماسورة
+حرارة محيطة: 35°م
+الحساب اليدوي:
+هبوط الجهد المسموح = 600 × 0.015 = 9V
+المقاومة القصوى المسموحة = 9 / 20 = 0.45 أوم
+المقاومة لكل متر = 0.45 / (30 × 2) = 0.0075 أوم/متر
+المقاومة لكل كم = 7.5 أوم/كم
+من الجدول: مقطع 4 مم² مقاومته 4.61 أوم/كم ← مناسب
+التحقق من سعة التيار: 4 مم² يحمل 32A (في ماسورة عند 35°م) ← مناسب
+كيفية التحقق:
+قارن مع جداول IEC 60364-5-52
+قارن مع حاسبة Prysmian Cable Sizing
+قارن مع حاسبة Nexans
+الفرق المقبول: ±1 مقطع كابل (بسبب اختلاف معاملات الأمان)
+ثانياً: أدوات مرجعية معتمدة للمقارنة
+أدوات مجانية على الإنترنت:
+PVGIS (المفوضية الأوروبية): https://re.jrc.ec.europa.eu/pvg_tools/
+للإشعاع الشمسي والإنتاج المتوقع
+NREL SAM (System Advisor Model): https://sam.nrel.gov/
+برنامج احترافي مجاني للتحليل المالي والتقني
+Global Solar Atlas: https://globalsolaratlas.info/
+للبيانات المناخية والإشعاع
+برامج احترافية (للمقارنة المتقدمة):
+PV*Sol (Valentin Software)
+Helioscope (Unbound Solar)
+PVsyst (الأكثر استخداماً عالمياً)
+ثالثاً: بروتوكول الاختبار العملي
+الخطوة 1: اختبار القيم المتطرفة (Edge Cases)
+أدخل قيماً صغيرة جداً (مثلاً: استهلاك 1 kWh)
+أدخل قيماً كبيرة جداً (مثلاً: نظام 1000 kWp)
+أدخل قيماً سالبة أو صفر
+النتيجة المتوقعة: يجب أن تظهر رسائل خطأ واضحة، وليس نتائج غير منطقية
+الخطوة 2: اختبار الاتساق (Consistency Test)
+غيّر قيمة واحدة فقط (مثلاً: زيادة الاستهلاك 10%)
+تحقق أن النتيجة تتغير بالنسبة المتوقعة
+مثال: إذا زاد الاستهلاك 10%، يجب أن تزيد سعة البطاريات 10%
+الخطوة 3: التحقق من الوحدات (Units Check)
+تأكد أن جميع المدخلات والمخرجات بوحدات واضحة
+تحقق من التحويلات (فلس → دينار، W → kW، إلخ)
+الخطوة 4: اختبار المنطق (Logic Test)
+إذا كان الإنتاج السنوي = 0، يجب أن يكون التوفير = 0
+إذا كانت التكلفة = 0، يجب أن تكون فترة الاسترداد = 0
+إذا كان عمق التفريغ = 100%، يجب أن تكون السعة المطلوبة أقل
+رابعاً: حدود الدقة والتحذيرات
+أضف هذه التحذيرات في موقعك:
+
+<div class="accuracy-notice">
+  <h4>⚠️ حدود الدقة وإخلاء المسؤولية</h4>
+  <ul>
+    <li><strong>حاسبة البطاريات:</strong> دقة ±5% - لا تغني عن دراسة ملف الحمل الفعلية</li>
+    <li><strong>حاسبة حجم النظام:</strong> دقة ±10% - تعتمد على بيانات PVGIS وقد تختلف حسب الظلال المحلية</li>
+    <li><strong>حاسبة السلاسل:</strong> دقة 100% - لكن يجب التحقق من ورقة مواصفات اللوح الفعلية</li>
+    <li><strong>الحاسبة الاقتصادية:</strong> دقة ±15% - تعتمد على افتراضات التضخم وأسعار الكهرباء المستقبلية</li>
+    <li><strong>حاسبة الكابلات:</strong> دقة ±1 مقطع - يجب التحقق من جداول المصنع الفعلي</li>
+  </ul>
+  <p><strong>تنبيه:</strong> هذه الأدوات للتقدير الأولي فقط. يجب إجراء دراسة ميدانية من مهندس معتمد قبل التنفيذ.</p>
+</div>
+
+خامساً: نموذج تقرير التحقق (Verification Report Template)
+استخدم هذا النموذج لتوثيق عملية التحقق:
+
+═══════════════════════════════════════════════
+تقرير التحقق من دقة الحاسبات
+التاريخ: [أدخل التاريخ]
+المهندس المسؤول: [الاسم]
+═══════════════════════════════════════════════
+
+1. حاسبة [الاسم]:
+   - الحالة الاختبارية: [الوصف]
+   - النتيجة المتوقعة: [القيمة]
+   - النتيجة الفعلية: [القيمة]
+   - نسبة الخطأ: [%]
+   - الحالة: ✅ مقبول / ❌ يحتاج تعديل
+
+2. مقارنة مع أداة مرجعية:
+   - الأداة المستخدمة: [الاسم]
+   - الرابط: [URL]
+   - الفرق: [%]
+
+3. ملاحظات:
+   - [أي ملاحظات حول دقة المعادلات أو المعاملات]
+
+═══════════════════════════════════════════════
+
+
+سادساً: صيغة Excel للتحقق السريع
+أنشئ ملف Excel يحتوي على:
+Sheet 1: المدخلات والمخرجات من الحاسبة
+Sheet 2: الحسابات اليدوية بنفس المعادلات
+Sheet 3: مقارنة مع أداة خارجية (PVGIS, SAM, إلخ)
+Sheet 4: حساب نسبة الخطأ
+صيغة حساب نسبة الخطأ:
+=ABS((النتيجة_الفعلية - النتيجة_المتوقعة) / النتيجة_المتوقعة) * 100
+
+لضمان دقة الحاسبات بنسبة 100%:
+✅ اختبر كل حاسبة بـ 3 حالات اختبار مختلفة
+✅ قارن النتائج مع أدوات معتمدة دولياً (PVGIS, SAM, PVsyst)
+✅ تحقق من الحسابات اليدوية بنفس المعادلات
+✅ اختبر القيم المتطرفة والقيم السالبة
+✅ أضف تحذيرات واضحة حول حدود الدقة
+✅ وثّق عملية التحقق في تقرير رسمي
+
+ء ملف Excel جاهز لاختبار جميع الحاسبات تلقائيا   مرفق ملف  
+
+بما أنني نموذج ذكاء اصطناعي نصي ولا يمكنني إرفاق ملف `.xlsx` مباشرة، سأعطيك **المخطط الهندسي الدقيق (Blueprint)** لإنشاء هذا الملف في أقل من 5 دقائق. 
+
+هذا الملف سيعمل كـ "المصدر الوحيد للحقيقة" (Source of Truth). ستدخل فيه المعطيات، وسيقوم إكسل بحساب النتيجة يدوياً بالمعادلات الرياضية، ثم تقارنها بمخرجات كود الجافاسكربت للتأكد من تطابقها بنسبة 100%.
+
+إليك خطوات بناء ملف التحقق الشامل:
+
+---
+
+### الخطوة 1: إعداد هيكل الملف ( Sheets )
+افتح ملف Excel جديد وقم بتسمية الأوراق (Sheets) في الأسفل كالتالي:
+1. `لوحة التحكم` (Dashboard)
+2. `1- حاسبة البطاريات`
+3. `2- حاسبة حجم النظام`
+4. `3- حاسبة السلاسل`
+5. `4- الحاسبة الاقتصادية`
+6. `5- حاسبة الكابلات`
+
+---
+
+### الخطوة 2: بناء ورقة "1- حاسبة البطاريات"
+في هذه الورقة، سنختبر المعادلة الأساسية.
+
+| الخلية | المحتوى (انسخ والصق) | الصيغة في إكسل (Paste in Column C) |
+| :--- | :--- | :--- |
+| **A1** | **المدخلات** | |
+| A2 | الاستهلاك الليلي (kWh) | `15` (قيمة افتراضية) |
+| A3 | أيام الاستقلالية | `1` |
+| A4 | كفاءة العاكس (كسر عشري) | `0.95` |
+| A5 | عمق التفريغ DoD (كسر عشري) | `0.90` |
+| A6 | قدرة العاكس (kW) | `5` |
+| A7 | سعة وحدة البطارية (kWh) | `5` |
+| **B1** | **الحساب اليدوي (Source of Truth)** | |
+| B2 | السعة المطلوبة (kWh) | `=(A2*A3)/(A4*A5)` |
+| B3 | عدد الوحدات الموصى به | `=ROUNDUP(B2/A7, 0)` |
+| B4 | السعة الفعلية المركبة | `=B3*A7` |
+| B5 | أقصى تفريغ آمن (بافتراض 0.5C) | `=B4*0.5` |
+| B6 | حالة تحذير الـ C-Rate | `=IF(A6>B5, "⚠️ تحذير", "✅ آمن")` |
+
+**كيفية التحقق:** قارن القيم في العمود B مع النتائج التي تظهر لك عند تشغيل كود الجافاسكربت بنفس الأرقام. يجب أن تتطابق تماماً.
+
+---
+
+### الخطوة 3: بناء ورقة "3- حاسبة السلاسل" (الأهم هندسياً)
+هذه الحاسبة لا تحتمل أي خطأ. سنستخدم معادلات درجة الحرارة الدقيقة.
+
+| الخلية | المحتوى | الصيغة في إكسل |
+| :--- | :--- | :--- |
+| **A1** | **مدخلات اللوح والعاكس** | |
+| A2 | Voc_STC (فولت) | `49.5` |
+| A3 | معامل حرارة Voc (%/°م) | `-0.25` |
+| A4 | أدنى حرارة متوقعة (°م) | `-4` |
+| A5 | أقصى جهد للعاكس (فولت) | `1000` |
+| A6 | Vmp_STC (فولت) | `41.2` |
+| A7 | أعلى حرارة للخلية (°م) | `65` |
+| A8 | أدنى جهد MPPT للعاكس | `150` |
+| **B1** | **الحسابات الهندسية** | |
+| B2 | Voc عند أدنى حرارة | `=A2 * (1 + (A3/100) * (A4 - 25))` |
+| B3 | Vmp عند أعلى حرارة | `=A6 * (1 + (A3/100) * (A7 - 25))` |
+| B4 | الحد الأقصى للألواح (سقف) | `=INT(A5 / B2)` |
+| B5 | الحد الأدنى للألواح (أرضية) | `=ROUNDUP(A8 / B3, 0)` |
+| B6 | النطاق الآمن (مع هامش 10%) | `="من " & ROUNDUP(B5*1.1, 0) & " إلى " & INT(B4*0.9)` |
+
+**كيفية التحقق:** إذا كانت B4 أقل من B5، فهذا يعني أن العاكس واللوح غير متوافقين في هذا المناخ، ويجب أن يظهر الكود نفس التحذير.
+
+---
+
+### الخطوة 4: بناء ورقة "4- الحاسبة الاقتصادية" (باستخدام دوال إكسل المدمجة)
+إكسل يتفوق هنا باستخدام دوال `NPV` و `IRR` المدمجة، وهي المعيار العالمي.
+
+1. في العمود **A**، اكتب الأرقام من `0` إلى `25` (تمثل السنوات).
+2. في العمود **B** (التدفق النقدي):
+   - الخلية `B1` (السنة 0): اكتب `-5000` (التكلفة الاستثمارية كقيمة سالبة).
+   - الخلية `B2` (السنة 1): الصيغة: `=(10000 * 0.70 * 0.125) + (10000 * 0.30 * 0.045) - 50` 
+     *(ملاحظة: استبدل الأرقام بمرجع خلايا المدخلات الخاصة بك). أضف عامل التدهور `*(1-0.005)^(A2-1)` وعامل ارتفاع التعرفة `*(1+0.03)^(A2-1)` للدقة.
+   - اسحب الصيغة من `B2` إلى `B26`.
+3. في خلية منفصلة لحساب **NPV**:
+   - الصيغة: `=NPV(0.08, B2:B26) + B1` *(معدل الخصم 8%)*
+4. في خلية منفصلة لحساب **IRR**:
+   - الصيغة: `=IRR(B1:B26)`
+5. في خلية لحساب **فترة الاسترداد**:
+   - استخدم دالة: `=MATCH(TRUE, INDEX(SUMIF(OFFSET(B1,0,0,ROW(B1:B26)-ROW(B1)+1),">=0")>0,0),0)-1` 
+   - *أو ببساطة:* راقب العمود B، السنة التي يصبح فيها المجموع التراكمي موجباً هي سنة الاسترداد.
+
+---
+
+### الخطوة 5: بناء ورقة "5- حاسبة الكابلات"
+سنستخدم جداول بحث بسيطة (VLOOKUP).
+
+1. أنشئ جدولاً صغيراً في الزاوية (مثلاً من `Z1` إلى `AA16`) يحتوي على مقاطع الكابلات ومقاومتها:
+   - `1.5` | `12.1`
+   - `2.5` | `7.41`
+   - `4` | `4.61`
+   - `6` | `3.08`
+   - `10` | `1.83`
+   - `16` | `1.15`
+2. في منطقة الحساب الرئيسية:
+   - `A2`: التيار (أمبير) = `20`
+   - `A3`: الجهد (فولت) = `600`
+   - `A4`: الطول (متر) = `30`
+   - `A5`: هبوط الجهد المسموح (%) = `1.5`
+3. صيغة البحث عن المقاومة (كمثال لمقطع 4 مم):
+   - `=VLOOKUP(4, Z1:AA16, 2, FALSE)` → ستعطي `4.61`
+4. صيغة حساب هبوط الجهد الفعلي لمقطع 4 مم:
+   - `=(A2 * (4.61/1000) * (A4 * 2)) / A3 * 100`
+   - إذا كانت النتيجة `<= A5`، فالمقطع مقبول.
+
+---
+
+### الخطوة 6: إضافة "لوحة التحكم" (Dashboard) للتحقق الآلي
+في الورقة الأولى، أنشئ جدولاً يلخص حالة جميع الحاسبات:
+
+| الحاسبة | النتيجة اليدوية (إكسل) | النتيجة البرمجية (JS) | نسبة الخطأ | الحالة |
+| :--- | :--- | :--- | :--- | :--- |
+| البطاريات | `=Sheet2!B2` | `11.70` | `=ABS((B2-C2)/C2)` | `=IF(D2<=0.05, "✅", "❌")` |
+| السلاسل (Max) | `=Sheet4!B4` | `18` | `=ABS((B3-C3)/C3)` | `=IF(D3<=0.01, "✅", "❌")` |
+| ... | ... | ... | ... | ... |
+
+*(ملاحظة: نسبة الخطأ المسموحة 5% للحسابات التقديرية، و 1% أو 0% للحسابات الفيزيائية الدقيقة مثل السلاسل).*
+
+---
+
+### 💡 حيلة احترافية في إكسل (Conditional Formatting)
+لجعل الملف ينبهك فوراً لأي خطأ:
+1. حدد عمود "نسبة الخطأ".
+2. اذهب إلى `Home` > `Conditional Formatting` > `Highlight Cells Rules` > `Greater Than`.
+3. اكتب `0.05` (أو 5%) واختر اللون الأحمر.
+4. الآن، أي حاسبة تخرج عن الدقة المسموحة ستضيء باللون الأحمر فوراً.
+
+---
+
+### كيف تستخدم هذا الملف للتحقق من الكود الذي أعطيتك إياه؟
+1. انسخ الأرقام الافتراضية التي وضعتها لك في جداول إكسل أعلاه.
+2. افتح صفحة الويب التي وضعت فيها كود الجافاسكربت.
+3. أدخل نفس الأرقام في حقول الموقع.
+4. قارن الرقم الذي يظهر في الموقع مع الرقم الذي حسبه إكسل في العمود "الحساب اليدوي".
+5. إذا كان التطابق تاماً (أو ضمن هامش 1-2% بسبب تقريب الكسور العشرية `toFixed`)، **فالكود سليم 100% وجاهز للنشر**.
+
+إذا واجهت أي صعوبة في كتابة صيغة معينة في إكسل، أخبرني باسم الورقة والخلية وسأكتب لك الصيغة الدقيقة لنسخها ولصقها مباشرة.

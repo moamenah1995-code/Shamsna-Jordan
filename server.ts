@@ -11,7 +11,7 @@ import {
   STATIC_SITE_PAGES,
   findStaticSeoPageByPath,
   normalizeSitePath,
-} from './src/data/siteSeoConfig';
+} from './src/data/siteSeoConfig.ts';
 
 dotenv.config();
 
@@ -1475,7 +1475,9 @@ async function startServer() {
                 'استخرج بدقة من صورة الفاتورة: كمية الاستهلاك الشهري بالكيلوواط ساعة (monthlyKwh) من خانة الاستهلاك/الكمية (وليس رقم العداد التراكمي)، ' +
                 'إجمالي قيمة الفاتورة بالدينار (billJod)، ' +
                 'مجموع الرسوم الإضافية غير الكهربائية إن وُجدت مثل النفايات وفلس الريف والتلفزيون والإنارة (auxiliaryFeesJod)، ' +
+                'رقم الاشتراك أو المرجع المالي للفاتورة إن ظهر (subscriptionNumber)، ' +
                 'نوع التعرفة (منزلي مدعوم residential_subsidized، منزلي غير مدعوم residential_unsubsidized، تجاري commercial، صناعي industrial، أو unknown)، ' +
+                'نوع العداد إن أمكن تمييزه من الفاتورة أو القدرة/الاشتراك (1_phase أو 3_phase أو unknown)، ' +
                 'وشركة التوزيع (JEPCO / IDECO / EDCO / unknown). ' +
                 'إذا لم تكن الفاتورة واضحة أرجع 0 للقيم غير المقروءة مع confidence=low وملاحظة عربية واضحة.',
             },
@@ -1498,10 +1500,18 @@ async function startServer() {
                 type: Type.NUMBER,
                 description: 'Sum of non-energy municipal/waste/TV/rural fees in JOD (0 if absent).',
               },
+              subscriptionNumber: {
+                type: Type.STRING,
+                description: 'Utility subscription/account number if visible, else empty string.',
+              },
               tariffSectorGuess: {
                 type: Type.STRING,
                 description:
                   'One of: residential_subsidized, residential_unsubsidized, commercial, industrial, unknown',
+              },
+              meterPhaseGuess: {
+                type: Type.STRING,
+                description: 'One of: 1_phase, 3_phase, unknown',
               },
               utilityIdGuess: {
                 type: Type.STRING,
@@ -1524,7 +1534,9 @@ async function startServer() {
               'monthlyKwh',
               'billJod',
               'auxiliaryFeesJod',
+              'subscriptionNumber',
               'tariffSectorGuess',
+              'meterPhaseGuess',
               'utilityIdGuess',
               'billingMonthAr',
               'confidence',
@@ -1539,7 +1551,9 @@ async function startServer() {
         monthlyKwh?: number;
         billJod?: number;
         auxiliaryFeesJod?: number;
+        subscriptionNumber?: string;
         tariffSectorGuess?: string;
+        meterPhaseGuess?: string;
         utilityIdGuess?: string;
         billingMonthAr?: string;
         confidence?: string;
@@ -1568,15 +1582,24 @@ async function startServer() {
         'industrial',
       ]);
       const allowedUtilities = new Set(['JEPCO', 'IDECO', 'EDCO']);
+      const subscriptionNumber = String(parsed.subscriptionNumber ?? '')
+        .replace(/[^0-9A-Za-z/-]/g, '')
+        .slice(0, 32);
+      const meterPhaseGuess =
+        parsed.meterPhaseGuess === '1_phase' || parsed.meterPhaseGuess === '3_phase'
+          ? parsed.meterPhaseGuess
+          : 'unknown';
 
       return res.json({
         ok: true,
         monthlyKwh,
         billJod,
         auxiliaryFeesJod,
+        subscriptionNumber: subscriptionNumber || null,
         tariffSectorGuess: allowedSectors.has(String(parsed.tariffSectorGuess))
           ? parsed.tariffSectorGuess
           : 'unknown',
+        meterPhaseGuess,
         utilityIdGuess: allowedUtilities.has(String(parsed.utilityIdGuess))
           ? parsed.utilityIdGuess
           : 'unknown',
@@ -1610,6 +1633,8 @@ async function startServer() {
           ? feed.items.filter((item) => item.category === categoryParam)
           : feed.items;
 
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
       return res.json({
         ...feed,
         items: filteredItems,
@@ -1682,6 +1707,26 @@ async function startServer() {
       })
       .send(txt);
   });
+
+  // Guard: unmatched /api/* routes must return JSON instead of falling through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'نقطة النهاية المطلوبة غير متوفرة.' });
+  });
+
+  app.use(
+    '/api',
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      console.error('Unhandled API error:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'حدث خطأ داخلي في الخادم.' });
+      }
+    }
+  );
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

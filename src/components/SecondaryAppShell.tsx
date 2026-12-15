@@ -56,6 +56,11 @@ const SystemInstallationGuidePage = lazy(() =>
     default: m.SystemInstallationGuidePage,
   }))
 );
+const SolarKnowledgeHubPage = lazy(() =>
+  import('./SolarKnowledgeHubPage').then((m) => ({
+    default: m.SolarKnowledgeHubPage,
+  }))
+);
 
 export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   inputMode: 'kwh',
@@ -257,14 +262,21 @@ export const SecondaryAppShell: React.FC = () => {
   const isEquipmentRoute = normalizedPathname === '/equipment';
   const isQuoteRoute = normalizedPathname === '/quote';
   const isAboutRoute = normalizedPathname === '/about' || normalizedPathname === '/contact';
+  const isPrivacyRoute =
+    normalizedPathname === '/privacy' || normalizedPathname === '/privacy-policy';
+  const isTermsRoute =
+    normalizedPathname === '/terms' || normalizedPathname === '/terms-of-service';
   const isServicesDirectoryRoute = normalizedPathname === '/services';
   const cleanSegment = normalizedPathname.replace(/^\/+|\/+$/g, '');
-  const isArticlesRoute = normalizedPathname === '/articles';
+  const isKnowledgeHubRoute =
+    normalizedPathname === '/knowledge-hub' ||
+    normalizedPathname === '/news' ||
+    normalizedPathname === '/articles';
   const activeServiceId = normalizedPathname.startsWith('/services/')
     ? findSiteServiceById(normalizedPathname.replace('/services/', '').split('/')[0])?.id ?? null
     : isEquipmentRoute
       ? 'bos-components'
-      : isArticlesRoute
+      : isKnowledgeHubRoute
         ? 'news'
         : findSiteServiceById(cleanSegment)?.id ?? null;
 
@@ -283,7 +295,9 @@ export const SecondaryAppShell: React.FC = () => {
     isSectionsRoute ||
     isInstallGuideRoute ||
     isEquipmentRoute ||
-    isArticlesRoute ||
+    isKnowledgeHubRoute ||
+    isPrivacyRoute ||
+    isTermsRoute ||
     isQuoteRoute ||
     isAboutRoute ||
     isServicesDirectoryRoute ||
@@ -638,7 +652,25 @@ export const SecondaryAppShell: React.FC = () => {
               }
             />
 
-            {SITE_SERVICES.map((svc) => (
+            <Route
+              path="/knowledge-hub"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SolarKnowledgeHubPage onBackHome={() => handleNavigateSeoPath('/')} />
+                </Suspense>
+              }
+            />
+
+            <Route
+              path="/news"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SolarKnowledgeHubPage onBackHome={() => handleNavigateSeoPath('/')} />
+                </Suspense>
+              }
+            />
+
+            {SITE_SERVICES.filter((svc) => svc.id !== 'news').map((svc) => (
               <Route
                 key={svc.id}
                 path={`/${svc.id}`}
@@ -667,6 +699,16 @@ export const SecondaryAppShell: React.FC = () => {
             <Route
               path="/articles"
               element={<Navigate to="/news" replace />}
+            />
+
+            <Route
+              path="/solar-pumping"
+              element={<Navigate to="/pumping" replace />}
+            />
+
+            <Route
+              path="/agriculture"
+              element={<Navigate to="/pumping" replace />}
             />
 
             <Route

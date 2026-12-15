@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Clock, MapPin, ShieldCheck } from 'lucide-react';
 import {
   JORDAN_GOVERNORATES,
@@ -9,8 +10,10 @@ import { PvgisGovernorateIrradianceTable } from './PvgisGovernorateIrradianceTab
 import { UtilityConstraintsComparison } from './UtilityConstraintsComparison';
 import { JordanLicensingProcedureSection } from './JordanMarketAndLicensingGuide';
 import { JordanGovernoratesClimateCharts } from './JordanGovernoratesClimateCharts';
+import { SingleLineDiagramLibrary } from './SingleLineDiagramLibrary';
+import { HybridEmrcRegulatoryTracker } from './HybridEmrcRegulatoryTracker';
 
-type DistributionTabId = 'utilities' | 'licensing' | 'governorates';
+type DistributionTabId = 'utilities' | 'licensing' | 'governorates' | 'sld' | 'hybrid';
 
 interface DistributionGuideSectionProps {
   selectedGovernorateId: string;
@@ -23,29 +26,43 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
   onSelectGovernorate,
   onNavigateSeoPath,
 }) => {
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<DistributionTabId>('utilities');
   const utilityOrder: UtilityCompanyId[] = ['JEPCO', 'IDECO', 'EDCO'];
   const selectedUtilityId = JORDAN_GOVERNORATES.find((g) => g.id === selectedGovernorateId)?.utilityId;
 
+  useEffect(() => {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    if (
+      tabParam === 'utilities' ||
+      tabParam === 'licensing' ||
+      tabParam === 'governorates' ||
+      tabParam === 'sld' ||
+      tabParam === 'hybrid'
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, [location.search]);
+
   return (
     <section id="utilities-guide" className="py-12 sm:py-14 bg-slate-50 border-t border-slate-200">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-        <div className="max-w-2xl">
+        <div className="max-w-3xl">
           <p className="text-xs font-semibold text-amber-700 mb-1.5">
-            إجراءات الربط على الشبكة الكهربائية
+            إجراءات الربط على الشبكة الكهربائية والمخططات المعتمدة
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
-            دليل شركات توزيع الكهرباء والمحافظات في الأردن
+            دليل شركات توزيع الكهرباء، المخططات الكهربائية (SLD)، وتعليمات الأنظمة الهجينة
           </h2>
           <p className="text-sm sm:text-base text-slate-600">
-            تعرّف على الشركة المسؤولة في محافظتك، خطوات الترخيص، وبيانات الإشعاع الشمسي لكل محافظة.
+            تعرّف على الشركة المسؤولة في محافظتك، خطوات الترخيص، نماذج المخططات أحادية الخط المعتمدة للفحص، وأحدث تعليمات EMRC لتصدير الأنظمة الهجينة.
           </p>
         </div>
 
-        {/* Clean 3-Tab Switcher */}
+        {/* 5-Tab Switcher */}
         <div
           role="tablist"
-          aria-label="أقسام دليل التوزيع والترخيص"
+          aria-label="أقسام دليل التوزيع والترخيص والمخططات الكهربائية"
           className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-2xl"
         >
           {(
@@ -53,6 +70,8 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
               { id: 'utilities', label: '1. شركات التوزيع وحدود الربط' },
               { id: 'licensing', label: '2. خطوات الترخيص والوثائق' },
               { id: 'governorates', label: '3. المحافظات الـ 12 والإشعاع' },
+              { id: 'sld', label: '4. المخططات أحادية الخط (SLD)' },
+              { id: 'hybrid', label: '5. تعليمات EMRC للهجين والتصدير' },
             ] as Array<{ id: DistributionTabId; label: string }>
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -63,7 +82,7 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 min-w-[180px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 min-w-[165px] px-3.5 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -221,6 +240,14 @@ export const DistributionGuideSection: React.FC<DistributionGuideSectionProps> =
               }}
             />
           </div>
+        )}
+
+        {activeTab === 'sld' && (
+          <SingleLineDiagramLibrary selectedUtilityId={selectedUtilityId} />
+        )}
+
+        {activeTab === 'hybrid' && (
+          <HybridEmrcRegulatoryTracker selectedUtilityId={selectedUtilityId} />
         )}
       </div>
     </section>

@@ -9,6 +9,7 @@ import {
   Cable,
   Calculator,
   Compass,
+  Droplets,
   FileText,
   HardHat,
   HelpCircle,
@@ -48,6 +49,7 @@ const SERVICE_ICONS: Record<
   report: FileText,
   distribution: Building2,
   news: Newspaper,
+  pumping: Droplets,
   faq: HelpCircle,
   methodology: Sigma,
 };

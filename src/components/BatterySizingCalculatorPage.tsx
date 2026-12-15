@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import {
@@ -41,6 +42,7 @@ import {
   createDefaultBatterySizingInput,
 } from '../utils/batterySizingEngine';
 import { BRAND_LOGO_SRC, BrandLogo } from './BrandLogo';
+import { SurgeLoadCalculator } from './SurgeLoadCalculator';
 
 interface BatterySizingCalculatorPageProps {
   onBackHome?: () => void;
@@ -61,11 +63,22 @@ export const BatterySizingCalculatorPage: React.FC<BatterySizingCalculatorPagePr
   onOpenQuotePage,
   initialGovernorateId,
 }) => {
+  const location = useLocation();
+  const [activeToolTab, setActiveToolTab] = useState<'battery' | 'surge'>('battery');
   const [input, setInput] = useState<BatterySizingInput>(() => {
     const def = createDefaultBatterySizingInput();
     if (initialGovernorateId) def.governorateId = initialGovernorateId;
     return def;
   });
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    if (tabParam === 'surge') {
+      setActiveToolTab('surge');
+    } else if (tabParam === 'battery') {
+      setActiveToolTab('battery');
+    }
+  }, [location.search]);
   const [activePresetId, setActivePresetId] = useState<LoadPresetId>('apartment_backup');
   const [newApplianceName, setNewApplianceName] = useState('');
   const [newApplianceWatts, setNewApplianceWatts] = useState(250);
@@ -203,24 +216,26 @@ export const BatterySizingCalculatorPage: React.FC<BatterySizingCalculatorPagePr
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleExportPdf()}
-              disabled={isExportingPdf}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 disabled:opacity-65 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-            >
-              {isExportingPdf ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>جاري التصدير...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>تصدير دراسة البطاريات PDF</span>
-                </>
-              )}
-            </button>
+            {activeToolTab === 'battery' && (
+              <button
+                type="button"
+                onClick={() => void handleExportPdf()}
+                disabled={isExportingPdf}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 disabled:opacity-65 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {isExportingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    <span>جاري التصدير...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4" aria-hidden="true" />
+                    <span>تصدير دراسة البطاريات PDF</span>
+                  </>
+                )}
+              </button>
+            )}
 
             {onOpenProCalculator && (
               <button
@@ -246,14 +261,50 @@ export const BatterySizingCalculatorPage: React.FC<BatterySizingCalculatorPagePr
           </div>
         </div>
 
-        {exportError && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl px-4 py-3">
-            {exportError}
-          </div>
-        )}
+        {/* 2-Tool Switcher: Battery Sizing vs Surge Load Calculator */}
+        <div
+          role="tablist"
+          aria-label="أدوات التخزين وأحمال بدء التشغيل"
+          className="flex flex-wrap items-center gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeToolTab === 'battery'}
+            onClick={() => setActiveToolTab('battery')}
+            className={`flex-1 min-w-[220px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              activeToolTab === 'battery'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            1. تحجيم بطاريات الليثيوم ومحاكاة 24 ساعة
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeToolTab === 'surge'}
+            onClick={() => setActiveToolTab('surge')}
+            className={`flex-1 min-w-[220px] px-4 py-2.5 text-xs sm:text-sm font-extrabold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              activeToolTab === 'surge'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            2. حاسبة أحمال بدء التشغيل (Surge) للمضخات والمكيفات والمولدات
+          </button>
+        </div>
 
-        {/* Quick Scenario Presets Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {activeToolTab === 'battery' ? (
+          <>
+            {exportError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl px-4 py-3">
+                {exportError}
+              </div>
+            )}
+
+            {/* Quick Scenario Presets Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {BATTERY_LOAD_PRESETS.map((preset) => {
             const active = activePresetId === preset.id;
             return (
@@ -810,6 +861,18 @@ export const BatterySizingCalculatorPage: React.FC<BatterySizingCalculatorPagePr
                   </div>
                 </div>
               </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-[11px] sm:text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="text-slate-900">معادلة التحجيم القياسية (LiFePO4):</strong>{' '}
+                  <code dir="ltr" className="font-mono-num bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-800">
+                    Required kWh = (Nightly kWh × Autonomy) / (Eff × DoD)
+                  </code>
+                </div>
+                <div className="font-mono-num text-slate-600">
+                  مقارنة معدل التفريغ: 0.5C (Huawei LUNA: 2.5 kW/5kWh) مقابل 1.0C (Deye/Pylontech)
+                </div>
+              </div>
             </div>
 
             {/* 24-Hour SoC% & PV/Load Balance Recharts Simulation */}
@@ -991,6 +1054,10 @@ export const BatterySizingCalculatorPage: React.FC<BatterySizingCalculatorPagePr
             </div>
           </div>
         </div>
+          </>
+        ) : (
+          <SurgeLoadCalculator />
+        )}
       </div>
 
       {/* Offscreen Fixed 794px A4 Capture Stage for Battery PDF Export */}

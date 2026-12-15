@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BarChart3,
@@ -78,6 +77,10 @@ type HubSectionView = 'both' | 'articles' | 'news';
 export interface SolarKnowledgeHubSectionProps {
   initialPart?: HubSectionView;
   showDedicatedPageLink?: boolean;
+  selectedCategoryTrigger?: {
+    category: 'all' | KnowledgeHubCategory;
+    nonce: number;
+  } | null;
 }
 
 function inferNewsHubCategory(item: SolarNewsItem): KnowledgeHubCategory {
@@ -723,6 +726,7 @@ const HybridInverterEfficiencyChart: React.FC<{
 export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> = ({
   initialPart = 'both',
   showDedicatedPageLink = false,
+  selectedCategoryTrigger = null,
 }) => {
   const [activePart, setActivePart] = useState<HubSectionView>(initialPart);
   const [activeHubCategory, setActiveHubCategory] = useState<'all' | KnowledgeHubCategory>('all');
@@ -730,40 +734,65 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
   // Part 1: Engineering News Posts + Live Solar News (Jordan + World)
   const [activeNewsTopic, setActiveNewsTopic] = useState<'all' | EngineeringNewsTopicId>('all');
   const [activeNewsTag, setActiveNewsTag] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedCategoryTrigger) return;
+    setActiveHubCategory(selectedCategoryTrigger.category);
+    setActiveNewsTopic('all');
+    setActiveNewsTag(null);
+  }, [selectedCategoryTrigger]);
   const [feed, setFeed] = useState<SolarNewsFeedResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [newsUnavailable, setNewsUnavailable] = useState<boolean>(false);
   const [cooldownNotice, setCooldownNotice] = useState<string | null>(null);
   const lastUpdatedAtIsoRef = useRef<string | null>(null);
+  const feedRef = useRef<SolarNewsFeedResponse | null>(null);
+
+  useEffect(() => {
+    feedRef.current = feed;
+  }, [feed]);
 
   // Part 2: Scientific Articles & Full Reader
   const [articleQuery, setArticleQuery] = useState<string>('');
   const [openArticleId, setOpenArticleId] = useState<string | null>(null);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
 
-  const loadNews = useCallback(async (forceRefresh = false) => {
+  const loadNews = useCallback(async (forceRefresh = false, retryAttempt = 0) => {
     if (forceRefresh) {
       setIsRefreshing(true);
       setCooldownNotice(null);
-    } else {
+    } else if (retryAttempt === 0) {
       setIsLoading(true);
     }
-    setErrorMsg(null);
-    setErrorCode(null);
+    setNewsUnavailable(false);
 
     try {
       const url = forceRefresh ? '/api/solar-news?refresh=1' : '/api/solar-news';
-      const res = await fetch(url);
-      const data = (await res.json()) as SolarNewsFeedResponse & {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      const rawText = await res.text();
+      const trimmed = rawText.trimStart();
+
+      if (
+        !contentType.includes('application/json') ||
+        trimmed.startsWith('<') ||
+        trimmed.length === 0
+      ) {
+        throw new Error('NON_JSON_RESPONSE');
+      }
+
+      const data = JSON.parse(rawText) as SolarNewsFeedResponse & {
         error?: string;
         code?: string;
       };
 
-      if (!res.ok) {
-        setErrorCode(data?.code ?? (res.status === 429 ? 'RESOURCE_EXHAUSTED' : null));
-        throw new Error(data?.error || 'تعذّر تحميل أخبار الطاقة الشمسية حالياً.');
+      if (!res.ok || !Array.isArray(data?.items)) {
+        throw new Error(data?.code || 'INVALID_NEWS_PAYLOAD');
       }
 
       if (
@@ -777,18 +806,38 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
 
       lastUpdatedAtIsoRef.current = data.updatedAtIso;
       setFeed(data);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'تعذّر الاتصال بخدمة التحديث اليومي للأخبار.';
-      setErrorMsg(message);
+      setNewsUnavailable(false);
+    } catch {
+      if (!forceRefresh && retryAttempt === 0) {
+        window.setTimeout(() => {
+          void loadNews(false, 1);
+        }, 1200);
+        return;
+      }
+
+      if (feedRef.current) {
+        if (forceRefresh) {
+          setCooldownNotice('تعذّر تحديث الرصد الآلي حالياً، تم الإبقاء على أحدث نسخة متوفرة.');
+        }
+        setNewsUnavailable(false);
+      } else {
+        setNewsUnavailable(true);
+      }
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (forceRefresh || retryAttempt > 0 || feedRef.current) {
+        setIsLoading(false);
+      } else {
+        // Keep skeleton briefly only while retry runs; once retry finishes, stop loading
+        setIsLoading((prev) => (retryAttempt >= 1 ? false : prev));
+      }
+      if (forceRefresh) {
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadNews(false);
+    void loadNews(false, 0);
   }, [loadNews]);
 
   useEffect(() => {
@@ -1415,7 +1464,8 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
               )}
             </div>
 
-            {/* Live Grounded Monitoring Sub-feed */}
+            {/* Live Grounded Monitoring Sub-feed (auto-hidden cleanly if API unavailable without cached feed) */}
+            {(!newsUnavailable || Boolean(feed)) && (
             <div className="pt-2 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-6">
                 <div className="space-y-0.5">
@@ -1435,9 +1485,12 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
             )}
 
             {isLoading && !feed && (
-              <div className="space-y-5" aria-busy="true" aria-label="جاري تحميل أحدث أخبار الطاقة الشمسية">
+              <div className="space-y-5" aria-busy="true" aria-label="جاري التحميل...">
                 <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3">
-                  <div className="h-4 w-40 bg-slate-200 rounded" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                    <Clock className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                    <span>جاري التحميل...</span>
+                  </div>
                   <div className="h-6 w-3/4 bg-slate-200 rounded" />
                   <div className="h-4 w-full bg-slate-100 rounded" />
                 </div>
@@ -1454,40 +1507,6 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {errorMsg && !feed && (
-              <div
-                className={`bg-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border ${
-                  errorCode === 'RESOURCE_EXHAUSTED' || errorCode === 'GEMINI_NOT_CONFIGURED'
-                    ? 'border-amber-200 bg-amber-50/35'
-                    : 'border-rose-200'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  {errorCode === 'RESOURCE_EXHAUSTED' || errorCode === 'GEMINI_NOT_CONFIGURED' ? (
-                    <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
-                  )}
-                  <div className="space-y-1">
-                    <h4 className="font-display text-base font-bold text-slate-900">
-                      {errorCode === 'RESOURCE_EXHAUSTED'
-                        ? 'جاري تجهيز التحديث اليومي للأخبار'
-                        : 'تعذّر تحميل النشرة اليومية مؤقتاً'}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{errorMsg}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void loadNews(true)}
-                  disabled={isRefreshing}
-                  className="min-h-[44px] px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
-                >
-                  {isRefreshing ? 'جاري الفحص...' : 'إعادة المحاولة الآن'}
-                </button>
               </div>
             )}
 
@@ -1711,6 +1730,7 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
               </div>
             )}
             </div>
+            )}
           </div>
         )}
 

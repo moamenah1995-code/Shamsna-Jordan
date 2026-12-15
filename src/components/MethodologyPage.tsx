@@ -39,6 +39,8 @@ import { JordanGovernoratesClimateCharts } from './JordanGovernoratesClimateChar
 import { HomeownerMarketGuideSection } from './HomeownerMarketGuideSection';
 import { AccordionCard } from './AccordionCard';
 import { EngineeringAuditReportView } from './EngineeringAuditReportView';
+import { CableSizingCalculator } from './CableSizingCalculator';
+import { VerificationProtocolLab } from './VerificationProtocolLab';
 
 type ReferenceTabId =
   | 'equations'
@@ -736,6 +738,12 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               dustLossPct={result.engineeringAssumptions.dustLossPct}
               performanceRatio={result.performanceRatio}
             />
+            <CableSizingCalculator
+              defaultCurrentA={Math.max(10, Math.round((result.electricalDesign?.pvIscA ?? 13.5) * 10) / 10)}
+              defaultLengthM={25}
+              defaultVoltageV={600}
+              defaultSystemType="dc"
+            />
           </div>
         )}
 
@@ -763,8 +771,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         )}
 
-        {/* TAB 5: Executable Engineering Validation & Audit Report */}
-        {activeTab === 'audit' && <EngineeringAuditReportView />}
+        {/* TAB 5: Executable Engineering Validation, Excel Source-of-Truth & Audit Report */}
+        {activeTab === 'audit' && (
+          <div className="space-y-6">
+            <VerificationProtocolLab />
+            <EngineeringAuditReportView />
+          </div>
+        )}
 
         {/* VISITOR TAB 1: Pricing & Financial Feasibility */}
         {activeTab === 'clients' && (
