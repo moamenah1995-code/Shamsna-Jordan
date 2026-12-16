@@ -517,25 +517,25 @@ export function calculateStandaloneSolarFeasibility(
   const backupAutonomyHours =
     batteryUsableKwh > 0 ? Number((batteryUsableKwh / basicCriticalLoadKw).toFixed(1)) : 0;
 
-  // Pricing per kWp linked to annual solar market price index
+  // Pricing per kWp linked to annual solar market price index (calibrated 2026 Jordan turnkey On-Grid rates)
   const marketPriceIndex = getActiveSolarMarketIndex();
-  let rawRateMinPerKwp = 420;
-  let rawRateMaxPerKwp = 500;
+  let rawRateMinPerKwp = 350;
+  let rawRateMaxPerKwp = 415;
   if (input.sector === 'industrial') {
-    rawRateMinPerKwp = 340;
-    rawRateMaxPerKwp = 390;
+    rawRateMinPerKwp = 325;
+    rawRateMaxPerKwp = 380;
   } else if (systemSizeKwp < 3) {
-    rawRateMinPerKwp = 780;
-    rawRateMaxPerKwp = 920;
+    rawRateMinPerKwp = 555;
+    rawRateMaxPerKwp = 635;
   } else if (systemSizeKwp <= 5) {
-    rawRateMinPerKwp = 650;
-    rawRateMaxPerKwp = 750;
+    rawRateMinPerKwp = 485;
+    rawRateMaxPerKwp = 555;
   } else if (systemSizeKwp <= 12) {
-    rawRateMinPerKwp = 570;
-    rawRateMaxPerKwp = 650;
+    rawRateMinPerKwp = 415;
+    rawRateMaxPerKwp = 475;
   } else {
-    rawRateMinPerKwp = 480;
-    rawRateMaxPerKwp = 570;
+    rawRateMinPerKwp = 350;
+    rawRateMaxPerKwp = 415;
   }
   const baseRateMinPerKwp = Math.round(rawRateMinPerKwp * marketPriceIndex.systemKwpIndexFactor);
   const baseRateMaxPerKwp = Math.round(rawRateMaxPerKwp * marketPriceIndex.systemKwpIndexFactor);

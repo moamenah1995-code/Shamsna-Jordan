@@ -29,6 +29,11 @@ export interface BatteryPrice {
   voltage: 'LV' | 'HV';
 }
 
+export interface TurnkeyBenchmarkRange {
+  min: number;
+  max: number;
+}
+
 export interface PriceData {
   last_updated: string;
   version: string;
@@ -44,6 +49,12 @@ export interface PriceData {
     cables_protection_per_kw: number;
     year12_inverter_reserve_per_kw: number;
   };
+  turnkey_benchmarks_jod_per_wp?: {
+    small_lt_3kw: TurnkeyBenchmarkRange;
+    residential_3_10kw: TurnkeyBenchmarkRange;
+    commercial_gt_10kw: TurnkeyBenchmarkRange;
+    hybrid_with_battery: TurnkeyBenchmarkRange;
+  };
   financial_assumptions: {
     export_tariff_fils: number;
     annual_tariff_increase_pct: number;
@@ -53,6 +64,7 @@ export interface PriceData {
   };
   tariff_brackets: {
     residential: TariffBracket[];
+    residential_unsubsidized?: TariffBracket[];
     commercial: TariffBracket[];
     industrial: TariffBracket[];
   };

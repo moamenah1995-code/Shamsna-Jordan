@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -9,14 +9,92 @@ import {
   FileText,
   HardHat,
   Home,
+  MapPin,
   MessageCircle,
   PhoneCall,
+  RefreshCw,
   SlidersHorizontal,
   Sun,
   Wrench,
 } from 'lucide-react';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { formatJordanPriceDateAr, usePrices } from '../lib/hooks/usePrices';
+import { calculateSolarFeasibility, formatJod, formatNumber, type SectorType } from '../utils/calculatorEngine';
 import { BrandLogo } from './BrandLogo';
+
+type HomeMarketScenarioId = 'res_high' | 'res_mid' | 'res_unsubsidized' | 'commercial_mid';
+type HomeEquipmentTierId = 'standard_tier1' | 'euro_elevated' | 'hybrid_lifepo4';
+
+interface HomeMarketScenarioPreset {
+  id: HomeMarketScenarioId;
+  shortLabelAr: string;
+  tariffNoteAr: string;
+  sector: SectorType;
+  monthlyKwh: number;
+  daytimePct: number;
+  phase: '1_phase' | '3_phase';
+}
+
+const HOME_MARKET_SCENARIOS: HomeMarketScenarioPreset[] = [
+  {
+    id: 'res_high',
+    shortLabelAr: 'منزلي شريحة عليا (850 kWh)',
+    tariffNoteAr: 'مدعوم شريحة 200 فلس',
+    sector: 'residential_subsidized',
+    monthlyKwh: 850,
+    daytimePct: 25,
+    phase: '1_phase',
+  },
+  {
+    id: 'res_mid',
+    shortLabelAr: 'منزلي متوسط (450 kWh)',
+    tariffNoteAr: 'مدعوم 50–100 فلس',
+    sector: 'residential_subsidized',
+    monthlyKwh: 450,
+    daytimePct: 25,
+    phase: '1_phase',
+  },
+  {
+    id: 'res_unsubsidized',
+    shortLabelAr: 'غير مدعوم (850 kWh)',
+    tariffNoteAr: 'تعرفة 120 فلس/kWh',
+    sector: 'residential_unsubsidized',
+    monthlyKwh: 850,
+    daytimePct: 30,
+    phase: '1_phase',
+  },
+  {
+    id: 'commercial_mid',
+    shortLabelAr: 'تجاري (3,000 kWh)',
+    tariffNoteAr: 'تعرفة 120–152 فلس · 3 فاز',
+    sector: 'commercial',
+    monthlyKwh: 3000,
+    daytimePct: 65,
+    phase: '3_phase',
+  },
+];
+
+const HOME_EQUIPMENT_TIERS: Array<{
+  id: HomeEquipmentTierId;
+  labelAr: string;
+  detailAr: string;
+}> = [
+  {
+    id: 'standard_tier1',
+    labelAr: 'On-Grid قياسي (Tier-1 + خرسانة)',
+    detailAr: 'ألواح N-Type + عاكس صيني معتمد (Huawei/Sungrow)',
+  },
+  {
+    id: 'euro_elevated',
+    labelAr: 'مواصفات أوروبية / مظلة مرتفعة',
+    detailAr: 'عاكس أوروبي (Fronius/SMA) + هيكل مظلة مجلفن',
+  },
+  {
+    id: 'hybrid_lifepo4',
+    labelAr: 'هجين + بطارية LiFePO4 مناسبة للحمل',
+    detailAr: 'عاكس Hybrid + بطارية ليثيوم (5–15 kWh حسب حجم الاستهلاك) للانقطاعات والمساء',
+  },
+];
 
 interface HomeOverviewPageProps {
   onStartCalculator: () => void;
@@ -41,6 +119,70 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
 }) => {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [activeTrack, setActiveTrack] = useState<AudienceTrack>('visitor');
+  const [marketScenarioId, setMarketScenarioId] = useState<HomeMarketScenarioId>('res_high');
+  const [equipmentTierId, setEquipmentTierId] = useState<HomeEquipmentTierId>('standard_tier1');
+  const { data: livePrices, versionTick: pricesVersionTick, isLoading: pricesLoading, refresh: refreshPrices } = usePrices();
+
+  const quickMarketEval = useMemo(() => {
+    const scenario =
+      HOME_MARKET_SCENARIOS.find((s) => s.id === marketScenarioId) ?? HOME_MARKET_SCENARIOS[0];
+    const isHybrid = equipmentTierId === 'hybrid_lifepo4';
+    const isEuroElevated = equipmentTierId === 'euro_elevated';
+
+    const baseRes = calculateSolarFeasibility({
+      inputMode: 'kwh',
+      monthlyBillJod: 0,
+      monthlyKwh: scenario.monthlyKwh,
+      governorateId: 'amman',
+      sector: scenario.sector,
+      mountingType: isEuroElevated ? 'elevated' : 'rooftop',
+      panelWattage: 610,
+      billingScheme: 'net_billing',
+      selfConsumptionRatioPct: isHybrid ? undefined : scenario.daytimePct,
+      coverageTargetPct: 100,
+      systemArchitecture: isHybrid ? 'hybrid' : 'on_grid',
+      batteryKwh: undefined,
+      contractualPhase: scenario.phase,
+      inverterBrandId: isEuroElevated ? 'sma_sunny' : isHybrid ? 'deye_hybrid' : 'huawei_fusionsolar',
+    });
+
+    // European inverter brand (SMA/Fronius) adds ~38–48 JOD/kW hardware differential above baseline
+    const euroHardwarePremiumJod = isEuroElevated ? Math.round(baseRes.inverterCapacityKw * 45) : 0;
+    const costMin = baseRes.estimatedCostMinJod + euroHardwarePremiumJod;
+    const costMax = baseRes.estimatedCostMaxJod + euroHardwarePremiumJod;
+    const costAvg = baseRes.estimatedCostAvgJod + euroHardwarePremiumJod;
+
+    const minWp = Number((costMin / (baseRes.systemSizeKwp * 1000)).toFixed(2));
+    const maxWp = Number((costMax / (baseRes.systemSizeKwp * 1000)).toFixed(2));
+
+    // Recompute payback cleanly if European inverter premium was added
+    const annualNetY1 = Math.max(1, baseRes.annualSavingsJod - baseRes.annualOmCostJod);
+    const simplePayback =
+      baseRes.paybackYears !== null
+        ? isEuroElevated
+          ? Number((baseRes.paybackYears + euroHardwarePremiumJod / annualNetY1).toFixed(1))
+          : baseRes.paybackYears
+        : null;
+    const discPayback =
+      baseRes.discountedPaybackYears !== null
+        ? isEuroElevated
+          ? Number((baseRes.discountedPaybackYears + (euroHardwarePremiumJod / annualNetY1) * 1.15).toFixed(1))
+          : baseRes.discountedPaybackYears
+        : null;
+
+    return {
+      scenario,
+      res: baseRes,
+      costMin,
+      costMax,
+      costAvg,
+      minWp,
+      maxWp,
+      simplePayback,
+      discPayback,
+      tierInfo: HOME_EQUIPMENT_TIERS.find((t) => t.id === equipmentTierId) ?? HOME_EQUIPMENT_TIERS[0],
+    };
+  }, [marketScenarioId, equipmentTierId, livePrices, pricesVersionTick]);
 
   const openService = (id: SiteServiceId, query?: string) => {
     if (onOpenServiceSection) {
@@ -370,6 +512,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     <span className="font-bold text-slate-900 px-1 py-2">روابط سريعة لأصحاب المنازل:</span>
                     <button
                       type="button"
+                      onClick={() => openService('site-map')}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-800 bg-white border border-amber-200 hover:border-amber-400 transition-colors cursor-pointer"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                      <span>خرائط جوجل: تحديد المنزل والسطح والاتجاهات</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openService('distribution')}
                       className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
@@ -500,6 +650,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     <span className="font-bold text-slate-900 px-1 py-2">أدوات التحليل المتقدمة:</span>
                     <button
                       type="button"
+                      onClick={() => openService('site-map', 'track=engineer')}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-slate-900 bg-white border border-slate-300 hover:border-amber-500 hover:text-amber-900 transition-colors cursor-pointer"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                      <span>خرائط جوجل للمواقع والأسطح والاتجاهات</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openService('calculator', 'mode=engineer')}
                       className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-800 hover:text-slate-950 hover:bg-white transition-colors cursor-pointer"
                     >
@@ -537,48 +695,150 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
           {/* 3. Track-Aligned Snapshot + Direct Engineering Consultation */}
           <div className="pt-8 border-t border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {activeTrack === 'visitor' ? (
-              <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="lg:col-span-7 bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-amber-800">مؤشر السوق الأردني السريع</div>
-                    <h3 className="font-display text-lg font-extrabold text-slate-900 mt-0.5">
-                      متوسط الأسعار وفترة الاسترداد للمنازل (On-Grid)
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-amber-800">
+                      <span>مؤشر السوق الأردني الرسمي ({livePrices.index_code})</span>
+                      <span className="text-slate-400" aria-hidden="true">·</span>
+                      <span className="text-slate-600 font-semibold">
+                        {formatJordanPriceDateAr(livePrices.last_updated)}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">
+                      التكلفة وفترة الاسترداد وفق ظروف النظام ونوع القطع
                     </h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenMethodology('clients')}
-                    className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold text-amber-800 hover:text-slate-950 hover:bg-white underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    دليل الأسعار والجودة المبسط ←
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void refreshPrices()}
+                      disabled={pricesLoading}
+                      title="تحديث أسعار السوق"
+                      className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-slate-400 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${pricesLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                      <span>تحديث</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenMethodology('clients')}
+                      className="inline-flex items-center min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-800 hover:text-slate-950 hover:bg-white underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      دليل الأسعار ←
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {/* Condition Selectors: EMRC Tariff Bracket + Equipment/Architecture */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="اختر شريحة الاستهلاك والقطاع">
+                    {HOME_MARKET_SCENARIOS.map((sc) => {
+                      const active = sc.id === marketScenarioId;
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setMarketScenarioId(sc.id)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                          }`}
+                        >
+                          {sc.shortLabelAr}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="اختر نوع القطع ومواصفات التركيب">
+                    {HOME_EQUIPMENT_TIERS.map((tier) => {
+                      const active = tier.id === equipmentTierId;
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => setEquipmentTierId(tier.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-amber-400 text-slate-950 border-amber-500 font-extrabold'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400'
+                          }`}
+                        >
+                          {tier.labelAr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Engine-Computed Conditional KPIs */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-xs text-slate-600">التسعير المتدرج (&lt;3 إلى &gt;10kW)</div>
-                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-amber-800 mt-0.5">
-                      0.55–0.90 JOD/Wp
+                    <div className="text-[11px] text-slate-600">سعر التركيب الكامل</div>
+                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                      {formatJod(quickMarketEval.costMin)}–{formatJod(quickMarketEval.costMax)} د.أ
+                    </div>
+                    <div dir="ltr" className="font-mono-num text-[11px] font-bold text-amber-800 mt-0.5">
+                      {quickMarketEval.minWp}–{quickMarketEval.maxWp} JOD/Wp
                     </div>
                   </div>
+
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-xs text-slate-600">منزلي قياسي (3–10 kW)</div>
-                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5">
-                      0.65–0.75 JOD/Wp
+                    <div className="text-[11px] text-slate-600">فترة الاسترداد المشروطة</div>
+                    <div className="font-mono-num text-sm font-extrabold text-emerald-700 mt-0.5 tabular-nums">
+                      {quickMarketEval.simplePayback !== null
+                        ? quickMarketEval.discPayback !== null && quickMarketEval.discPayback > quickMarketEval.simplePayback
+                          ? `${formatNumber(quickMarketEval.simplePayback, 1)}–${formatNumber(quickMarketEval.discPayback, 1)} سنة`
+                          : quickMarketEval.discPayback === null
+                            ? `${formatNumber(quickMarketEval.simplePayback, 1)} سنة (مخصوم > 25)`
+                            : `${formatNumber(quickMarketEval.simplePayback, 1)} سنة`
+                        : '> 25 سنة'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {quickMarketEval.scenario.tariffNoteAr}
                     </div>
                   </div>
+
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-xs text-slate-600">استرداد ديناميكي</div>
-                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
-                      4 – 7 سنوات*
+                    <div className="text-[11px] text-slate-600">التوفير السنوي المتوقع</div>
+                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                      {formatJod(quickMarketEval.res.annualSavingsJod)} د.أ/سنة
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      نهاري {quickMarketEval.res.selfConsumptionRatioPct}% · {quickMarketEval.res.billingScheme === 'net_billing' ? 'صافي فوترة' : 'صافي قياس'}
                     </div>
                   </div>
+
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
-                    <div className="text-xs text-slate-600">عمر الألواح</div>
-                    <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
-                      25+ سنة
+                    <div className="text-[11px] text-slate-600">مواصفات النظام</div>
+                    <div dir="ltr" className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                      {formatNumber(quickMarketEval.res.systemSizeKwp, 1)} kWp ({quickMarketEval.res.panelCount}×610W)
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {quickMarketEval.res.batteryKwh > 0
+                        ? `عاكس ${quickMarketEval.res.inverterCapacityKw} kW + بطارية ${quickMarketEval.res.batteryKwh} kWh`
+                        : `لوح ${livePrices.prices_jod.panel_per_wp} د.أ/Wp · عاكس ${quickMarketEval.res.inverterCapacityKw} kW`}
                     </div>
                   </div>
+                </div>
+
+                {/* Transparent Assumptions Line + Direct Custom Calc Link */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/80 text-[11px] text-slate-600">
+                  <p className="leading-relaxed">
+                    <strong className="text-slate-800">شروط الحسبة:</strong> عمّان (PR {Math.round(quickMarketEval.res.performanceRatio * 100)}%)،
+                    تصدير EMRC ({quickMarketEval.res.exportTariffJodPerKwh * 1000} فلس/kWh)، صيانة {formatJod(quickMarketEval.res.annualOmCostJod)} د.أ/سنة واستبدال العاكس سنة 12؛{' '}
+                    <span className="text-slate-800 font-semibold">{quickMarketEval.tierInfo.detailAr}</span>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onStartCalculator}
+                    className="inline-flex items-center gap-1 font-extrabold text-amber-800 hover:text-slate-950 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>احسب على فاتورتك بدقة</span>
+                    <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
             ) : (
@@ -621,7 +881,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   <div className="bg-white border border-slate-200 rounded-xl p-3">
                     <div className="text-xs text-slate-600">مخرجات الدراسة</div>
                     <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-0.5">
-                      BOQ + 7 ص A4
+                      BOQ + 8 ص A4
                     </div>
                   </div>
                 </div>

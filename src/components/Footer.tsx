@@ -316,6 +316,20 @@ export const Footer: React.FC<FooterProps> = ({
                   احسب نظامك
                 </Link>
                 <Link
+                  to="/site-map"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('site-map');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  خرائط جوجل (الموقع والسطح)
+                </Link>
+                <Link
                   to="/equipment"
                   onClick={(e) => {
                     if (onNavigateServiceSection) {
@@ -413,6 +427,20 @@ export const Footer: React.FC<FooterProps> = ({
                   className="text-slate-300 hover:text-amber-400 transition-colors"
                 >
                   نظام المهندس الشمسي
+                </Link>
+                <Link
+                  to="/site-map?track=engineer"
+                  onClick={(e) => {
+                    if (onNavigateServiceSection) {
+                      e.preventDefault();
+                      onNavigateServiceSection('site-map', 'track=engineer');
+                    } else {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  خرائط جوجل للمواقع والأسطح
                 </Link>
                 <Link
                   to="/pro-calculator"

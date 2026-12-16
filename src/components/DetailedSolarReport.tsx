@@ -22,6 +22,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { SiteWatermark } from './SiteWatermark';
 import {
   MountingType,
   SECTOR_OPTIONS,
@@ -284,8 +285,8 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
   const renderPages = (forCaptureStage: boolean) => {
     const pageClass = forCaptureStage
-      ? 'report-capture-page bg-white p-9 min-h-[1122px] w-[794px] flex flex-col justify-between border-b border-slate-200'
-      : 'report-page bg-white border border-slate-300 rounded-xl shadow-sm p-5 sm:p-10 min-h-[275mm] flex flex-col justify-between';
+      ? 'report-capture-page relative overflow-hidden bg-white p-9 min-h-[1122px] w-[794px] flex flex-col justify-between border-b border-slate-200'
+      : 'report-page relative overflow-hidden bg-white border border-slate-300 rounded-xl shadow-sm p-5 sm:p-10 min-h-[275mm] flex flex-col justify-between';
 
     const gridCols2 = forCaptureStage ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2';
     const gridCols3 = forCaptureStage ? 'grid-cols-3' : 'grid-cols-1 sm:grid-cols-3';
@@ -296,6 +297,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
       <>
         {/* ================= PAGE 1: الغلاف والملخص التنفيذي ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             {/* Masthead */}
             <div className="flex items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
@@ -500,6 +502,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 2: تحليل الاستهلاك الكهربائي والتعرفة الأردنية ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             <div className="pb-4 border-b border-slate-200 mb-5 flex items-center justify-between">
               <div>
@@ -665,6 +668,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 3: التصميم الهندسي المقترح ومعايير الموقع ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             <div className="pb-4 border-b border-slate-200 mb-5 flex items-center justify-between">
               <div>
@@ -848,6 +852,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 4: تحليل الظلال ثلاثي الأبعاد ومسار الشمس الفصلي ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <ShadingAnalysisReportSection
             mode="embedded_page"
             governorateNameAr={result.governorate.nameAr}
@@ -866,6 +871,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 5: محاكاة الإنتاجية الشهرية (12 شهراً) ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             <div className="pb-4 border-b border-slate-200 mb-5 flex items-center justify-between">
               <div>
@@ -968,6 +974,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 6: التدفق النقدي التفصيلي لـ 25 عاماً ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             <div className="pb-4 border-b border-slate-200 mb-4 flex items-center justify-between">
               <div>
@@ -1108,6 +1115,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 7: تحليل الحساسية والأثر البيئي ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             <div className="pb-4 border-b border-slate-200 mb-6 flex items-center justify-between">
               <div>
@@ -1218,6 +1226,7 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
 
         {/* ================= PAGE 8: دليل الربط مع شركة التوزيع وخطة التنفيذ ================= */}
         <article className={pageClass}>
+          <SiteWatermark variant="report" />
           <div>
             <div className="pb-4 border-b border-slate-200 mb-6 flex items-center justify-between">
               <div>

@@ -1,8 +1,8 @@
 {
-  "last_updated": "2026-12-15T12:00:00Z",
-  "version": "2026.12.1",
+  "last_updated": "2026-12-16T09:00:00Z",
+  "version": "2026.12.2",
   "index_code": "JO-PV-IDX-2026",
-  "label_ar": "مؤشر السوق الأردني المحدّث للأسعار (ديسمبر 2026)",
+  "label_ar": "مؤشر السوق الأردني الرسمي للأسعار (ديسمبر 2026)",
   "prices_jod": {
     "panel_per_wp": 0.115,
     "inverter_per_kw": 85,
@@ -13,9 +13,15 @@
     "cables_protection_per_kw": 35,
     "year12_inverter_reserve_per_kw": 115
   },
+  "turnkey_benchmarks_jod_per_wp": {
+    "small_lt_3kw": { "min": 0.56, "max": 0.65 },
+    "residential_3_10kw": { "min": 0.43, "max": 0.55 },
+    "commercial_gt_10kw": { "min": 0.34, "max": 0.42 },
+    "hybrid_with_battery": { "min": 0.72, "max": 1.05 }
+  },
   "financial_assumptions": {
     "export_tariff_fils": 45,
-    "annual_tariff_increase_pct": 4.0,
+    "annual_tariff_increase_pct": 2.0,
     "panel_degradation_rate_pct": 0.5,
     "discount_rate_pct": 6.0,
     "system_lifetime_years": 25
@@ -26,9 +32,13 @@
       { "range_kwh": "301-600", "rate_fils": 100 },
       { "range_kwh": "601+", "rate_fils": 200 }
     ],
+    "residential_unsubsidized": [
+      { "range_kwh": "1-1000", "rate_fils": 120 },
+      { "range_kwh": "1001+", "rate_fils": 150 }
+    ],
     "commercial": [
       { "range_kwh": "1-2000", "rate_fils": 120 },
-      { "range_kwh": "2001+", "rate_fils": 175 }
+      { "range_kwh": "2001+", "rate_fils": 152 }
     ],
     "industrial": [
       { "range_kwh": "all", "rate_fils": 95 }

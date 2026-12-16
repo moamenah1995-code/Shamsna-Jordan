@@ -99,10 +99,11 @@ export const EngineeringEquationsBreakdown: React.FC<EngineeringEquationsProps> 
     totalCostJod > 0
       ? Number((((annualSavingsJod - annualOmCostJod) / totalCostJod) * 100).toFixed(1))
       : 0;
-  const calculatedPayback: number | null =
+  const year1SimplePayback: number | null =
     annualSavingsJod > annualOmCostJod
       ? Number((totalCostJod / Math.max(1, annualSavingsJod - annualOmCostJod)).toFixed(1))
-      : paybackYears;
+      : null;
+  const calculatedPayback: number | null = paybackYears ?? year1SimplePayback;
   const paybackLabelAr =
     calculatedPayback !== null ? `${formatNumber(calculatedPayback, 1)} سنة` : 'تتجاوز 25 سنة';
   const effectivePoaAnnual = specificYieldPoaKwhPerKwp ?? Math.round(psh * 365 * 1.11);

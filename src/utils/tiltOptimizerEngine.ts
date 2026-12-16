@@ -60,6 +60,7 @@ export interface TiltOptimizerAnalysis {
   systemPr: number;
   customBaselineTiltDeg: number;
   optimalFixedAnnualTiltDeg: number;
+  pvgisCalibratedAnnualTiltDeg: number;
   twoSeasonTilts: {
     summerAprToSepDeg: number;
     winterOctToMarDeg: number;
@@ -313,10 +314,15 @@ export function analyzeGovernorateTiltAngles(params: {
   systemPr?: number;
   customBaselineTiltDeg?: number;
   albedo?: number;
+  latitudeDegOverride?: number;
 }): TiltOptimizerAnalysis {
   const governorate =
     JORDAN_GOVERNORATES.find((g) => g.id === params.governorateId) ?? JORDAN_GOVERNORATES[0];
-  const latDeg = Number(governorate.lat.toFixed(3));
+  const rawLat =
+    typeof params.latitudeDegOverride === 'number' && Number.isFinite(params.latitudeDegOverride)
+      ? Math.max(28.5, Math.min(34.0, params.latitudeDegOverride))
+      : governorate.lat;
+  const latDeg = Number(rawLat.toFixed(3));
   const systemPr = Math.max(0.6, Math.min(0.9, params.systemPr ?? 0.79));
   const albedo = Math.max(0.1, Math.min(0.45, params.albedo ?? 0.2));
   const customBaselineTiltDeg = Math.max(
@@ -579,6 +585,11 @@ export function analyzeGovernorateTiltAngles(params: {
       ? `تنبيه هندسي للتظليل المتبادل (Inter-Row Shading): رفع الزاوية شتاءً إلى ${winterMaxTilt}° يزيد المسافة المطلوبة بين الصفوف من ${pitchAtFixed} م إلى ${pitchAtWinter} م لتجنب تظليل الصف الأمامي على الخلفي في 21 ديسمبر؛ لذا يُنصح بالتعديل الموسمي في الأنظمة ذات الصف الواحد أو الأرضية المفتوحة.`
       : null;
 
+  const pvgisCalibratedAnnualTiltDeg = Math.max(
+    26,
+    Math.min(33, Math.round(Math.abs(latDeg) * 1.25 - 9.8))
+  );
+
   return {
     governorate,
     latitudeDeg: latDeg,
@@ -586,6 +597,7 @@ export function analyzeGovernorateTiltAngles(params: {
     systemPr,
     customBaselineTiltDeg,
     optimalFixedAnnualTiltDeg,
+    pvgisCalibratedAnnualTiltDeg,
     twoSeasonTilts: {
       summerAprToSepDeg,
       winterOctToMarDeg,

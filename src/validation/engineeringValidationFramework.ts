@@ -24,6 +24,18 @@ import {
   createDefaultBatterySizingInput,
 } from '../utils/batterySizingEngine';
 import { analyzeGovernorateTiltAngles } from '../utils/tiltOptimizerEngine';
+import {
+  analyzePolygonRoofGeometry,
+  estimateRoofSolarCapacity,
+} from '../utils/roofGeometryMeasure';
+import {
+  buildAnonymizedCompanyRfqText,
+  buildQuoteSpecsSnapshot,
+  buildThreeCompanyOffersMessage,
+  formatQuoteRequestMessage,
+  normalizeJordanPhoneToWhatsapp,
+} from '../utils/quoteMessages';
+import type { QuoteRequestRecord } from '../types/quotes';
 import { calculateIecCableSizing } from '../utils/cableSizingEngine';
 import {
   calculate25YearProjection,
@@ -2110,6 +2122,178 @@ export function runEngineeringValidationSuite(): EngineeringValidationSummary {
     tolerancePct: 0,
     status: priceEnginePass ? 'PASS' : 'FAIL',
     detailsAr: 'التحقق من دقة تفصيل بنود التكلفة الاستثمارية من بيانات الأسعار المنفصلة واستجابة المؤشر لتحديث الأسعار الحي.',
+  });
+
+  // 25. Geodesic Roof Area Measurement, Azimuth Bearing & Coordinate Tilt Calibration
+  // Construct a ~20m (East-West) x ~10m (North-South) rectangle centered in Amman (~31.9539°N, 35.9106°E)
+  const dLat10m = 10 / 110887;
+  const dLng20m = 20 / (111320 * Math.cos((31.9539 * Math.PI) / 180));
+  const testRoofRect = [
+    { lat: 31.9539, lng: 35.9106 },
+    { lat: 31.9539, lng: 35.9106 + dLng20m },
+    { lat: 31.9539 - dLat10m, lng: 35.9106 + dLng20m },
+    { lat: 31.9539 - dLat10m, lng: 35.9106 },
+  ];
+  const roofGeom = analyzePolygonRoofGeometry(testRoofRect);
+  const roofCap = estimateRoofSolarCapacity({
+    grossAreaM2: roofGeom.grossAreaM2,
+    usableRatio: 0.85,
+    panelWattage: 610,
+    tiltDeg: 30,
+    latitudeDeg: 31.9539,
+  });
+  const aqabaTilt = analyzeGovernorateTiltAngles({
+    governorateId: 'aqaba',
+    latitudeDegOverride: 29.5321,
+  });
+  const ammanTilt = analyzeGovernorateTiltAngles({
+    governorateId: 'amman',
+    latitudeDegOverride: 31.9539,
+  });
+  const irbidTilt = analyzeGovernorateTiltAngles({
+    governorateId: 'irbid',
+    latitudeDegOverride: 32.5568,
+  });
+
+  const roofMeasureAreaDiff = relDiffPct(200, roofGeom.grossAreaM2);
+  const roofAndTiltPass =
+    roofMeasureAreaDiff <= 0.5 &&
+    Math.abs(roofGeom.suggestedAzimuthDeg - 180) <= 1 &&
+    roofCap.netUsableAreaM2 > 165 &&
+    roofCap.maxPanelsCount >= 35 &&
+    roofCap.rowPitchM > 2.3 &&
+    aqabaTilt.pvgisCalibratedAnnualTiltDeg === 27 &&
+    ammanTilt.pvgisCalibratedAnnualTiltDeg === 30 &&
+    irbidTilt.pvgisCalibratedAnnualTiltDeg === 31 &&
+    ammanTilt.twoSeasonTilts.winterOctToMarDeg > ammanTilt.pvgisCalibratedAnnualTiltDeg &&
+    ammanTilt.pvgisCalibratedAnnualTiltDeg > ammanTilt.twoSeasonTilts.summerAprToSepDeg;
+
+  cases.push({
+    id: 'roof-geodesic-measure-and-gov-tilt',
+    category: 'orientation',
+    equationNameAr: 'القياس الجيوديسي لمساحة السطح وحساب زوايا الميل الدقيقة للمحافظات',
+    equationNameEn: 'Geodesic Roof Polygon Area, Edge Azimuth & Jordan Tilt Calibration',
+    codeLocation: 'roofGeometryMeasure.ts + tiltOptimizerEngine.ts',
+    formula: 'Area_WGS84(20m×10m) ≈ 200 m²; Azimuth_perp(EastWall)=180°; PVGIS Tilt(27°/30°/31°)',
+    units: 'm² · ° · kWp',
+    inputsSummary: '20m×10m Amman roof polygon (85% usable, 610W) + Aqaba/Amman/Irbid coordinate tilt',
+    expectedDisplay: 'Area ≈ 200m², Azimuth = 180°, Tilts=27°/30°/31°, Winter > Annual > Summer',
+    actualDisplay: `Area=${roofGeom.grossAreaM2}m² (${roofCap.maxPanelsCount} panels/${roofCap.maxCapacityKwp}kWp), Az=${roofGeom.suggestedAzimuthDeg}°, Tilts(Aq/Am/Ir)=${aqabaTilt.pvgisCalibratedAnnualTiltDeg}°/${ammanTilt.pvgisCalibratedAnnualTiltDeg}°/${irbidTilt.pvgisCalibratedAnnualTiltDeg}°`,
+    relativeDiffPct: roofMeasureAreaDiff,
+    tolerancePct: 0.5,
+    status: roofAndTiltPass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من دقة حساب المساحة الجيوديسية واستخراج اتجاه الألواح العمودي وزوايا الميل الموسمية للمحافظات الأردنية.',
+  });
+
+  // 26. Quote Request Spec Snapshot, WhatsApp Normalization & 3-Company Offers Formatter
+  const normWaPhone = normalizeJordanPhoneToWhatsapp('079-123-4567');
+  const normWaIntl = normalizeJordanPhoneToWhatsapp('+962 77 079 5947');
+  const quoteSampleInput = makeDefaultCalculatorInput({
+    governorateId: 'amman',
+    monthlyKwh: 950,
+    systemArchitecture: 'hybrid',
+    batteryKwh: 10,
+    availableRoofAreaM2: 140,
+    siteLocation: {
+      lat: 31.9539,
+      lng: 35.9106,
+      addressAr: 'عمّان - الدوار السابع',
+      source: 'map_click',
+    },
+  });
+  const quoteCalcRes = calculateSolarFeasibility(quoteSampleInput);
+  const quoteSnap = buildQuoteSpecsSnapshot(quoteCalcRes, 'rooftop', quoteSampleInput);
+  const ownerReqMsg = formatQuoteRequestMessage({
+    referenceCode: 'SHM-2026-1001',
+    fullName: 'أحمد الزعبي',
+    phone: '0791234567',
+    customerEmail: 'client@example.com',
+    preferredChannel: 'whatsapp',
+    governorateNameAr: 'عمّان',
+    utilityId: 'JEPCO',
+    municipalityAr: 'أمانة عمّان الكبرى',
+    roofType: 'سطح خرساني مستوٍ',
+    notes: 'نظام هجين مع بطاريات',
+    specs: quoteSnap,
+  });
+  const mockLeadRecord: QuoteRequestRecord = {
+    id: 'test-lead-1',
+    referenceCode: 'SHM-2026-1001',
+    createdAt: '2026-12-16T12:00:00.000Z',
+    updatedAt: '2026-12-16T12:00:00.000Z',
+    status: 'pricing',
+    sourcePage: 'quote_page',
+    fullName: 'أحمد الزعبي',
+    phone: '0791234567',
+    normalizedWhatsappPhone: normWaPhone,
+    customerEmail: 'client@example.com',
+    preferredChannel: 'whatsapp',
+    governorateId: 'amman',
+    governorateNameAr: 'عمّان',
+    utilityId: 'JEPCO',
+    municipalityAr: 'أمانة عمّان الكبرى',
+    roofType: 'سطح خرساني مستوٍ',
+    notes: 'نظام هجين مع بطاريات',
+    specs: quoteSnap,
+    offers: [
+      {
+        companyName: 'شركة النور للطاقة',
+        equipmentSummary: 'Longi 610W + Deye 8kW',
+        totalPriceJod: 4200,
+        warrantySummary: '10 سنوات عاكس / 25 لوح',
+        executionDays: '5 أيام',
+        notes: 'شامل التراخيص',
+      },
+      {
+        companyName: 'شركة آفاق الشمس',
+        equipmentSummary: 'Jinko 610W + Huawei',
+        totalPriceJod: 4450,
+        warrantySummary: '10 سنوات شامل',
+        executionDays: '4 أيام',
+        notes: '',
+      },
+      {
+        companyName: 'شركة الأردن الخضراء',
+        equipmentSummary: 'JA Solar + Growatt',
+        totalPriceJod: 3980,
+        warrantySummary: '5 سنوات عاكس',
+        executionDays: '7 أيام',
+        notes: '',
+      },
+    ],
+    engineerInternalNotes: '',
+    offersSentAt: null,
+  };
+  const anonymizedRfq = buildAnonymizedCompanyRfqText(mockLeadRecord);
+  const offersReplyMsg = buildThreeCompanyOffersMessage(mockLeadRecord);
+  const quotePipelinePass =
+    normWaPhone === '962791234567' &&
+    normWaIntl === '962770795947' &&
+    quoteSnap.siteLocation?.googleMapsUrl.includes('31.953900,35.910600') === true &&
+    quoteSnap.batteryCapacityKwh > 0 &&
+    ownerReqMsg.includes('SHM-2026-1001') &&
+    ownerReqMsg.includes(`${quoteSnap.systemSizeKwp} kWp`) &&
+    !anonymizedRfq.includes('0791234567') &&
+    !anonymizedRfq.includes('أحمد الزعبي') &&
+    offersReplyMsg.includes('شركة النور للطاقة') &&
+    offersReplyMsg.includes('4,200') &&
+    offersReplyMsg.includes('شركة الأردن الخضراء');
+
+  cases.push({
+    id: 'quote-pipeline-specs-and-offers',
+    category: 'financial',
+    equationNameAr: 'تجهيز مواصفات طلب العرض وتنسيق رسائل واتساب وعروض 3 شركات',
+    equationNameEn: 'Quote Specs Snapshot, Jordan Phone Normalization & 3-Company Offers Formatter',
+    codeLocation: 'quoteMessages.ts -> buildQuoteSpecsSnapshot / buildThreeCompanyOffersMessage',
+    formula: '079XXXXXXX -> 96279XXXXXXX; Anonymized RFQ omits client PII; 3 offers compiled cleanly',
+    units: 'kWp · JOD · WA',
+    inputsSummary: 'Amman 950 kWh Hybrid (10kWh Battery + Map Coords) -> 3 Companies Offers',
+    expectedDisplay: '962791234567, Map URL attached, RFQ hides client phone, 3 offers rendered',
+    actualDisplay: `WA=${normWaPhone}, Bat=${quoteSnap.batteryCapacityKwh}kWh, AnonRFQ_Clean=${!anonymizedRfq.includes('0791234567')}, Offers=3`,
+    relativeDiffPct: quotePipelinePass ? 0 : 100,
+    tolerancePct: 0,
+    status: quotePipelinePass ? 'PASS' : 'FAIL',
+    detailsAr: 'التحقق من تحويل أرقام الهواتف الأردنية لصيغة واتساب، وإرفاق كامل المواصفات الهندسية، وإخفاء هاتف العميل في طلب التسعير الموجه للشركات، وتجميع عروض 3 شركات للعميل.',
   });
 
   // =========================================================================

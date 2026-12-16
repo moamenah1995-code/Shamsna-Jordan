@@ -270,7 +270,7 @@ export const ENGINEERING_NEWS_POSTS: EngineeringNewsPost[] = [
     publishedDate: '2026-12-08',
     publishedLabelAr: 'ديسمبر 2026',
     readMinutes: 3,
-    keyMetric: '≥ 0.60 JOD/Wp حد أمان سكني',
+    keyMetric: '≥ 0.39 JOD/Wp حد أمان سكني (3–10 kWp)',
     featuredImage: {
       src: '/assets/images/article-hybrid-inverter.jpg',
       altAr:
@@ -303,7 +303,7 @@ export const ENGINEERING_NEWS_POSTS: EngineeringNewsPost[] = [
       {
         labelAr: 'تكاليف التركيب',
         detailAr:
-          'تؤكد "شمسنا الأردن" أن أي عرض سعر يقل عن 0.60 JOD/Wp للمشاريع السكنية يجب أن يخضع لمراجعة هندسية دقيقة، حيث قد يتم فيه الاستغناء عن عناصر حماية إلزامية أو استخدام هياكل غير مطابقة للمواصفات.',
+          'تؤكد "شمسنا الأردن" أن متوسط أسعار التركيب القياسي للأنظمة السكنية (3–10 kWp) يستقر بين 0.43 و0.55 JOD/Wp (ويرتفع إلى 0.56–0.65 JOD/Wp للأنظمة الصغيرة أقل من 3 kWp)، وأن أي عرض سعر يقل عن 0.39 JOD/Wp للمشاريع السكنية يجب أن يخضع لمراجعة هندسية دقيقة لاحتمال الاستغناء عن عناصر حماية إلزامية أو استخدام هياكل وألواح غير مطابقة للمواصفات.',
       },
     ],
     jordanImpactTitleAr: 'رؤية هندسية: كيف يؤثر هذا على مشاريعنا في الأردن؟',

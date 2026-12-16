@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   APILoadingStatus,
   APIProvider,
@@ -13,6 +13,8 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import {
+  AlertTriangle,
+  Check,
   CheckCircle2,
   Compass,
   Crosshair,
@@ -20,12 +22,16 @@ import {
   Layers,
   MapPin,
   Maximize2,
+  Pentagon,
+  Plus,
   RotateCcw,
+  Ruler,
   Search,
   ShieldCheck,
   Sun,
   SunMedium,
-  AlertTriangle,
+  Trash2,
+  Undo2,
 } from 'lucide-react';
 import { JORDAN_GOVERNORATES } from '../data/jordanSolarData';
 import {
@@ -37,6 +43,20 @@ import {
   formatNumber,
 } from '../utils/calculatorEngine';
 import { resolveClimateStressByCoordinates } from '../utils/jordanGeoCsfResolver';
+import { describeAzimuthDirectionAr } from '../utils/engineeringAssumptions';
+import { analyzeGovernorateTiltAngles } from '../utils/tiltOptimizerEngine';
+import {
+  LatLngPoint,
+  MeasuredRoofZone,
+  analyzePolygonRoofGeometry,
+  computeGeodesicPolygonAreaM2,
+  estimateRoofSolarCapacity,
+} from '../utils/roofGeometryMeasure';
+import {
+  MeasuredBearingResult,
+  RoofAreaMeasureLayer,
+  RoofMapInteractionMode,
+} from './RoofAreaMeasureLayer';
 
 const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
 
@@ -146,6 +166,7 @@ const BuildingPolygonOverlay: React.FC<{
 function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
   const placesLib = useMapsLibrary('places');
   const tokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const lastFetchedKeyRef = useRef<string>('');
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
 
@@ -156,6 +177,7 @@ function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
       setSuggestions([]);
       return;
     }
+    if (lastFetchedKeyRef.current === trimmed) return;
 
     const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
     if (!tokenRef.current) {
@@ -173,6 +195,7 @@ function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
           language: 'ar',
         });
         if (!cancelled) {
+          lastFetchedKeyRef.current = trimmed;
           setSuggestions(res.suggestions ?? []);
         }
       } catch (err: unknown) {
@@ -180,7 +203,10 @@ function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
         if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
         }
-        if (!cancelled) setSuggestions([]);
+        if (!cancelled) {
+          lastFetchedKeyRef.current = trimmed;
+          setSuggestions([]);
+        }
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -194,6 +220,7 @@ function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
 
   const resetSession = useCallback(() => {
     tokenRef.current = null;
+    lastFetchedKeyRef.current = '';
     setSuggestions([]);
   }, []);
 
@@ -233,6 +260,17 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   const [locationError, setLocationError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<SolarAnalyzeResponse | null>(null);
   const [mapZoom, setMapZoom] = useState<number>(input.siteLocation ? 19 : 13);
+
+  // Interactive rooftop survey & area measurement state
+  const [surveyMode, setSurveyMode] = useState<RoofMapInteractionMode>('pin');
+  const [measuredZones, setMeasuredZones] = useState<MeasuredRoofZone[]>([]);
+  const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
+  const [draftPath, setDraftPath] = useState<LatLngPoint[]>([]);
+  const [usableAreaRatio, setUsableAreaRatio] = useState<0.75 | 0.85 | 1.0>(0.85);
+  const [bearingMeasurement, setBearingMeasurement] = useState<MeasuredBearingResult | null>(
+    null
+  );
+  const [areaAppliedNotice, setAreaAppliedNotice] = useState(false);
 
   const { placesLib, suggestions, searching, resetSession } = useJordanPlaceAutocomplete(
     searchQuery,
@@ -418,6 +456,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   };
 
   const handleMapClick = (ev: MapMouseEvent) => {
+    if (surveyMode !== 'pin') return;
     const latLng = ev.detail.latLng;
     if (!latLng) return;
     onGrantConsent();
@@ -443,6 +482,11 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     setInfoOpen(false);
     setLocationError(null);
     setSearchQuery('');
+    setMeasuredZones([]);
+    setActiveZoneId(null);
+    setDraftPath([]);
+    setBearingMeasurement(null);
+    setSurveyMode('pin');
     onRevokeConsent();
     onChangeInput({
       siteLocation: null,
@@ -453,16 +497,184 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     });
   };
 
+  const handleSwitchGovernorateOnMap = (govId: string) => {
+    const target = JORDAN_GOVERNORATES.find((g) => g.id === govId);
+    if (!target) return;
+    const nextPos = { lat: target.lat, lng: target.lng };
+    setAnalysis(null);
+    setInfoOpen(false);
+    setLocationError(null);
+    setMeasuredZones([]);
+    setActiveZoneId(null);
+    setDraftPath([]);
+    setBearingMeasurement(null);
+    setSurveyMode('pin');
+    setPinPos(nextPos);
+    setMapZoom(14);
+    if (map) {
+      map.panTo(nextPos);
+      map.setZoom(14);
+    }
+    onChangeInput({
+      governorateId: target.id,
+      siteLocation: null,
+      tiltDeg: target.optimalTiltDeg,
+    });
+  };
+
+  const handleCompletePolygon = useCallback(
+    (path: LatLngPoint[]) => {
+      if (path.length < 3) return;
+      const geom = analyzePolygonRoofGeometry(path);
+      const nextIdx = measuredZones.length + 1;
+      const newZone: MeasuredRoofZone = {
+        id: `roof-zone-${Date.now()}`,
+        labelAr: `مقطع السطح ${nextIdx}`,
+        path: [...path],
+        grossAreaM2: geom.grossAreaM2,
+        perimeterM: geom.perimeterM,
+        longestEdgeM: geom.longestEdgeM,
+        suggestedAzimuthDeg: geom.suggestedAzimuthDeg,
+        wallBearingDeg: geom.wallBearingDeg,
+      };
+      const updatedZones = [...measuredZones, newZone];
+      setMeasuredZones(updatedZones);
+      setActiveZoneId(newZone.id);
+      setDraftPath([]);
+      setSurveyMode('pin');
+      setAreaAppliedNotice(false);
+
+      const totalGross = updatedZones.reduce((sum, z) => sum + z.grossAreaM2, 0);
+      const cap = estimateRoofSolarCapacity({
+        grossAreaM2: totalGross,
+        usableRatio: usableAreaRatio,
+        panelWattage: input.panelWattage ?? 610,
+        tiltDeg: input.tiltDeg ?? govCenter.optimalTiltDeg,
+        latitudeDeg: pinPos.lat,
+      });
+      if (cap.netUsableAreaM2 >= 8) {
+        onChangeInput({ availableRoofAreaM2: Math.round(cap.netUsableAreaM2) });
+      }
+    },
+    [
+      govCenter.optimalTiltDeg,
+      input.panelWattage,
+      input.tiltDeg,
+      measuredZones,
+      onChangeInput,
+      pinPos.lat,
+      usableAreaRatio,
+    ]
+  );
+
+  const handleUpdateZonePath = useCallback(
+    (zoneId: string, nextPath: LatLngPoint[]) => {
+      const geom = analyzePolygonRoofGeometry(nextPath);
+      setMeasuredZones((prev) => {
+        const updated = prev.map((z) =>
+          z.id === zoneId
+            ? {
+                ...z,
+                path: nextPath,
+                grossAreaM2: geom.grossAreaM2,
+                perimeterM: geom.perimeterM,
+                longestEdgeM: geom.longestEdgeM,
+                suggestedAzimuthDeg: geom.suggestedAzimuthDeg,
+                wallBearingDeg: geom.wallBearingDeg,
+              }
+            : z
+        );
+        const totalGross = updated.reduce((sum, z) => sum + z.grossAreaM2, 0);
+        const cap = estimateRoofSolarCapacity({
+          grossAreaM2: totalGross,
+          usableRatio: usableAreaRatio,
+          panelWattage: input.panelWattage ?? 610,
+          tiltDeg: input.tiltDeg ?? govCenter.optimalTiltDeg,
+          latitudeDeg: pinPos.lat,
+        });
+        if (cap.netUsableAreaM2 >= 8) {
+          onChangeInput({ availableRoofAreaM2: Math.round(cap.netUsableAreaM2) });
+        }
+        return updated;
+      });
+    },
+    [
+      govCenter.optimalTiltDeg,
+      input.panelWattage,
+      input.tiltDeg,
+      onChangeInput,
+      pinPos.lat,
+      usableAreaRatio,
+    ]
+  );
+
+  const handleDeleteZone = (zoneId: string) => {
+    setMeasuredZones((prev) => {
+      const remaining = prev.filter((z) => z.id !== zoneId);
+      if (activeZoneId === zoneId) {
+        setActiveZoneId(remaining[0]?.id ?? null);
+      }
+      if (remaining.length > 0) {
+        const totalGross = remaining.reduce((sum, z) => sum + z.grossAreaM2, 0);
+        const cap = estimateRoofSolarCapacity({
+          grossAreaM2: totalGross,
+          usableRatio: usableAreaRatio,
+          panelWattage: input.panelWattage ?? 610,
+          tiltDeg: input.tiltDeg ?? govCenter.optimalTiltDeg,
+          latitudeDeg: pinPos.lat,
+        });
+        onChangeInput({ availableRoofAreaM2: Math.round(cap.netUsableAreaM2) });
+      }
+      return remaining;
+    });
+  };
+
+  const handleImportFootprintToMeasure = () => {
+    if (!analysis?.buildingPolygon || analysis.buildingPolygon.length < 3) return;
+    handleCompletePolygon(analysis.buildingPolygon);
+  };
+
   const currentTilt = input.tiltDeg ?? result.governorate.optimalTiltDeg;
   const currentAzimuth = input.azimuthDeg ?? 180;
   const currentShading = input.shadingLossPct ?? 0;
-  const liveOrientationPct = Math.round(
-    estimateOrientationEfficiency(
-      currentAzimuth,
-      currentTilt,
-      analysis?.astronomy.optimalAnnualTiltDeg ?? result.governorate.optimalTiltDeg
-    ) * 100
+
+  const siteTiltAnalysis = useMemo(
+    () =>
+      analyzeGovernorateTiltAngles({
+        governorateId: result.governorate.id,
+        latitudeDegOverride: pinPos.lat,
+        systemPr: result.pureSystemPr,
+        customBaselineTiltDeg: currentTilt,
+      }),
+    [currentTilt, pinPos.lat, result.governorate.id, result.pureSystemPr]
   );
+
+  const optimalAnnualTiltDeg = siteTiltAnalysis.pvgisCalibratedAnnualTiltDeg;
+  const liveOrientationPct = Math.round(
+    estimateOrientationEfficiency(currentAzimuth, currentTilt, optimalAnnualTiltDeg) * 100
+  );
+
+  const totalMeasuredGrossM2 = useMemo(
+    () => Number(measuredZones.reduce((sum, z) => sum + z.grossAreaM2, 0).toFixed(1)),
+    [measuredZones]
+  );
+
+  const measuredCapacityEstimate = useMemo(
+    () =>
+      estimateRoofSolarCapacity({
+        grossAreaM2: totalMeasuredGrossM2,
+        usableRatio: usableAreaRatio,
+        panelWattage: input.panelWattage ?? 610,
+        tiltDeg: currentTilt,
+        latitudeDeg: pinPos.lat,
+      }),
+    [currentTilt, input.panelWattage, pinPos.lat, totalMeasuredGrossM2, usableAreaRatio]
+  );
+
+  const activeZone =
+    measuredZones.find((z) => z.id === activeZoneId) ?? measuredZones[0] ?? null;
+  const draftPreviewAreaM2 =
+    draftPath.length >= 3 ? computeGeodesicPolygonAreaM2(draftPath) : 0;
 
   // Compute winter shadow clearance in meters for typical rooftop obstacle height (1.2m tank / 0.9m parapet)
   const shadowRatio = analysis?.astronomy.shadowRatioWinter ?? 2.05;
@@ -582,10 +794,100 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Map Column (7 cols) */}
         <div className="lg:col-span-7 space-y-3">
+          {/* Unified Governorate Switcher & Interactive Roof Survey Toolbar */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-3 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="map-governorate-jump"
+                  className="text-xs font-bold text-slate-700 whitespace-nowrap"
+                >
+                  المحافظة المرجعية:
+                </label>
+                <select
+                  id="map-governorate-jump"
+                  value={result.governorate.id}
+                  onChange={(e) => handleSwitchGovernorateOnMap(e.target.value)}
+                  className="bg-slate-50 border border-slate-300 focus:border-amber-600 focus:outline-none rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 cursor-pointer"
+                >
+                  {JORDAN_GOVERNORATES.map((gov) => (
+                    <option key={gov.id} value={gov.id}>
+                      {gov.nameAr} (أمثل {gov.optimalTiltDeg}° · {gov.utilityId})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {analysis?.buildingPolygon &&
+                analysis.buildingPolygon.length >= 3 &&
+                measuredZones.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={handleImportFootprintToMeasure}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Pentagon className="w-3.5 h-3.5 shrink-0" />
+                    <span>استيراد بصمة المبنى للقياس ({analysis.buildingAreaM2 ?? '—'} م²)</span>
+                  </button>
+                )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftPath([]);
+                  setSurveyMode('pin');
+                }}
+                className={`flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  surveyMode === 'pin'
+                    ? 'bg-white text-slate-950 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>تحديد المنزل (دبوس)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onGrantConsent();
+                  setSurveyMode('draw_area');
+                }}
+                className={`flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  surveyMode === 'draw_area'
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-950'
+                }`}
+              >
+                <Pentagon className="w-3.5 h-3.5 shrink-0" />
+                <span>قياس مساحة السطح (مضلع)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onGrantConsent();
+                  setDraftPath([]);
+                  setSurveyMode('measure_azimuth');
+                }}
+                className={`flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  surveyMode === 'measure_azimuth'
+                    ? 'bg-cyan-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-950'
+                }`}
+              >
+                <Ruler className="w-3.5 h-3.5 shrink-0" />
+                <span>قياس اتجاه الحافة</span>
+              </button>
+            </div>
+          </div>
+
           <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
             {loadingStatus === APILoadingStatus.FAILED ||
             loadingStatus === APILoadingStatus.AUTH_FAILURE ? (
-              <div className="h-[400px] sm:h-[440px] flex flex-col items-center justify-center p-6 text-center text-slate-600 space-y-2">
+              <div className="h-[420px] sm:h-[460px] flex flex-col items-center justify-center p-6 text-center text-slate-600 space-y-2">
                 <MapPin className="w-8 h-8 text-amber-600" />
                 <p className="text-sm font-bold text-slate-900">تعذر تحميل عرض الخريطة التفاعلية حالياً</p>
                 <p className="text-xs max-w-md">
@@ -593,7 +895,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="h-[400px] sm:h-[440px] w-full relative">
+              <div className="h-[420px] sm:h-[460px] w-full relative">
                 <Map
                   mapId="DEMO_MAP_ID"
                   defaultCenter={pinPos}
@@ -610,26 +912,47 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                   <AdvancedMarker
                     ref={markerRef}
                     position={pinPos}
-                    draggable={true}
+                    draggable={surveyMode === 'pin'}
                     onDragEnd={handleMarkerDragEnd}
-                    onClick={() => setInfoOpen((prev) => !prev)}
+                    onClick={() => {
+                      if (surveyMode === 'pin') setInfoOpen((prev) => !prev);
+                    }}
                     title="اسحب الدبوس أو انقر فوق سطح منزلك"
                   >
                     <Pin
                       background="#d97706"
                       borderColor="#78350f"
                       glyphColor="#ffffff"
-                      scale={1.15}
+                      scale={1.1}
                     />
                   </AdvancedMarker>
 
-                  {analysis?.buildingPolygon && analysis.buildingPolygon.length >= 3 && (
-                    <BuildingPolygonOverlay polygonPath={analysis.buildingPolygon} />
-                  )}
+                  {analysis?.buildingPolygon &&
+                    analysis.buildingPolygon.length >= 3 &&
+                    measuredZones.length === 0 && (
+                      <BuildingPolygonOverlay polygonPath={analysis.buildingPolygon} />
+                    )}
 
-                  {infoOpen && marker && (
+                  <RoofAreaMeasureLayer
+                    mode={surveyMode}
+                    zones={measuredZones}
+                    activeZoneId={activeZoneId}
+                    draftPath={draftPath}
+                    bearingLine={bearingMeasurement}
+                    onDraftPathChange={setDraftPath}
+                    onCompletePolygon={handleCompletePolygon}
+                    onSelectZone={setActiveZoneId}
+                    onUpdateZonePath={handleUpdateZonePath}
+                    onMeasuredBearingChange={setBearingMeasurement}
+                    onCancelDraft={() => {
+                      setDraftPath([]);
+                      setSurveyMode('pin');
+                    }}
+                  />
+
+                  {infoOpen && marker && surveyMode === 'pin' && (
                     <InfoWindow anchor={marker} onCloseClick={() => setInfoOpen(false)}>
-                      <div dir="rtl" className="text-xs space-y-1 max-w-[230px] p-1">
+                      <div dir="rtl" className="text-xs space-y-1 max-w-[240px] p-1">
                         <div className="font-bold text-slate-900">
                           {input.siteLocation?.addressAr || `مركز ${result.governorate.nameAr}`}
                         </div>
@@ -638,12 +961,107 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                         </div>
                         <div className="text-emerald-700 font-semibold">
                           التوزيع: {result.utility.shortName} · الميل المثالي:{' '}
-                          {analysis?.astronomy.optimalAnnualTiltDeg ?? result.governorate.optimalTiltDeg}°
+                          {optimalAnnualTiltDeg}° (صيف {siteTiltAnalysis.twoSeasonTilts.summerAprToSepDeg}° / شتاء {siteTiltAnalysis.twoSeasonTilts.winterOctToMarDeg}°)
                         </div>
                       </div>
                     </InfoWindow>
                   )}
                 </Map>
+
+                {/* Active Survey Mode Floating Controls Overlay */}
+                {surveyMode !== 'pin' && (
+                  <div className="absolute top-3 right-3 z-20 max-w-[92%] bg-slate-950/90 backdrop-blur-xs text-white border border-slate-700 rounded-xl px-3 py-2 shadow-lg flex flex-wrap items-center gap-2 text-xs">
+                    {surveyMode === 'draw_area' ? (
+                      <>
+                        <span className="font-bold text-emerald-300">
+                          انقر على زوايا السطح ({draftPath.length} نقاط
+                          {draftPreviewAreaM2 > 0 ? ` · ${draftPreviewAreaM2} م²` : ''})
+                        </span>
+                        {draftPath.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setDraftPath((prev) => prev.slice(0, -1))}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                          >
+                            <Undo2 className="w-3 h-3" />
+                            <span>تراجع</span>
+                          </button>
+                        )}
+                        {draftPath.length >= 3 && (
+                          <button
+                            type="button"
+                            onClick={() => handleCompletePolygon(draftPath)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>إنهاء القياس</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftPath([]);
+                            setSurveyMode('pin');
+                          }}
+                          className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold text-cyan-300">
+                          انقر بداية حافة السطح ثم نهايتها لقياس الطول والاتجاه
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSurveyMode('pin')}
+                          className="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Visual Orientation Compass Overlay on Satellite Map */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-3 right-3 z-10 flex items-center gap-2.5 rounded-xl bg-slate-950/85 backdrop-blur-xs border border-slate-700/80 px-2.5 py-2 text-white shadow-md"
+                >
+                  <div className="relative w-11 h-11 rounded-full border border-slate-600 flex items-center justify-center shrink-0">
+                    <span className="absolute top-0.5 text-[8px] font-bold text-slate-300 leading-none">
+                      ش
+                    </span>
+                    <span className="absolute bottom-0.5 text-[8px] font-extrabold text-emerald-400 leading-none">
+                      ج
+                    </span>
+                    <span className="absolute right-1 text-[8px] font-bold text-slate-300 leading-none">
+                      ق
+                    </span>
+                    <span className="absolute left-1 text-[8px] font-bold text-slate-300 leading-none">
+                      غ
+                    </span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="w-5 h-5 text-amber-400 transition-transform duration-200"
+                      style={{ transform: `rotate(${currentAzimuth}deg)` }}
+                    >
+                      <path
+                        fill="currentColor"
+                        d="M12 2L16.5 14H13.5V21H10.5V14H7.5L12 2Z"
+                      />
+                    </svg>
+                  </div>
+                  <div className="text-[10px] leading-tight space-y-0.5">
+                    <div className="font-bold text-amber-300">اتجاه الألواح</div>
+                    <div className="font-mono-num font-extrabold text-white">
+                      {currentAzimuth}° ({liveOrientationPct}%)
+                    </div>
+                    <div className="text-emerald-300">الجنوب 180° مثالي</div>
+                  </div>
+                </div>
 
                 {isAnalyzing && (
                   <div className="absolute top-3 left-3 bg-slate-900/90 text-white text-xs px-3 py-1.5 rounded-lg shadow-sm">
@@ -656,11 +1074,249 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
             <span>
-              انقر مباشرة فوق سطح المبنى على الخريطة الفضائية أو اسحب الدبوس البرتقالي لتحديد السطح بدقة.
+              {surveyMode === 'draw_area'
+                ? 'حدّد زوايا السطح حول الخزان وبيت الدرج ثم اضغط على النقطة الخضراء الأولى أو «إنهاء القياس».'
+                : surveyMode === 'measure_azimuth'
+                  ? 'انقر نقطتين على امتداد جدار المبنى لحساب طول الضلع واتجاه الألواح العمودي.'
+                  : 'انقر فوق سطح المبنى لتحديد الموقع، أو استخدم «قياس مساحة السطح» لرسم المساحة الصافية وتعديل زواياها بالسحب.'}
             </span>
             <span className="font-mono-num text-slate-700">
               {pinPos.lat.toFixed(5)}, {pinPos.lng.toFixed(5)}
             </span>
+          </div>
+
+          {/* Interactive Roof Measurement & PV Capacity Panel */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-display font-bold text-sm text-slate-900">
+                <Pentagon className="w-4 h-4 text-emerald-700" />
+                <span>الطبقة التفاعلية لقياس المساحات المتاحة للألواح</span>
+              </div>
+              {measuredZones.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onGrantConsent();
+                      setSurveyMode('draw_area');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة جزء سطح</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMeasuredZones([]);
+                      setActiveZoneId(null);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-rose-700 bg-slate-100 hover:bg-rose-50 rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>مسح القياسات</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {measuredZones.length === 0 ? (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  ارسم مضلعاً فوق الجزء الخالي من العوائق على سطح منزلك لحساب المساحة الدقيقة بالمتر المربع وعدد الألواح الممكن تركيبها دون تعارض مع خزانات المياه أو بيت الدرج.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onGrantConsent();
+                    setSurveyMode('draw_area');
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Pentagon className="w-3.5 h-3.5" />
+                  <span>ابدأ قياس السطح الآن</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Usable Clearance Factor Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-700">
+                    نسبة صافي الاستغلال (بعد خصم الممرات والارتداد):
+                  </span>
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+                    {(
+                      [
+                        { val: 0.75, label: '75% مريح (خزانات وممرات)' },
+                        { val: 0.85, label: '85% قياسي' },
+                        { val: 1.0, label: '100% مساحة صافية' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => {
+                          setUsableAreaRatio(opt.val);
+                          setAreaAppliedNotice(false);
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                          usableAreaRatio === opt.val
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Live Geodesic Area & Capacity Readout */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">المساحة المرسومة</span>
+                    <strong className="font-mono-num tabular-nums text-base text-slate-900">
+                      {measuredCapacityEstimate.grossAreaM2} م²
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">المساحة الصافية للألواح</span>
+                    <strong className="font-mono-num tabular-nums text-base text-emerald-700">
+                      {measuredCapacityEstimate.netUsableAreaM2} م²
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">
+                      السعة المقدرة ({measuredCapacityEstimate.panelWattage}W)
+                    </span>
+                    <strong className="font-mono-num tabular-nums text-base text-slate-900">
+                      {measuredCapacityEstimate.maxPanelsCount} لوح ({measuredCapacityEstimate.maxCapacityKwp} kWp)
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">
+                      أطول ضلع / الاتجاه المقاس
+                    </span>
+                    <strong className="font-mono-num tabular-nums text-sm text-cyan-800">
+                      {activeZone ? `${activeZone.longestEdgeM} م · ${activeZone.suggestedAzimuthDeg}°` : '—'}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Zones list for split roofs */}
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+                  {measuredZones.map((zone) => {
+                    const isSel = zone.id === activeZone?.id;
+                    return (
+                      <div
+                        key={zone.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${
+                          isSel ? 'bg-emerald-50/60' : 'bg-white'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveZoneId(zone.id)}
+                          className="flex items-center gap-2 text-right font-semibold text-slate-800 hover:text-emerald-800 cursor-pointer"
+                        >
+                          <span className="font-bold">{zone.labelAr}</span>
+                          <span className="text-slate-400">·</span>
+                          <span className="font-mono-num tabular-nums text-emerald-800 font-bold">
+                            {zone.grossAreaM2} م²
+                          </span>
+                          <span className="text-slate-400">·</span>
+                          <span className="font-mono-num tabular-nums text-slate-500">
+                            محيط {zone.perimeterM} م
+                          </span>
+                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onChangeInput({ azimuthDeg: zone.suggestedAzimuthDeg })}
+                            className="px-2 py-1 text-[11px] font-bold text-cyan-900 bg-cyan-50 hover:bg-cyan-100 rounded-md cursor-pointer"
+                          >
+                            اعتماد اتجاه الضلع ({zone.suggestedAzimuthDeg}°)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteZone(zone.id)}
+                            aria-label={`حذف ${zone.labelAr}`}
+                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Primary Apply Area Action */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] text-slate-500">
+                    يمكنك سحب أي نقطة بيضاء على المضلع الأخضر لتعديل حدود السطح بدقة.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeInput({
+                        availableRoofAreaM2: Math.round(measuredCapacityEstimate.netUsableAreaM2),
+                      });
+                      setAreaAppliedNotice(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>
+                      {areaAppliedNotice
+                        ? `تم اعتماد ${Math.round(measuredCapacityEstimate.netUsableAreaM2)} م² في الحاسبة`
+                        : `اعتماد المساحة الصافية (${Math.round(measuredCapacityEstimate.netUsableAreaM2)} م²) في الحاسبة`}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Wall Edge Bearing Measurement Result */}
+            {bearingMeasurement && (
+              <div className="bg-cyan-50/70 border border-cyan-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-cyan-950">
+                    قياس حافة السطح: طول{' '}
+                    <span className="font-mono-num tabular-nums">{bearingMeasurement.lengthM} م</span>{' '}
+                    · ميل الجدار{' '}
+                    <span className="font-mono-num tabular-nums">
+                      {bearingMeasurement.wallBearingDeg}°
+                    </span>
+                  </div>
+                  <div className="text-cyan-900">
+                    الاتجاه العمودي المقترح للألواح (باتجاه الجنوب):{' '}
+                    <strong className="font-mono-num tabular-nums">
+                      {bearingMeasurement.suggestedAzimuthDeg}° (
+                      {describeAzimuthDirectionAr(bearingMeasurement.suggestedAzimuthDeg)})
+                    </strong>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeInput({ azimuthDeg: bearingMeasurement.suggestedAzimuthDeg })
+                    }
+                    className="px-3 py-1.5 text-xs font-bold text-white bg-cyan-800 hover:bg-cyan-900 rounded-lg cursor-pointer"
+                  >
+                    تطبيق {bearingMeasurement.suggestedAzimuthDeg}° للألواح
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBearingMeasurement(null)}
+                    className="px-2 py-1.5 text-xs text-cyan-800 hover:text-cyan-950 cursor-pointer"
+                  >
+                    إزالة
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -828,20 +1484,102 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                   );
                 })}
               </div>
+
+              {/* Fine Azimuth Slider matching Roof Orientation on Map */}
+              <div className="mt-2.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
+                  <span>ضبط دقيق لزاوية انحراف السطح (Azimuth)</span>
+                  <span dir="ltr" className="font-mono-num font-bold text-slate-900">
+                    {currentAzimuth}°
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={300}
+                  step={5}
+                  value={Math.max(60, Math.min(300, currentAzimuth))}
+                  onChange={(e) => onChangeInput({ azimuthDeg: Number(e.target.value) })}
+                  className="w-full accent-amber-600 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {/* Calibrated Jordanian Governorate & Site Latitude Tilt Precision Panel */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-800">
+                  زوايا الميل الدقيقة لمحافظة {result.governorate.nameAr} ({pinPos.lat.toFixed(2)}°N)
+                </span>
+                <span className="font-mono-num tabular-nums text-[11px] text-slate-500">
+                  تباعد الصفوف: {measuredCapacityEstimate.rowPitchM} م
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 text-center">
+                <button
+                  type="button"
+                  onClick={() => onChangeInput({ tiltDeg: optimalAnnualTiltDeg })}
+                  className={`p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                    currentTilt === optimalAnnualTiltDeg
+                      ? 'bg-amber-50 border-amber-500 text-amber-950 font-bold'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  <span className="block text-[10px] text-slate-500">سنوي ثابت مثالي</span>
+                  <span className="font-mono-num tabular-nums text-sm font-extrabold">
+                    {optimalAnnualTiltDeg}°
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeInput({ tiltDeg: siteTiltAnalysis.twoSeasonTilts.summerAprToSepDeg })
+                  }
+                  className={`p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                    currentTilt === siteTiltAnalysis.twoSeasonTilts.summerAprToSepDeg
+                      ? 'bg-amber-50 border-amber-500 text-amber-950 font-bold'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  <span className="block text-[10px] text-slate-500">ميل صيفي (نيسان–أيلول)</span>
+                  <span className="font-mono-num tabular-nums text-sm font-extrabold">
+                    {siteTiltAnalysis.twoSeasonTilts.summerAprToSepDeg}°
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeInput({ tiltDeg: siteTiltAnalysis.twoSeasonTilts.winterOctToMarDeg })
+                  }
+                  className={`p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                    currentTilt === siteTiltAnalysis.twoSeasonTilts.winterOctToMarDeg
+                      ? 'bg-amber-50 border-amber-500 text-amber-950 font-bold'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  <span className="block text-[10px] text-slate-500">ميل شتوي (ت1–آذار)</span>
+                  <span className="font-mono-num tabular-nums text-sm font-extrabold">
+                    {siteTiltAnalysis.twoSeasonTilts.winterOctToMarDeg}°
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Tilt Angle Slider */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
                 <span className="font-semibold text-slate-700">زاوية ميل الألواح (Tilt)</span>
-                <span className="font-mono-num font-bold text-slate-900">
-                  {currentTilt}° (المثالي: {analysis?.astronomy.optimalAnnualTiltDeg ?? result.governorate.optimalTiltDeg}°)
+                <span className="font-mono-num tabular-nums font-bold text-slate-900">
+                  {currentTilt}° (المثالي: {optimalAnnualTiltDeg}°)
                 </span>
               </div>
               <input
                 type="range"
                 min={5}
-                max={45}
+                max={48}
                 step={1}
                 value={currentTilt}
                 onChange={(e) => onChangeInput({ tiltDeg: Number(e.target.value) })}
@@ -942,17 +1680,34 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                   <th className="py-2.5 px-3 font-bold">زاوية الميل</th>
                   <th className="py-2.5 px-3 font-bold">الاتجاه (Azimuth)</th>
                   <th className="py-2.5 px-3 font-bold">السطوع الوسطي</th>
+                  <th className="py-2.5 px-3 font-bold">تطبيق</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {analysis.solarPotential.roofSegments.map((seg) => (
-                  <tr key={seg.index}>
+                  <tr key={seg.index} className="hover:bg-amber-50/40 transition-colors">
                     <td className="py-2 px-3 font-semibold">جزء {seg.index}</td>
                     <td className="py-2 px-3 font-mono-num">{seg.areaMeters2} م²</td>
                     <td className="py-2 px-3 font-mono-num">{seg.pitchDegrees}°</td>
                     <td className="py-2 px-3 font-mono-num">{seg.azimuthDegrees}°</td>
                     <td className="py-2 px-3 font-mono-num">
                       {seg.medianSunshineHours ? `${Math.round(seg.medianSunshineHours)} ساعة/سنة` : '—'}
+                    </td>
+                    <td className="py-2 px-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeInput({
+                            azimuthDeg: Math.round(seg.azimuthDegrees),
+                            tiltDeg: Math.max(5, Math.min(45, Math.round(seg.pitchDegrees || 25))),
+                            availableRoofAreaM2:
+                              seg.areaMeters2 > 10 ? Math.round(seg.areaMeters2) : input.availableRoofAreaM2,
+                          })
+                        }
+                        className="px-2.5 py-1 text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 rounded-lg cursor-pointer transition-colors"
+                      >
+                        اعتماد المقطع
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -1023,7 +1778,7 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
           apiKey={MAPS_API_KEY}
           language="ar"
           region="JO"
-          libraries={['places', 'marker']}
+          libraries={['places', 'marker', 'geometry']}
         >
           <InnerMapWorkspace
             {...props}

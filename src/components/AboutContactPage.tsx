@@ -182,9 +182,17 @@ export const AboutContactPage: React.FC<AboutContactPageProps> = ({
               </div>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed pt-2 border-t border-slate-800">
-              متاح للاستشارات الهندسية، مراجعة عروض الشركات، وتنسيق الزيارات الميدانية في عمّان وجميع محافظات الأردن.
-            </p>
+            <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-400 leading-relaxed">
+                متاح للاستشارات الهندسية، مراجعة عروض الشركات، وتنسيق الزيارات الميدانية في عمّان وجميع محافظات الأردن.
+              </p>
+              <Link
+                to="/quotes-inbox"
+                className="text-xs font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4"
+              >
+                دخول صندوق طلبات العروض (للمهندسة)
+              </Link>
+            </div>
           </div>
         </div>
 

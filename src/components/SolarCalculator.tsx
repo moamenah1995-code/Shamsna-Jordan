@@ -173,6 +173,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const modeParam = searchParams.get('mode');
+  const tabParam = searchParams.get('tab');
   const [calcMode, setCalcMode] = useState<'simple' | 'engineer'>(() =>
     modeParam === 'engineer' ? 'engineer' : 'simple'
   );
@@ -191,7 +192,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
           id: 'financial' as const,
           label: calcMode === 'simple' ? 'التوفير المالي' : 'التحليل المالي',
         },
-        { id: 'roof_map' as const, label: 'خريطة السطح' },
+        { id: 'roof_map' as const, label: 'خرائط جوجل والسطح' },
         ...(calcMode === 'engineer'
           ? [
               { id: 'shading_sim' as const, label: 'محاكي الظلال 3D' },
@@ -391,6 +392,19 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
       setCalcMode(modeParam);
     }
   }, [modeParam]);
+
+  useEffect(() => {
+    if (
+      tabParam === 'roof_map' ||
+      tabParam === 'shading_sim' ||
+      tabParam === 'financial' ||
+      tabParam === 'maintenance' ||
+      tabParam === 'bos' ||
+      tabParam === 'summary'
+    ) {
+      onTabChange(tabParam);
+    }
+  }, [tabParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCalcModeChange = (nextMode: 'simple' | 'engineer') => {
     setCalcMode(nextMode);
@@ -935,19 +949,39 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 جنوباً
               </p>
 
-              <button
-                type="button"
-                onClick={() => setShowGovernoratesMapTable((prev) => !prev)}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 hover:text-amber-950 underline underline-offset-4 cursor-pointer min-h-[36px]"
-                aria-expanded={showGovernoratesMapTable}
-              >
-                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {showGovernoratesMapTable
-                    ? 'إخفاء مقارنة الإشعاع الشمسي لمحافظات الأردن الـ 12'
-                    : 'استعرض وقارن الإشعاع الشمسي (PSH) لجميع محافظات الأردن الـ 12'}
-                </span>
-              </button>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectResultTab('roof_map');
+                    document.getElementById('site-analyzer')?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                  <span>
+                    {input.siteLocation
+                      ? 'تعديل موقع المنزل والسطح عبر خرائط جوجل'
+                      : 'تحديد موقع المنزل والسطح والاتجاه عبر خرائط جوجل'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowGovernoratesMapTable((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-amber-900 underline underline-offset-4 cursor-pointer min-h-[36px]"
+                  aria-expanded={showGovernoratesMapTable}
+                >
+                  <span>
+                    {showGovernoratesMapTable
+                      ? 'إخفاء مقارنة الإشعاع الشمسي لمحافظات الأردن الـ 12'
+                      : 'مقارنة الإشعاع (PSH) للمحافظات الـ 12'}
+                  </span>
+                </button>
+              </div>
 
               {showGovernoratesMapTable && (
                 <div className="mt-2.5">

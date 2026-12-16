@@ -15,6 +15,7 @@ import {
   HelpCircle,
   Home,
   LayoutGrid,
+  MapPin,
   Newspaper,
   Send,
   Sigma,
@@ -41,6 +42,7 @@ const SERVICE_ICONS: Record<
   React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 > = {
   calculator: Calculator,
+  'site-map': MapPin,
   engineer: Compass,
   'pro-calculator': SlidersHorizontal,
   'battery-calculator': BatteryCharging,
@@ -366,7 +368,11 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
                     onClick={() =>
                       onSelectService(
                         service.id,
-                        service.id === 'methodology' ? 'track=engineer&tab=equations' : undefined
+                        service.id === 'methodology'
+                          ? 'track=engineer&tab=equations'
+                          : service.id === 'site-map'
+                            ? 'track=engineer'
+                            : undefined
                       )
                     }
                     className={`group text-right rounded-2xl p-5 flex flex-col justify-between gap-4 border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${

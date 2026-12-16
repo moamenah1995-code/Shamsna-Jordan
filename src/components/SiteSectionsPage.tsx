@@ -10,6 +10,7 @@ import {
   HardHat,
   Home,
   LayoutGrid,
+  MapPin,
   Send,
   Wrench,
 } from 'lucide-react';
@@ -81,6 +82,18 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
       highlighted: false,
       onClick: () => onOpenServiceSection('pumping'),
     },
+    {
+      id: 'site-map',
+      order: '05',
+      title: 'خرائط جوجل: تحديد المنزل والسطح والاتجاهات',
+      meta: 'تحديد عبر GPS/البحث · بوصلة الاتجاهات · السطح',
+      description:
+        'حدّد سطح منزلك على خرائط جوجل الفضائية واضبط توجيه الألواح (جنوب/شرق/غرب) وزاوية الميل تلقائياً.',
+      outcome: 'فتح خرائط جوجل',
+      icon: MapPin,
+      highlighted: false,
+      onClick: () => onOpenServiceSection('site-map'),
+    },
   ];
 
   const engineerCards = [
@@ -97,8 +110,20 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
       onClick: () => onOpenServiceSection('engineer'),
     },
     {
-      id: 'methodology',
+      id: 'site-map-engineer',
       order: '02',
+      title: 'خرائط جوجل للمواقع والأسطح والاتجاهات',
+      meta: 'Solar API · بصمة المبنى · بوصلة الاتجاهات · CSF',
+      description:
+        'تحديد إحداثيات الموقع والسطح عبر خرائط جوجل الفضائية واستخلاص الإجهاد المناخي والاتجاه وزوايا الشمس.',
+      outcome: 'فتح خرائط جوجل',
+      icon: MapPin,
+      highlighted: false,
+      onClick: () => onOpenServiceSection('site-map', 'track=engineer'),
+    },
+    {
+      id: 'methodology',
+      order: '03',
       title: 'المرجع الهندسي والمعادلات و PVGIS',
       meta: 'IEC 61724 · JEPCO/IDECO/EDCO',
       description:
@@ -110,7 +135,7 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
     },
     {
       id: 'services-engineer',
-      order: '03',
+      order: '04',
       title: 'بوابة التحليلات الهندسية الكاملة',
       meta: 'الحاسبة المتطورة · تقارير A4 PDF · الأخبار',
       description:
@@ -213,7 +238,9 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
         >
           <div
             className={`grid grid-cols-1 gap-5 ${
-              cardsToRender.length >= 4 ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'
+              cardsToRender.length === 4
+                ? 'md:grid-cols-2 lg:grid-cols-4'
+                : 'md:grid-cols-2 lg:grid-cols-3'
             }`}
           >
             {cardsToRender.map((card) => {

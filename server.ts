@@ -12,6 +12,7 @@ import {
   findStaticSeoPageByPath,
   normalizeSitePath,
 } from './src/data/siteSeoConfig.ts';
+import { registerQuoteRoutes } from './serverQuoteService.ts';
 
 dotenv.config();
 
@@ -481,15 +482,19 @@ function calculatePolygonAreaM2(ring: number[][]): number {
 
 function computeSolarGeometry(lat: number) {
   const absLat = Math.abs(lat);
-  const optimalAnnualTiltDeg = Math.max(15, Math.min(42, Math.round(absLat * 0.87 + 2.2)));
-  const winterOptimalTiltDeg = Math.min(60, Math.round(absLat + 12));
-  const summerOptimalTiltDeg = Math.max(10, Math.round(absLat - 14));
+  // Calibrated to Jordan PVGIS 5.3 SARAH3 (Aqaba ~27°, Amman ~30°, Irbid/Ajloun ~31°)
+  const optimalAnnualTiltDeg =
+    absLat >= 28 && absLat <= 34
+      ? Math.max(26, Math.min(33, Math.round(absLat * 1.25 - 9.8)))
+      : Math.max(15, Math.min(42, Math.round(absLat * 0.88)));
+  const winterOptimalTiltDeg = Math.min(58, Math.round(absLat + 14));
+  const summerOptimalTiltDeg = Math.max(10, Math.round(absLat - 15));
 
   const summerSolsticeNoonElevDeg = Math.round((90 - absLat + 23.44) * 10) / 10;
   const equinoxNoonElevDeg = Math.round((90 - absLat) * 10) / 10;
   const winterSolsticeNoonElevDeg = Math.round((90 - absLat - 23.44) * 10) / 10;
 
-  const winterDesignElevRad = ((winterSolsticeNoonElevDeg - 8) * Math.PI) / 180;
+  const winterDesignElevRad = ((winterSolsticeNoonElevDeg - 6) * Math.PI) / 180;
   const shadowRatioWinter =
     winterDesignElevRad > 0.1
       ? Math.round((1 / Math.tan(winterDesignElevRad)) * 100) / 100
@@ -664,6 +669,9 @@ async function startServer() {
       error: 'رمز التفعيل غير مسجل أو تم استخدامه مسبقاً. يمكنك إرسال إيصال التحويل عبر CliQ أو معاينة العينة المجانية.',
     });
   });
+
+  // Solar Quote Intake, Notification Dispatch & Admin Inbox Routes
+  registerQuoteRoutes(app, __dirname);
 
   // Solar & Geocoding Site Analysis Proxy
   app.post('/api/solar/analyze', async (req, res) => {

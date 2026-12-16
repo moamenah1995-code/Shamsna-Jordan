@@ -37,13 +37,13 @@ export const JordanMarketGuideSection: React.FC<{
             1. مؤشر الأسعار التقريبي (<span dir="ltr" className="font-mono-num">Q4 2026</span>)
           </>
         }
-        subtitle="متوسط الأسعار الإرشادية لتوريد وتركيب أنظمة الطاقة الشمسية تسليم مفتاح في الأردن"
-        meta="0.55 – 1.40+ JOD/Wp"
+        subtitle="متوسط الأسعار الإرشادية لتوريد وتركيب أنظمة الطاقة الشمسية تسليم مفتاح في الأردن (قطع Tier-1)"
+        meta="0.34 – 1.05+ JOD/Wp"
       >
         <div className="bg-amber-50/75 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-slate-900">
           <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
           <span>
-            <strong>تنبيه:</strong> التسعير متدرج حسب القدرة بسبب التكاليف الثابتة ووفورات الحجم، وقابل للتغير حسب سعر الصرف وتوفر المخزون ونوع الهيكل.
+            <strong>تنبيه:</strong> التسعير متدرج حسب القدرة ونوع القطع (صيني Tier-1 مقابل أوروبي، خرسانة مقابل مظلة، ورسوم عداد 3 فاز) وقابل للتغير حسب العرض والمخزون.
           </span>
         </div>
 
@@ -67,10 +67,10 @@ export const JordanMarketGuideSection: React.FC<{
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-rose-800 text-right whitespace-nowrap"
                 >
-                  0.75 – 0.90 JOD/Wp
+                  0.56 – 0.65 JOD/Wp
                 </td>
                 <td className="py-3.5 px-4 leading-relaxed">
-                  أعلى تكلفة للواط بسبب المصاريف الثابتة (المخطط، التركيب، القواطع، الفحص).
+                  أعلى تكلفة للواط بسبب المصاريف الثابتة (المخطط SLD، التركيب، القواطع، التأريض، الفحص).
                 </td>
               </tr>
               <tr className="hover:bg-slate-50/70 transition-colors">
@@ -81,9 +81,9 @@ export const JordanMarketGuideSection: React.FC<{
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-amber-800 text-right whitespace-nowrap"
                 >
-                  0.65 – 0.75 JOD/Wp
+                  0.43 – 0.55 JOD/Wp
                 </td>
-                <td className="py-3.5 px-4 leading-relaxed">يشمل الألواح، العاكس، الهياكل، الكوابل، الحماية والربط الرسمي.</td>
+                <td className="py-3.5 px-4 leading-relaxed">يشمل ألواح Tier-1 N-Type، عاكس معتمد، هيكل مجلفن، كوابل وحماية وربط شبكي (ترتفع للعاكس الأوروبي أو المظلات).</td>
               </tr>
               <tr className="hover:bg-slate-50/70 transition-colors">
                 <td className="py-3.5 px-4 font-bold text-slate-900">
@@ -93,9 +93,9 @@ export const JordanMarketGuideSection: React.FC<{
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-emerald-800 text-right whitespace-nowrap"
                 >
-                  0.55 – 0.65 JOD/Wp
+                  0.34 – 0.42 JOD/Wp
                 </td>
-                <td className="py-3.5 px-4 leading-relaxed">اقتصاديات الحجم تخفض تكلفة كل واط بشكل ملموس.</td>
+                <td className="py-3.5 px-4 leading-relaxed">اقتصاديات الحجم تخفض تكلفة كل واط بشكل ملموس للأنظمة ثلاثية الطور.</td>
               </tr>
               <tr className="hover:bg-slate-50/70 transition-colors">
                 <td className="py-3.5 px-4 font-bold text-slate-900">نظام هجين (Hybrid + بطاريات LiFePO4)</td>
@@ -103,10 +103,10 @@ export const JordanMarketGuideSection: React.FC<{
                   dir="ltr"
                   className="py-3.5 px-4 font-mono-num tabular-nums font-extrabold text-slate-900 text-right whitespace-nowrap"
                 >
-                  1.10 – 1.40+ JOD/Wp
+                  0.72 – 1.05+ JOD/Wp
                 </td>
                 <td className="py-3.5 px-4 leading-relaxed">
-                  يعتمد بشكل كبير على سعة التخزين (kWh) وجهد البطارية (LV / HV).
+                  يشمل فرق الإنفيرتر الهجين وبطاريات LiFePO4 (~175–245 د.أ/kWh حسب السعة والجهد LV / HV).
                 </td>
               </tr>
             </tbody>

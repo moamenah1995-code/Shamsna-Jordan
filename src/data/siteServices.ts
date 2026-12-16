@@ -1,5 +1,6 @@
 export type SiteServiceId =
   | 'calculator'
+  | 'site-map'
   | 'pro-calculator'
   | 'battery-calculator'
   | 'tilt-optimizer'
@@ -18,6 +19,7 @@ export interface SiteServiceItem {
   id: SiteServiceId;
   orderLabel: string;
   audienceTrack: AudienceTrack;
+  alsoForTrack?: AudienceTrack;
   audienceLabelAr: string;
   titleAr: string;
   shortLabelAr: string;
@@ -42,8 +44,22 @@ export const SITE_SERVICES: SiteServiceItem[] = [
     featured: true,
   },
   {
-    id: 'bos-components',
+    id: 'site-map',
     orderLabel: '02',
+    audienceTrack: 'visitor',
+    alsoForTrack: 'engineer',
+    audienceLabelAr: 'للزوار والمهندسين',
+    titleAr: 'خرائط جوجل: تحديد الموقع والمنزل والسطح والاتجاهات',
+    shortLabelAr: 'خرائط جوجل (الموقع والسطح)',
+    capabilitiesLineAr: 'تحديد المنزل عبر GPS/البحث · قياس السطح · بوصلة الاتجاهات · Solar API & CSF',
+    summaryAr:
+      'حدّد منزلك أو موقع المشروع على صور الأقمار الصناعية في خرائط جوجل، واقرأ مساحة السطح وزوايا التوجيه (جنوب/شرق/غرب) والإجهاد المناخي وشركة الكهرباء تلقائياً.',
+    outcomeAr: 'تحديد السطح والاتجاهات عبر خرائط جوجل',
+    featured: true,
+  },
+  {
+    id: 'bos-components',
+    orderLabel: '03',
     audienceTrack: 'visitor',
     audienceLabelAr: 'للزوار وأصحاب المنازل',
     titleAr: 'القطع والمكونات المناسبة لنظامك',
@@ -56,7 +72,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'distribution',
-    orderLabel: '03',
+    orderLabel: '04',
     audienceTrack: 'visitor',
     audienceLabelAr: 'للزوار وأصحاب المنازل',
     titleAr: 'خطوات وإجراءات التراخيص وشركات الكهرباء',
@@ -68,7 +84,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'faq',
-    orderLabel: '04',
+    orderLabel: '05',
     audienceTrack: 'visitor',
     audienceLabelAr: 'للزوار وأصحاب المنازل',
     titleAr: 'الأسئلة الشائعة قبل تركيب النظام',
@@ -80,7 +96,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'engineer',
-    orderLabel: '05',
+    orderLabel: '06',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'نظام المهندس الشمسي المتكامل',
@@ -93,7 +109,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'pro-calculator',
-    orderLabel: '06',
+    orderLabel: '07',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'الحاسبة الهندسية والمالية المتطورة',
@@ -105,7 +121,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'battery-calculator',
-    orderLabel: '07',
+    orderLabel: '08',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'حاسبة بطاريات الليثيوم (LiFePO4) للهجين والاستقلالية',
@@ -117,7 +133,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'tilt-optimizer',
-    orderLabel: '08',
+    orderLabel: '09',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'حاسبة زاوية الميل المثلى (شهرياً وموسمياً)',
@@ -129,7 +145,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'methodology',
-    orderLabel: '09',
+    orderLabel: '10',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'المرجع الهندسي والمعادلات وبيانات PVGIS 5.3',
@@ -141,7 +157,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'report',
-    orderLabel: '10',
+    orderLabel: '11',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للمهندسين والمختصين',
     titleAr: 'التقارير الهندسية المفصلة A4 ومعايير QA/QC',
@@ -153,7 +169,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'news',
-    orderLabel: '11',
+    orderLabel: '12',
     audienceTrack: 'engineer',
     audienceLabelAr: 'للزوار والمهندسين',
     titleAr: 'أخبار الطاقة الشمسية (الأردن والعالم) والمقالات العلمية (PV)',
@@ -165,7 +181,7 @@ export const SITE_SERVICES: SiteServiceItem[] = [
   },
   {
     id: 'pumping',
-    orderLabel: '12',
+    orderLabel: '13',
     audienceTrack: 'visitor',
     audienceLabelAr: 'للزوار والمزارعين والمهندسين',
     titleAr: 'حاسبة الزراعة والضخ الشمسي في الأردن (الآبار والمزارع)',
@@ -183,5 +199,7 @@ export function findSiteServiceById(id: string | undefined): SiteServiceItem | n
 }
 
 export function getServicesByAudience(track: AudienceTrack): SiteServiceItem[] {
-  return SITE_SERVICES.filter((item) => item.audienceTrack === track);
+  return SITE_SERVICES.filter(
+    (item) => item.audienceTrack === track || item.alsoForTrack === track
+  );
 }

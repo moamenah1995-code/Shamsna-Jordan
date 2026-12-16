@@ -4,6 +4,7 @@ import { CompactFooter } from './components/CompactFooter';
 import { HomeOverviewPage } from './components/HomeOverviewPage';
 import { Navbar } from './components/Navbar';
 import { SEOHead } from './components/SEOHead';
+import { SiteWatermark } from './components/SiteWatermark';
 import { SolarAdvisorLauncher } from './components/SolarAdvisorLauncher';
 import type { AudienceTrack, SiteServiceId } from './data/siteServices';
 import { HOME_SEO_META, normalizeSitePath } from './data/siteUrlUtils';
@@ -74,7 +75,8 @@ function HomeRouteShell() {
         canonicalPath="/"
         serviceContext={homeServiceContext}
       />
-      <div className="no-print min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <div className="no-print relative min-h-screen flex flex-col bg-slate-50 text-slate-900">
+        <SiteWatermark variant="screen" />
         <Navbar
           onOpenQuotePage={handleNavigateQuote}
           onNavigateHome={() => navigateWithScroll('/')}

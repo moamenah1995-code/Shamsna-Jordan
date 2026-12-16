@@ -19,6 +19,7 @@ import { Navbar } from './Navbar';
 import { NotFoundPage } from './NotFoundPage';
 import { QuoteRequestPage } from './QuoteRequestPage';
 import { SEOHead } from './SEOHead';
+import { SiteWatermark } from './SiteWatermark';
 import { ServiceSectionDetailPage } from './ServiceSectionDetailPage';
 import { ServicesDirectoryPage } from './ServicesDirectoryPage';
 import { SiteSectionsPage } from './SiteSectionsPage';
@@ -60,6 +61,11 @@ const SystemInstallationGuidePage = lazy(() =>
 const SolarKnowledgeHubPage = lazy(() =>
   import('./SolarKnowledgeHubPage').then((m) => ({
     default: m.SolarKnowledgeHubPage,
+  }))
+);
+const QuotesInboxPage = lazy(() =>
+  import('./QuotesInboxPage').then((m) => ({
+    default: m.QuotesInboxPage,
   }))
 );
 
@@ -262,6 +268,8 @@ export const SecondaryAppShell: React.FC = () => {
     normalizedPathname === '/install-guide' || normalizedPathname === '/installation';
   const isEquipmentRoute = normalizedPathname === '/equipment';
   const isQuoteRoute = normalizedPathname === '/quote';
+  const isQuotesInboxRoute =
+    normalizedPathname === '/quotes-inbox' || normalizedPathname === '/admin/quotes';
   const isAboutRoute = normalizedPathname === '/about' || normalizedPathname === '/contact';
   const isPrivacyRoute =
     normalizedPathname === '/privacy' || normalizedPathname === '/privacy-policy';
@@ -300,6 +308,7 @@ export const SecondaryAppShell: React.FC = () => {
     isPrivacyRoute ||
     isTermsRoute ||
     isQuoteRoute ||
+    isQuotesInboxRoute ||
     isAboutRoute ||
     isServicesDirectoryRoute ||
     Boolean(activeServiceId) ||
@@ -482,7 +491,8 @@ export const SecondaryAppShell: React.FC = () => {
           serviceContext={headServiceContext}
         />
       )}
-      <div className="no-print min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <div className="no-print relative min-h-screen flex flex-col bg-slate-50 text-slate-900">
+        <SiteWatermark variant="screen" />
         {gmpQuotaExceeded && (
           <div
             dir="ltr"
@@ -633,11 +643,29 @@ export const SecondaryAppShell: React.FC = () => {
                 <QuoteRequestPage
                   result={result}
                   mountingType={input.mountingType}
+                  input={input}
                   onBackToSections={handleNavigateSections}
                   onBackHome={() => handleNavigateSeoPath('/')}
                   onOpenCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
                 />
               }
+            />
+
+            <Route
+              path="/quotes-inbox"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <QuotesInboxPage
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                    onOpenQuotePage={handleNavigateQuote}
+                  />
+                </Suspense>
+              }
+            />
+
+            <Route
+              path="/admin/quotes"
+              element={<Navigate to="/quotes-inbox" replace />}
             />
 
             <Route
@@ -700,6 +728,11 @@ export const SecondaryAppShell: React.FC = () => {
                 }
               />
             ))}
+
+            <Route
+              path="/roof-map"
+              element={<Navigate to="/site-map" replace />}
+            />
 
             <Route
               path="/articles"
@@ -782,6 +815,7 @@ export const SecondaryAppShell: React.FC = () => {
               onClose={() => setIsLeadModalOpen(false)}
               result={result}
               mountingType={input.mountingType}
+              input={input}
             />
           </Suspense>
         )}

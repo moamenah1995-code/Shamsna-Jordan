@@ -1,13 +1,13 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calculator, Compass } from 'lucide-react';
 import {
   AudienceTrack,
   SITE_SERVICES,
   SiteServiceId,
   getServicesByAudience,
 } from '../data/siteServices';
-import { CalculatorInput, FullSolarFeasibilityResult } from '../utils/calculatorEngine';
+import { CalculatorInput, FullSolarFeasibilityResult, formatNumber } from '../utils/calculatorEngine';
 import { DistributionGuideSection } from './DistributionGuideSection';
 import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
@@ -17,6 +17,9 @@ import { CalculatorResultTab, SolarCalculator } from './SolarCalculator';
 import { SolarNewsSection } from './SolarNewsSection';
 import { SolarPdfReport } from './SolarPdfReport';
 
+const RoofSolarMapAnalyzer = lazy(() =>
+  import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
+);
 const SolarEngineerWizard = lazy(() =>
   import('./SolarEngineerWizard').then((m) => ({ default: m.SolarEngineerWizard }))
 );
@@ -103,10 +106,12 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
 
   const isEngineerCalculatorRoute =
     serviceId === 'calculator' && location.search.includes('mode=engineer');
+  const isEngineerSiteMapRoute =
+    serviceId === 'site-map' && location.search.includes('track=engineer');
 
   const effectiveAudienceTrack: AudienceTrack = isVisitorMethodologyRoute
     ? 'visitor'
-    : isEngineerCalculatorRoute
+    : isEngineerCalculatorRoute || isEngineerSiteMapRoute
       ? 'engineer'
       : activeMeta.audienceTrack;
   const effectiveAudienceLabelAr =
@@ -205,6 +210,73 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             isReportUnlocked={isReportUnlocked}
             reportClientName={reportClientName}
           />
+        )}
+
+        {serviceId === 'site-map' && (
+          <div className="space-y-6 pb-10">
+            <Suspense fallback={<SectionFallback />}>
+              <RoofSolarMapAnalyzer
+                input={input}
+                result={result}
+                onChangeInput={onChangeInput}
+                onOpenShadingSimulator={() => {
+                  onTabChange('shading_sim');
+                  onSelectService('calculator', 'mode=engineer&tab=shading_sim');
+                }}
+              />
+            </Suspense>
+
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-amber-300">
+                    تم ربط الموقع والاتجاه تلقائياً مع الحاسبة والتقرير
+                  </div>
+                  <div className="text-sm font-semibold text-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span>
+                      المحافظة: <strong className="text-white">{result.governorate.nameAr}</strong>
+                    </span>
+                    <span className="font-mono-num">
+                      الاتجاه: <strong className="text-amber-300">{result.azimuthDeg}°</strong> · الميل:{' '}
+                      <strong className="text-amber-300">{result.tiltDeg}°</strong>
+                    </span>
+                    <span className="font-mono-num">
+                      السعة المقدرة: <strong className="text-emerald-300">{formatNumber(result.systemSizeKwp, 1)} kWp</strong>
+                    </span>
+                    <span className="font-mono-num">
+                      PR: <strong className="text-emerald-300">{Math.round(result.performanceRatio * 100)}%</strong>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTabChange('summary');
+                      onSelectService(
+                        'calculator',
+                        effectiveAudienceTrack === 'engineer' ? 'mode=engineer' : 'mode=simple'
+                      );
+                    }}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>تطبيق على الحاسبة والنتائج</span>
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectService('engineer')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Compass className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                    <span>فتح في نظام المهندس (5 مراحل)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         )}
 
         {serviceId === 'pro-calculator' && (

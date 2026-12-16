@@ -646,7 +646,9 @@ export function getTieredOnGridPricingJod(
   maxRate: number;
 } {
   let raw = { baseRate: 345, minRate: 325, maxRate: 365 };
-  if (systemSizeKwp <= 5) {
+  if (systemSizeKwp < 3) {
+    raw = { baseRate: 585, minRate: 555, maxRate: 615 };
+  } else if (systemSizeKwp <= 5) {
     raw = { baseRate: 520, minRate: 495, maxRate: 545 };
   } else if (systemSizeKwp <= 15) {
     raw = { baseRate: 440, minRate: 415, maxRate: 465 };

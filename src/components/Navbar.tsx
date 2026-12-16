@@ -35,6 +35,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     activeServiceId === 'calculator' && currentSearch.includes('mode=engineer');
   const isSimpleCalculatorActive =
     activeServiceId === 'calculator' && !currentSearch.includes('mode=engineer');
+  const isSiteMapActive =
+    activeServiceId === 'site-map' || currentPath === '/site-map' || currentPath === '/roof-map';
   const isEngineerMethodologyQuery =
     activeServiceId === 'methodology' &&
     (currentSearch.includes('track=engineer') ||
@@ -107,7 +109,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Zone 2: Crisp single-line nav links separating visitor tools, knowledge hub & engineer analytics */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden md:flex items-center gap-4 lg:gap-5 text-xs lg:text-sm font-medium text-slate-600"
+          className="hidden md:flex items-center gap-3 lg:gap-4 text-xs lg:text-sm font-medium text-slate-600"
         >
           <a
             href="/services?track=visitor"
@@ -128,6 +130,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             className={navLinkClass(isSimpleCalculatorActive)}
           >
             احسب نظامك
+          </a>
+          <a
+            href="/site-map"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('site-map');
+            }}
+            className={navLinkClass(isSiteMapActive)}
+          >
+            خرائط جوجل
           </a>
           <a
             href="/equipment"
@@ -260,6 +272,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           className={mobileLinkClass(isSimpleCalculatorActive)}
         >
           احسب نظامك
+        </a>
+        <a
+          href="/site-map"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('site-map');
+          }}
+          className={mobileLinkClass(isSiteMapActive)}
+        >
+          خرائط جوجل
         </a>
         <a
           href="/equipment"
