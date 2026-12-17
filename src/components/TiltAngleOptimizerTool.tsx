@@ -5,6 +5,7 @@ import {
   CalendarRange,
   CheckCircle2,
   Compass,
+  Crosshair,
   MapPin,
   Sliders,
   Sun,
@@ -31,6 +32,7 @@ import {
   analyzeGovernorateTiltAngles,
   getAllGovernoratesTiltComparison,
 } from '../utils/tiltOptimizerEngine';
+import { resolveClimateStressByCoordinates } from '../utils/jordanGeoCsfResolver';
 import { formatJod, formatNumber } from '../utils/calculatorEngine';
 
 interface TiltAngleOptimizerToolProps {
@@ -54,7 +56,13 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
   onOpenCalculator,
   onBackHome,
 }) => {
-  const [governorateId, setGovernorateId] = useState<string>(initialGovernorateId);
+  const initialGovObj =
+    JORDAN_GOVERNORATES.find((g) => g.id === initialGovernorateId) ?? JORDAN_GOVERNORATES[0];
+  const [governorateId, setGovernorateId] = useState<string>(initialGovObj.id);
+  const [coordLat, setCoordLat] = useState<number>(initialGovObj.lat);
+  const [coordLng, setCoordLng] = useState<number>(initialGovObj.lng);
+  const [isLocatingGps, setIsLocatingGps] = useState<boolean>(false);
+  const [gpsErrorAr, setGpsErrorAr] = useState<string | null>(null);
   const [systemSizeKwp, setSystemSizeKwp] = useState<number>(
     Math.max(1, Math.min(200, initialSystemSizeKwp || 6))
   );
@@ -68,7 +76,12 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
 
   useEffect(() => {
     if (initialGovernorateId) {
+      const targetGov = JORDAN_GOVERNORATES.find((g) => g.id === initialGovernorateId);
       setGovernorateId(initialGovernorateId);
+      if (targetGov) {
+        setCoordLat(targetGov.lat);
+        setCoordLng(targetGov.lng);
+      }
     }
   }, [initialGovernorateId]);
 
@@ -84,15 +97,55 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
     }
   }, [initialBaselineTiltDeg]);
 
+  const handleGovernorateSelect = (nextGovId: string) => {
+    setGovernorateId(nextGovId);
+    setGpsErrorAr(null);
+    const govObj = JORDAN_GOVERNORATES.find((g) => g.id === nextGovId);
+    if (govObj) {
+      setCoordLat(govObj.lat);
+      setCoordLng(govObj.lng);
+    }
+  };
+
+  const handleCoordinateChange = (nextLat: number, nextLng: number) => {
+    const safeLat = Math.max(28.5, Math.min(34.0, Number(nextLat.toFixed(4))));
+    const safeLng = Math.max(34.5, Math.min(39.5, Number(nextLng.toFixed(4))));
+    setCoordLat(safeLat);
+    setCoordLng(safeLng);
+    const resolved = resolveClimateStressByCoordinates(safeLat, safeLng);
+    setGovernorateId(resolved.governorateId);
+  };
+
+  const handleUseGpsCoordinates = () => {
+    if (!navigator.geolocation) {
+      setGpsErrorAr('المتصفح لا يدعم تحديد الإحداثيات الجغرافية (GPS).');
+      return;
+    }
+    setIsLocatingGps(true);
+    setGpsErrorAr(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsLocatingGps(false);
+        handleCoordinateChange(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => {
+        setIsLocatingGps(false);
+        setGpsErrorAr('تعذر قراءة GPS؛ يمكنك اختيار المحافظة أو تعديل خط العرض والطول مباشرة.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
   const analysis = useMemo(
     () =>
       analyzeGovernorateTiltAngles({
         governorateId,
+        latitudeDegOverride: coordLat,
         systemPr: 0.79,
         customBaselineTiltDeg,
         albedo,
       }),
-    [governorateId, customBaselineTiltDeg, albedo]
+    [governorateId, coordLat, customBaselineTiltDeg, albedo]
   );
 
   const allGovRows = useMemo(() => getAllGovernoratesTiltComparison(0.79), []);
@@ -202,7 +255,7 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
             <select
               id="tilt-gov-select"
               value={governorateId}
-              onChange={(e) => setGovernorateId(e.target.value)}
+              onChange={(e) => handleGovernorateSelect(e.target.value)}
               className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl font-bold cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400"
             >
               {JORDAN_GOVERNORATES.map((g) => (
@@ -269,6 +322,75 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Governorate Coordinates Calibration Bar */}
+        <div className="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3.5 flex flex-wrap items-end justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="tilt-coord-lat" className="block text-slate-300 font-semibold mb-1">
+                خط العرض للمحافظة (°N Latitude)
+              </label>
+              <input
+                id="tilt-coord-lat"
+                type="number"
+                dir="ltr"
+                min={28.5}
+                max={34.0}
+                step={0.001}
+                value={coordLat}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isFinite(val)) handleCoordinateChange(val, coordLng);
+                }}
+                className="w-32 px-3 py-2 bg-slate-900 border border-slate-600 text-amber-300 rounded-xl font-mono tabular-nums font-bold focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="tilt-coord-lng" className="block text-slate-300 font-semibold mb-1">
+                خط الطول (°E Longitude)
+              </label>
+              <input
+                id="tilt-coord-lng"
+                type="number"
+                dir="ltr"
+                min={34.5}
+                max={39.5}
+                step={0.001}
+                value={coordLng}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isFinite(val)) handleCoordinateChange(coordLat, val);
+                }}
+                className="w-32 px-3 py-2 bg-slate-900 border border-slate-600 text-white rounded-xl font-mono tabular-nums font-bold focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+
+            <div className="pb-1.5 text-slate-300">
+              المعايرة الفلكية لخط العرض:{' '}
+              <strong className="text-emerald-300 font-mono tabular-nums">
+                {analysis.pvgisCalibratedAnnualTiltDeg}°
+              </strong>{' '}
+              <span className="text-slate-400">({analysis.governorate.utilityId})</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleUseGpsCoordinates}
+            disabled={isLocatingGps}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 disabled:opacity-60 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{isLocatingGps ? 'جاري قراءة الإحداثيات...' : 'حساب من إحداثياتي (GPS)'}</span>
+          </button>
+        </div>
+
+        {gpsErrorAr && (
+          <div className="text-xs text-amber-300 bg-amber-950/50 border border-amber-700/50 rounded-xl px-3 py-2">
+            {gpsErrorAr}
+          </div>
+        )}
       </div>
 
       {appliedBannerAr && (

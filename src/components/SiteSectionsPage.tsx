@@ -94,6 +94,18 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
       highlighted: false,
       onClick: () => onOpenServiceSection('site-map'),
     },
+    {
+      id: 'tilt-optimizer',
+      order: '06',
+      title: 'حاسبة زاوية الميل المثلى حسب إحداثيات المحافظة',
+      meta: 'PVGIS · زوايا الصيف والشتاء · الكفاءة',
+      description:
+        'احسب زاوية الميل السنوية والموسمية المثلى لألواح الطاقة الشمسية بناءً على إحداثيات محافظتك لرفع الإنتاجية.',
+      outcome: 'حساب زاوية الميل',
+      icon: Compass,
+      highlighted: false,
+      onClick: () => onOpenServiceSection('tilt-optimizer'),
+    },
   ];
 
   const engineerCards = [

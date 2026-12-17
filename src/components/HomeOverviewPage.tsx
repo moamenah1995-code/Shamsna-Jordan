@@ -18,8 +18,10 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { JORDAN_GOVERNORATES } from '../data/jordanSolarData';
 import { formatJordanPriceDateAr, usePrices } from '../lib/hooks/usePrices';
 import { calculateSolarFeasibility, formatJod, formatNumber, type SectorType } from '../utils/calculatorEngine';
+import { analyzeGovernorateTiltAngles } from '../utils/tiltOptimizerEngine';
 import { BrandLogo } from './BrandLogo';
 
 type HomeMarketScenarioId = 'res_high' | 'res_mid' | 'res_unsubsidized' | 'commercial_mid';
@@ -121,7 +123,18 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
   const [activeTrack, setActiveTrack] = useState<AudienceTrack>('visitor');
   const [marketScenarioId, setMarketScenarioId] = useState<HomeMarketScenarioId>('res_high');
   const [equipmentTierId, setEquipmentTierId] = useState<HomeEquipmentTierId>('standard_tier1');
+  const [tiltGovId, setTiltGovId] = useState<string>('amman');
   const { data: livePrices, versionTick: pricesVersionTick, isLoading: pricesLoading, refresh: refreshPrices } = usePrices();
+
+  const homeTiltEval = useMemo(() => {
+    const gov = JORDAN_GOVERNORATES.find((g) => g.id === tiltGovId) ?? JORDAN_GOVERNORATES[0];
+    const analysis = analyzeGovernorateTiltAngles({
+      governorateId: gov.id,
+      latitudeDegOverride: gov.lat,
+      systemPr: 0.79,
+    });
+    return { gov, analysis };
+  }, [tiltGovId]);
 
   const quickMarketEval = useMemo(() => {
     const scenario =
@@ -944,6 +957,100 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     من نحن
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Optimal Solar Panel Tilt Angle Calculator by Governorate Coordinates */}
+          <div className="pt-8 border-t border-slate-200">
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-800">
+                    <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>حاسبة هندسية · معادلات الشمس لخط عرض المحافظة</span>
+                  </div>
+                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
+                    حساب زاوية الميل المثلى للألواح الشمسية بناءً على إحداثيات المحافظة
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600">
+                    اختر محافظتك لعرض إحداثياتها الجغرافية والزاوية الثابتة السنوية والزوايا الموسمية المثلى لتعظيم الإنتاج السنوي.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openService('tilt-optimizer')}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>فتح الحاسبة التفصيلية (12 شهراً)</span>
+                  <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="اختر المحافظة لحساب زاوية الميل المثلى">
+                {JORDAN_GOVERNORATES.map((gov) => {
+                  const active = gov.id === homeTiltEval.gov.id;
+                  return (
+                    <button
+                      key={gov.id}
+                      type="button"
+                      onClick={() => setTiltGovId(gov.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-amber-500'
+                      }`}
+                    >
+                      {gov.nameAr}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                  <div className="text-[11px] text-slate-500">إحداثيات {homeTiltEval.gov.nameAr}</div>
+                  <div dir="ltr" className="font-mono-num text-sm font-extrabold text-slate-900 mt-1 tabular-nums">
+                    {homeTiltEval.gov.lat.toFixed(4)}°N, {homeTiltEval.gov.lng.toFixed(4)}°E
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    شركة التوزيع: {homeTiltEval.gov.utilityId}
+                  </div>
+                </div>
+
+                <div className="bg-white border border-amber-300 rounded-xl p-3.5">
+                  <div className="text-[11px] text-slate-500">زاوية الميل السنوية المثلى</div>
+                  <div className="font-mono-num text-xl font-extrabold text-amber-800 mt-0.5 tabular-nums">
+                    {homeTiltEval.analysis.pvgisCalibratedAnnualTiltDeg}°{' '}
+                    <span className="text-xs font-bold text-slate-600">جنوباً 180°</span>
+                  </div>
+                  <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                    حساب فلكي: {homeTiltEval.analysis.optimalFixedAnnualTiltDeg}°
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                  <div className="text-[11px] text-slate-500">الزاوية الموسمية (صيف / شتاء)</div>
+                  <div className="font-mono-num text-sm font-extrabold text-slate-900 mt-1 tabular-nums">
+                    صيف {homeTiltEval.analysis.twoSeasonTilts.summerAprToSepDeg}° · شتاء{' '}
+                    {homeTiltEval.analysis.twoSeasonTilts.winterOctToMarDeg}°
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    رفع إنتاجية مقارنة بالتمديد المسطح
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                  <div className="text-[11px] text-slate-500">الإنتاج النوعي والتباعد الموصى به</div>
+                  <div className="font-mono-num text-sm font-extrabold text-emerald-700 mt-1 tabular-nums">
+                    {formatNumber(homeTiltEval.analysis.strategies[1].annualSpecificYieldKwhPerKwp, 0)} kWh/kWp
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5 font-mono-num">
+                    تباعد الصفوف ≥ {homeTiltEval.analysis.strategies[1].requiredRowPitchM} م
+                  </div>
+                </div>
               </div>
             </div>
           </div>

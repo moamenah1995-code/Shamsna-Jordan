@@ -68,6 +68,11 @@ const QuotesInboxPage = lazy(() =>
     default: m.QuotesInboxPage,
   }))
 );
+const GoogleMapsDiagnosticPage = lazy(() =>
+  import('./GoogleMapsDiagnosticPage').then((m) => ({
+    default: m.GoogleMapsDiagnosticPage,
+  }))
+);
 
 export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   inputMode: 'kwh',
@@ -261,6 +266,8 @@ export const SecondaryAppShell: React.FC = () => {
     normalizedPathname === '/install-guide' || normalizedPathname === '/installation';
   const isEquipmentRoute = normalizedPathname === '/equipment';
   const isQuoteRoute = normalizedPathname === '/quote';
+  const isMapsTestRoute =
+    normalizedPathname === '/maps-test' || normalizedPathname === '/google-maps-test';
   const isQuotesInboxRoute =
     normalizedPathname === '/quotes-inbox' || normalizedPathname === '/admin/quotes';
   const isAboutRoute = normalizedPathname === '/about' || normalizedPathname === '/contact';
@@ -301,6 +308,7 @@ export const SecondaryAppShell: React.FC = () => {
     isPrivacyRoute ||
     isTermsRoute ||
     isQuoteRoute ||
+    isMapsTestRoute ||
     isQuotesInboxRoute ||
     isAboutRoute ||
     isServicesDirectoryRoute ||
@@ -320,63 +328,69 @@ export const SecondaryAppShell: React.FC = () => {
     ? staticRouteSeoMeta.title
     : activeServiceMeta
       ? `${activeServiceMeta.titleAr} | شمسنا الأردن`
-      : isInstallGuideRoute
-        ? 'تركيب النظام — المرشد الهندسي المباشر | شمسنا الأردن'
-        : isSectionsRoute
-          ? 'أقسام الموقع | شمسنا الأردن'
-          : isQuoteRoute
-            ? 'طلب عروض أسعار | شمسنا الأردن'
-            : isAboutRoute
-              ? 'من نحن واتصل بنا | شمسنا الأردن'
-              : isServicesDirectoryRoute
-                ? 'خدمات الموقع | شمسنا الأردن'
-                : isProCalculatorRoute
-                  ? 'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية | شمسنا الأردن'
-                  : isEngineerRoute
-                    ? 'نظام المهندس الشمسي المتكامل في الأردن | شمسنا الأردن'
-                    : activeSeoPage
-                      ? activeSeoPage.metaTitle
-                      : DEFAULT_SEO_META.metaTitle;
+      : isMapsTestRoute
+        ? 'اختبار خرائط جوجل وتحديد مواقع المحافظات الأردنية | شمسنا الأردن'
+        : isInstallGuideRoute
+          ? 'تركيب النظام — المرشد الهندسي المباشر | شمسنا الأردن'
+          : isSectionsRoute
+            ? 'أقسام الموقع | شمسنا الأردن'
+            : isQuoteRoute
+              ? 'طلب عروض أسعار | شمسنا الأردن'
+              : isAboutRoute
+                ? 'من نحن واتصل بنا | شمسنا الأردن'
+                : isServicesDirectoryRoute
+                  ? 'خدمات الموقع | شمسنا الأردن'
+                  : isProCalculatorRoute
+                    ? 'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية | شمسنا الأردن'
+                    : isEngineerRoute
+                      ? 'نظام المهندس الشمسي المتكامل في الأردن | شمسنا الأردن'
+                      : activeSeoPage
+                        ? activeSeoPage.metaTitle
+                        : DEFAULT_SEO_META.metaTitle;
 
   const headDescription = staticRouteSeoMeta
     ? staticRouteSeoMeta.description
     : activeServiceMeta
       ? activeServiceMeta.summaryAr
-      : isInstallGuideRoute
-        ? 'المرشد المباشر لتركيب أنظمة الطاقة الشمسية في الأردن: اختيار نوع النظام، الحساب من الفاتورة أو الاستهلاك، الموقع والبلدية وشركة الكهرباء والسخان الشمسي، خرائط جوجل والظلال، ومواصفات وأسعار كل قطعة.'
-        : isSectionsRoute
-          ? 'أقسام موقع شمسنا الأردن: تركيب النظام، خدمات الموقع، الحاسبة الشمسية، نظام المهندس، أخبار المهندس، وطلب عروض أسعار.'
-          : isQuoteRoute
-            ? 'اطلب 3 عروض أسعار مجانية لنظام الطاقة الشمسية الخاص بك من شركات تركيب معتمدة في محافظتك.'
-            : isServicesDirectoryRoute
-              ? 'اختر الخدمة المطلوبة في منصة شمسنا الأردن: الحاسبة الفورية وتقويم الصيانة، نظام المهندس، الحاسبة المتطورة، مكونات النظام، التقارير، شركات التوزيع، الأخبار، الأسئلة الشائعة، والمنهجية.'
-              : isProCalculatorRoute
-                ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
-                : isEngineerRoute
-                  ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
-                  : activeSeoPage
-                    ? activeSeoPage.metaDescription
-                    : DEFAULT_SEO_META.metaDescription;
+      : isMapsTestRoute
+        ? 'صفحة اختبار معزولة للتحقق من تحميل مفتاح خرائط جوجل والترميز الجغرافي وتحديد مواقع المحافظات الأردنية الـ 12 بدقة.'
+        : isInstallGuideRoute
+          ? 'المرشد المباشر لتركيب أنظمة الطاقة الشمسية في الأردن: اختيار نوع النظام، الحساب من الفاتورة أو الاستهلاك، الموقع والبلدية وشركة الكهرباء والسخان الشمسي، خرائط جوجل والظلال، ومواصفات وأسعار كل قطعة.'
+          : isSectionsRoute
+            ? 'أقسام موقع شمسنا الأردن: تركيب النظام، خدمات الموقع، الحاسبة الشمسية، نظام المهندس، أخبار المهندس، وطلب عروض أسعار.'
+            : isQuoteRoute
+              ? 'اطلب 3 عروض أسعار مجانية لنظام الطاقة الشمسية الخاص بك من شركات تركيب معتمدة في محافظتك.'
+              : isServicesDirectoryRoute
+                ? 'اختر الخدمة المطلوبة في منصة شمسنا الأردن: الحاسبة الفورية وتقويم الصيانة، نظام المهندس، الحاسبة المتطورة، مكونات النظام، التقارير، شركات التوزيع، الأخبار، الأسئلة الشائعة، والمنهجية.'
+                : isProCalculatorRoute
+                  ? 'قسم حسابي مستقل لحساب شرائح التعرفة الأردنية (منزلي، تجاري، صناعي)، مقارنة On-Grid و Hybrid و Off-Grid، والمواصفات الهندسية للقطع.'
+                  : isEngineerRoute
+                    ? 'نظام هندسي متكامل على 5 مراحل: المعاينة الميدانية وخرائط جوجل والطقس، حسابات التحجيم والبطاريات LV/HV، مقارنة القطع والوكلاء، جدول الكميات (BOQ)، والتراخيص والربط.'
+                    : activeSeoPage
+                      ? activeSeoPage.metaDescription
+                      : DEFAULT_SEO_META.metaDescription;
 
   const headCanonicalPath = staticRouteSeoMeta
     ? staticRouteSeoMeta.canonicalPath
     : isEquipmentRoute
       ? '/equipment'
-      : activeServiceId
-        ? `/${activeServiceId}`
-        : isInstallGuideRoute
-          ? '/installation'
-          : isSectionsRoute
-            ? '/sections'
-            : isQuoteRoute
-              ? '/quote'
-              : isAboutRoute
-                ? '/about'
-                : isServicesDirectoryRoute
-                  ? '/services'
-                  : activeSeoPage
-                    ? activeSeoPage.path
-                    : '/';
+      : isMapsTestRoute
+        ? '/maps-test'
+        : activeServiceId
+          ? `/${activeServiceId}`
+          : isInstallGuideRoute
+            ? '/installation'
+            : isSectionsRoute
+              ? '/sections'
+              : isQuoteRoute
+                ? '/quote'
+                : isAboutRoute
+                  ? '/about'
+                  : isServicesDirectoryRoute
+                    ? '/services'
+                    : activeSeoPage
+                      ? activeSeoPage.path
+                      : '/';
 
   const headFaqs = useMemo(
     () =>
@@ -539,6 +553,22 @@ export const SecondaryAppShell: React.FC = () => {
             <Route
               path="/terms-of-service"
               element={<Navigate to="/terms" replace />}
+            />
+
+            <Route
+              path="/maps-test"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <GoogleMapsDiagnosticPage
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                    onOpenSiteMap={() => handleNavigateServiceSection('site-map')}
+                  />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/google-maps-test"
+              element={<Navigate to="/maps-test" replace />}
             />
 
             <Route

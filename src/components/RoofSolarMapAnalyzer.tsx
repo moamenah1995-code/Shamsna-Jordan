@@ -300,6 +300,8 @@ interface InnerMapWorkspaceProps extends RoofSolarMapAnalyzerProps {
   consentGranted: boolean;
   onGrantConsent: () => void;
   onRevokeConsent: () => void;
+  providerError?: boolean;
+  onRetryMap?: () => void;
 }
 
 const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
@@ -310,6 +312,8 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   consentGranted,
   onGrantConsent,
   onRevokeConsent,
+  providerError = false,
+  onRetryMap,
 }) => {
   const map = useMap();
   const loadingStatus = useApiLoadingStatus();
@@ -349,11 +353,36 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     resetSession,
   } = useJordanPlaceAutocomplete(searchQuery, consentGranted);
 
+  const [runtimeAuthFailed, setRuntimeAuthFailed] = useState<boolean>(() =>
+    Boolean((window as unknown as Record<string, unknown>).__gmpAuthFailed)
+  );
+  const [loadStalled, setLoadStalled] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onAuthFailure = () => setRuntimeAuthFailed(true);
+    window.addEventListener('gmp-auth-failure', onAuthFailure);
+    return () => window.removeEventListener('gmp-auth-failure', onAuthFailure);
+  }, []);
+
   useEffect(() => {
     if (loadingStatus === APILoadingStatus.AUTH_FAILURE) {
+      setRuntimeAuthFailed(true);
       window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
     }
-  }, [loadingStatus]);
+    if (
+      loadingStatus === APILoadingStatus.LOADED ||
+      loadingStatus === APILoadingStatus.FAILED ||
+      loadingStatus === APILoadingStatus.AUTH_FAILURE ||
+      providerError
+    ) {
+      setLoadStalled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setLoadStalled(true);
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [loadingStatus, providerError]);
 
   // Keep map centered on governorate when user hasn't locked a custom pin yet
   useEffect(() => {
@@ -1117,16 +1146,52 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
 
           <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
             {loadingStatus === APILoadingStatus.FAILED ||
-            loadingStatus === APILoadingStatus.AUTH_FAILURE ? (
-              <div className="h-[420px] sm:h-[460px] flex flex-col items-center justify-center p-6 text-center text-slate-600 space-y-2">
-                <MapPin className="w-8 h-8 text-amber-600" />
-                <p className="text-sm font-bold text-slate-900">تعذر تحميل عرض الخريطة التفاعلية حالياً</p>
-                <p className="text-xs max-w-md">
-                  يمكنك الاستمرار في استخدام الحاسبة وضبط زاوية الميل والاتجاه والظلال أدناه بدقة وفق معطيات محافظتك.
-                </p>
+            loadingStatus === APILoadingStatus.AUTH_FAILURE ||
+            runtimeAuthFailed ||
+            providerError ||
+            loadStalled ? (
+              <div className="min-h-[360px] sm:min-h-[420px] flex flex-col items-center justify-center p-6 text-center text-slate-700 bg-slate-50 space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <MapPin className="w-6 h-6" />
+                </div>
+                <div className="space-y-1.5 max-w-lg">
+                  <p className="text-sm sm:text-base font-extrabold text-slate-900">
+                    {loadingStatus === APILoadingStatus.AUTH_FAILURE || runtimeAuthFailed
+                      ? 'تعذر تفعيل عرض خرائط جوجل التفاعلية على هذا النطاق أو تم بلوغ الحصة اليومية'
+                      : 'تعذر تحميل طبقة خرائط جوجل التفاعلية حالياً'}
+                  </p>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    يمكنك الاستمرار بسلاسة عبر البحث عن اسم الحي أو لصق إحداثيات منزلك في شريط البحث أعلاه أو اختيار محافظتك أدناه، وسيتم تحديث زاوية الميل المثلى والجدوى تلقائياً.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                  <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-mono-num text-slate-800">
+                    الموقع النشط: {pinPos.lat.toFixed(4)}, {pinPos.lng.toFixed(4)} ({result.governorate.nameAr})
+                  </span>
+                  {onRetryMap && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoadStalled(false);
+                        setRuntimeAuthFailed(false);
+                        onRetryMap();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>إعادة تحميل الخريطة</span>
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="h-[420px] sm:h-[460px] w-full relative">
+                {(loadingStatus === APILoadingStatus.NOT_LOADED ||
+                  loadingStatus === APILoadingStatus.LOADING) && (
+                  <div className="pointer-events-none absolute top-3 left-3 z-20 bg-slate-900/85 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs">
+                    جاري تحميل خرائط جوجل والأقمار الصناعية...
+                  </div>
+                )}
                 <Map
                   mapId="DEMO_MAP_ID"
                   defaultCenter={pinPos}
@@ -1984,10 +2049,27 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
   embedded = false,
   ...props
 }) => {
-  const { apiKey: mapsApiKey, isResolving: isResolvingMapsKey } = useGoogleMapsApiKey();
+  const {
+    apiKey: mapsApiKey,
+    isResolving: isResolvingMapsKey,
+    error: mapsKeyError,
+    retry: retryMapsKey,
+  } = useGoogleMapsApiKey();
   const [consentGranted, setConsentGranted] = useState<boolean>(
     Boolean(props.input.siteLocation)
   );
+  const [providerError, setProviderError] = useState<boolean>(false);
+  const [providerRetryKey, setProviderRetryKey] = useState<number>(0);
+
+  useEffect(() => {
+    setProviderError(false);
+  }, [mapsApiKey, providerRetryKey]);
+
+  const handleRetryMap = useCallback(() => {
+    setProviderError(false);
+    setProviderRetryKey((k) => k + 1);
+    retryMapsKey();
+  }, [retryMapsKey]);
 
   const innerContent = (
     <>
@@ -2008,16 +2090,20 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
 
       {mapsApiKey ? (
         <APIProvider
+          key={`gmp-${providerRetryKey}`}
           apiKey={mapsApiKey}
           language="ar"
           region="JO"
           libraries={['places', 'marker', 'geometry']}
+          onError={() => setProviderError(true)}
         >
           <InnerMapWorkspace
             {...props}
             consentGranted={consentGranted}
             onGrantConsent={() => setConsentGranted(true)}
             onRevokeConsent={() => setConsentGranted(false)}
+            providerError={providerError}
+            onRetryMap={handleRetryMap}
           />
         </APIProvider>
       ) : isResolvingMapsKey ? (
@@ -2025,8 +2111,68 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
           جاري تهيئة خرائط جوجل والأقمار الصناعية...
         </div>
       ) : (
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-600">
-          مفتاح خرائط جوجل غير متاح في بيئة التشغيل الحالية. يمكنك استخدام حاسبة الجدوى والتقرير الهندسي بالبيانات المحلية للمحافظة.
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+                <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {mapsKeyError === 'network'
+                    ? 'تعذر الاتصال بخادم تهيئة خرائط جوجل حالياً'
+                    : 'تعمل الحاسبة الآن بالوضع المحلي السريع لجميع محافظات الأردن'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">
+                اختر محافظتك أدناه لضبط زاوية الميل المثلى والإشعاع الشمسي فوراً، ويمكنك إعادة محاولة تحميل الخريطة في أي وقت.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetryMap}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>إعادة محاولة تحميل الخريطة</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+            {JORDAN_GOVERNORATES.map((gov) => {
+              const active = props.result.governorate.id === gov.id;
+              return (
+                <button
+                  key={gov.id}
+                  type="button"
+                  onClick={() =>
+                    props.onChangeInput({
+                      governorateId: gov.id,
+                      tiltDeg: gov.optimalTiltDeg,
+                      siteLocation: {
+                        lat: gov.lat,
+                        lng: gov.lng,
+                        addressAr: `محافظة ${gov.nameAr}`,
+                        municipalityAr: null,
+                        source: 'search',
+                        buildingAreaM2: props.input.availableRoofAreaM2 ?? null,
+                        solarApiSunshineHours: null,
+                        weather: null,
+                      },
+                    })
+                  }
+                  className={`text-right px-3 py-2 rounded-xl border text-xs transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-slate-900 text-white border-slate-900 font-extrabold'
+                      : 'bg-white text-slate-800 border-slate-200 hover:border-amber-500'
+                  }`}
+                >
+                  <div>{gov.nameAr}</div>
+                  <div className={`text-[10px] font-mono-num ${active ? 'text-amber-300' : 'text-slate-500'}`}>
+                    ميل {gov.optimalTiltDeg}° · {gov.utilityId}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </>
