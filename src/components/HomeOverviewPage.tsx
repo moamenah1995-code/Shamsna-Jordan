@@ -520,6 +520,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     </button>
                     <button
                       type="button"
+                      onClick={() => openService('tilt-optimizer')}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-slate-900 bg-white border border-slate-200 hover:border-amber-400 transition-colors cursor-pointer"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                      <span>زاوية الميل المثلى للمحافظات</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openService('distribution')}
                       className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-800 hover:text-amber-800 hover:bg-white transition-colors cursor-pointer"
                     >
@@ -655,6 +663,14 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                     >
                       <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
                       <span>خرائط جوجل للمواقع والأسطح والاتجاهات</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openService('tilt-optimizer')}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-slate-900 bg-white border border-slate-300 hover:border-amber-500 hover:text-amber-900 transition-colors cursor-pointer"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                      <span>حاسبة زاوية الميل المثلى للمحافظات</span>
                     </button>
                     <button
                       type="button"

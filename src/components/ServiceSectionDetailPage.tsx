@@ -303,9 +303,12 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               initialSystemSizeKwp={result.systemSizeKwp}
               initialBaselineTiltDeg={result.tiltDeg}
               onApplyToCalculator={(patch) => {
-                onChangeInput(patch);
+                onChangeInput({
+                  ...patch,
+                  roofOrientationMode: 'south',
+                });
               }}
-              onBackHome={() => onBackToServices('engineer')}
+              onBackHome={() => onBackToServices(effectiveAudienceTrack)}
             />
           </Suspense>
         )}

@@ -53,6 +53,15 @@ export interface GovernorateTiltComparisonRow {
   gainMonthlyVsFixedPct: number;
 }
 
+export interface TiltAngleCurvePoint {
+  tiltDeg: number;
+  annualPoaKwhM2: number;
+  annualSpecificYieldKwhPerKwp: number;
+  relativeEfficiencyPct: number; // 100.0 at annual optimum
+  gainVsFlat10Pct: number;
+  isOptimalAnnual: boolean;
+}
+
 export interface TiltOptimizerAnalysis {
   governorate: GovernorateData;
   latitudeDeg: number;
@@ -61,6 +70,7 @@ export interface TiltOptimizerAnalysis {
   customBaselineTiltDeg: number;
   optimalFixedAnnualTiltDeg: number;
   pvgisCalibratedAnnualTiltDeg: number;
+  customBaselineEfficiencyPct: number;
   twoSeasonTilts: {
     summerAprToSepDeg: number;
     winterOctToMarDeg: number;
@@ -73,6 +83,7 @@ export interface TiltOptimizerAnalysis {
   };
   monthlyPoints: MonthlyTiltPoint[];
   strategies: TiltStrategySummary[];
+  angleEfficiencyCurve: TiltAngleCurvePoint[];
   bestGainVsCustomBaselinePct: number;
   bestGainVsFixedAnnualPct: number;
   annualSpecificYieldFlat10: number;
@@ -590,6 +601,42 @@ export function analyzeGovernorateTiltAngles(params: {
     Math.min(33, Math.round(Math.abs(latDeg) * 1.25 - 9.8))
   );
 
+  const angleCurveTilts = Array.from({ length: 26 }, (_, i) => i * 2);
+  if (!angleCurveTilts.includes(optimalFixedAnnualTiltDeg)) {
+    angleCurveTilts.push(optimalFixedAnnualTiltDeg);
+    angleCurveTilts.sort((a, b) => a - b);
+  }
+
+  const angleEfficiencyCurve: TiltAngleCurvePoint[] = angleCurveTilts.map((beta) => {
+    let annualPoa = 0;
+    for (let mIdx = 0; mIdx < 12; mIdx++) {
+      const res = computeDailyPoaForMonth({
+        latDeg,
+        monthIdx: mIdx,
+        dailyGhiKwhM2: monthlyGhi[mIdx],
+        tiltDeg: beta,
+        albedo,
+      });
+      annualPoa += res.poaKwhM2Day * MONTH_DEFS[mIdx].days;
+    }
+    return {
+      tiltDeg: beta,
+      annualPoaKwhM2: Math.round(annualPoa),
+      annualSpecificYieldKwhPerKwp: Math.round(annualPoa * systemPr),
+      relativeEfficiencyPct: Number(
+        ((annualPoa / Math.max(1, sumFixed)) * 100).toFixed(1)
+      ),
+      gainVsFlat10Pct: Number(
+        (((annualPoa - sumFlat10) / Math.max(1, sumFlat10)) * 100).toFixed(1)
+      ),
+      isOptimalAnnual: beta === optimalFixedAnnualTiltDeg,
+    };
+  });
+
+  const customBaselineEfficiencyPct = Number(
+    ((sumCustom / Math.max(1, sumFixed)) * 100).toFixed(1)
+  );
+
   return {
     governorate,
     latitudeDeg: latDeg,
@@ -598,6 +645,7 @@ export function analyzeGovernorateTiltAngles(params: {
     customBaselineTiltDeg,
     optimalFixedAnnualTiltDeg,
     pvgisCalibratedAnnualTiltDeg,
+    customBaselineEfficiencyPct,
     twoSeasonTilts: {
       summerAprToSepDeg,
       winterOctToMarDeg,
@@ -610,6 +658,7 @@ export function analyzeGovernorateTiltAngles(params: {
     },
     monthlyPoints,
     strategies,
+    angleEfficiencyCurve,
     bestGainVsCustomBaselinePct,
     bestGainVsFixedAnnualPct,
     annualSpecificYieldFlat10: Math.round(sumFlat10 * systemPr),

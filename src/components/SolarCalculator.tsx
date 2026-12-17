@@ -11,6 +11,7 @@ import {
   Camera,
   CheckCircle2,
   ChevronDown,
+  Compass,
   Factory,
   FileText,
   HardHat,
@@ -103,6 +104,11 @@ const PvgisGovernorateIrradianceTable = lazy(() =>
     default: m.PvgisGovernorateIrradianceTable,
   }))
 );
+const TiltAngleOptimizerTool = lazy(() =>
+  import('./TiltAngleOptimizerTool').then((m) => ({
+    default: m.TiltAngleOptimizerTool,
+  }))
+);
 import { AccordionCard } from './AccordionCard';
 import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart';
 import { EngineeringMethodologyModal } from './EngineeringMethodologyModal';
@@ -114,6 +120,7 @@ export type CalculatorResultTab =
   | 'summary'
   | 'financial'
   | 'roof_map'
+  | 'tilt_angle'
   | 'shading_sim'
   | 'maintenance'
   | 'bos';
@@ -193,6 +200,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
           label: calcMode === 'simple' ? 'التوفير المالي' : 'التحليل المالي',
         },
         { id: 'roof_map' as const, label: 'خرائط جوجل والسطح' },
+        { id: 'tilt_angle' as const, label: 'زاوية الميل المثلى' },
         ...(calcMode === 'engineer'
           ? [
               { id: 'shading_sim' as const, label: 'محاكي الظلال 3D' },
@@ -396,6 +404,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   useEffect(() => {
     if (
       tabParam === 'roof_map' ||
+      tabParam === 'tilt_angle' ||
       tabParam === 'shading_sim' ||
       tabParam === 'financial' ||
       tabParam === 'maintenance' ||
@@ -1503,6 +1512,25 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       );
                     })}
                   </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span>
+                      الميل الحالي:{' '}
+                      <strong className="font-mono tabular-nums text-slate-900">{result.tiltDeg}°</strong>{' '}
+                      (الأمثل لمحافظة {result.governorate.nameAr}:{' '}
+                      <strong className="font-mono tabular-nums text-emerald-700">
+                        {result.governorate.optimalTiltDeg}°
+                      </strong>
+                      )
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => selectResultTab('tilt_angle')}
+                      className="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-slate-950 underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                    >
+                      <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>حاسبة زاوية الميل المثلى</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1931,6 +1959,14 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         );
                       })}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => selectResultTab('tilt_angle')}
+                      className="w-full py-1.5 px-2.5 text-[11px] font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>فتح منحنى الكفاءة وجدول الزوايا الشهرية لمحافظة {result.governorate.nameAr}</span>
+                    </button>
                   </div>
 
                   {/* C. Linear Shading Slider (0-20%) + >10% Optimizer Warning & Topology */}
@@ -2529,8 +2565,8 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 aria-label="أقسام نتائج التحليل الشمسي"
                 className={`bg-white border border-slate-200 rounded-2xl p-1.5 grid gap-1.5 shadow-2xs ${
                   calcMode === 'simple'
-                    ? 'grid-cols-2 sm:grid-cols-4'
-                    : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+                    ? 'grid-cols-2 sm:grid-cols-5'
+                    : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7'
                 }`}
               >
                 {resultTabs.map((tab, idx) => {
@@ -2562,6 +2598,17 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                               isActive
                                 ? 'text-amber-400 scale-105'
                                 : 'text-amber-500 group-hover/tab:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        );
+                      case 'tilt_angle':
+                        return (
+                          <Compass
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isActive
+                                ? 'text-amber-400 scale-105'
+                                : 'text-amber-600 group-hover/tab:scale-110'
                             }`}
                             aria-hidden="true"
                           />
@@ -4032,6 +4079,47 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         onChangeInput={onChangeInput}
                         embedded
                         onOpenShadingSimulator={() => selectResultTab('shading_sim')}
+                      />
+                    </Suspense>
+                    {renderConversionBar()}
+                  </motion.div>
+                )}
+
+                {/* TAB 3B: Jordan Governorates Optimal Tilt Angle Calculator */}
+                {activeTab === 'tilt_angle' && (
+                  <motion.div
+                    key="tilt_angle"
+                    id="calc-tabpanel-tilt_angle"
+                    role="tabpanel"
+                    aria-labelledby="calc-tab-tilt_angle"
+                    custom={tabDirection}
+                    variants={TAB_PANEL_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={TAB_PANEL_TRANSITION}
+                    className="space-y-5 will-change-transform"
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                          جاري تحميل حاسبة زاوية الميل المثلى لجميع محافظات الأردن...
+                        </div>
+                      }
+                    >
+                      <TiltAngleOptimizerTool
+                        embedded
+                        initialGovernorateId={input.governorateId}
+                        initialSystemSizeKwp={result.systemSizeKwp}
+                        initialBaselineTiltDeg={result.tiltDeg}
+                        onApplyToCalculator={(patch) =>
+                          onChangeInput({
+                            governorateId: patch.governorateId,
+                            tiltDeg: patch.tiltDeg,
+                            azimuthDeg: patch.azimuthDeg,
+                            roofOrientationMode: 'south',
+                          })
+                        }
                       />
                     </Suspense>
                     {renderConversionBar()}
