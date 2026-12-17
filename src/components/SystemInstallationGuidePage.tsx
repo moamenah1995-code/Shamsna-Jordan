@@ -65,6 +65,7 @@ import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
 import { RoofSolarMapAnalyzer } from './RoofSolarMapAnalyzer';
 import { ShadingMapper } from './ShadingMapper';
 import type { RoofGridBlock } from '../utils/solarShadingSimulation';
+import { useGoogleMapsApiKey } from '../lib/hooks/useGoogleMapsApiKey';
 
 interface SystemInstallationGuidePageProps {
   input: CalculatorInput;
@@ -77,8 +78,6 @@ interface SystemInstallationGuidePageProps {
 }
 
 type GuideStep = 1 | 2 | 3 | 4;
-
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
 
 const STEP_META: Array<{ step: GuideStep; num: string; titleAr: string }> = [
   { step: 1, num: '01', titleAr: 'نوع النظام والمنشأة' },
@@ -143,6 +142,7 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
   const [snapshotError, setSnapshotError] = useState<boolean>(false);
   const [copiedCoords, setCopiedCoords] = useState<boolean>(false);
   const [copiedBom, setCopiedBom] = useState<boolean>(false);
+  const { apiKey: mapsApiKey } = useGoogleMapsApiKey();
 
   const arch: SystemArchitecture = result.systemArchitecture;
   const roofStructureType: RoofStructureType = input.roofStructureType ?? 'concrete';
@@ -316,8 +316,8 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
   const activeLat = input.siteLocation?.lat ?? result.governorate.lat;
   const activeLng = input.siteLocation?.lng ?? result.governorate.lng;
 
-  const staticSatelliteUrl = MAPS_API_KEY
-    ? `https://maps.googleapis.com/maps/api/staticmap?center=${activeLat},${activeLng}&zoom=19&size=640x360&scale=2&maptype=satellite&markers=color:0xd97706%7C${activeLat},${activeLng}&key=${MAPS_API_KEY}`
+  const staticSatelliteUrl = mapsApiKey
+    ? `https://maps.googleapis.com/maps/api/staticmap?center=${activeLat},${activeLng}&zoom=19&size=640x360&scale=2&maptype=satellite&markers=color:0xd97706%7C${activeLat},${activeLng}&key=${mapsApiKey}`
     : '';
 
   const applyPriorityPreset = (nextPriority: 'best_value' | 'top_quality' | 'budget') => {

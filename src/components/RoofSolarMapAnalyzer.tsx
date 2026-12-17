@@ -57,8 +57,7 @@ import {
   RoofAreaMeasureLayer,
   RoofMapInteractionMode,
 } from './RoofAreaMeasureLayer';
-
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
+import { useGoogleMapsApiKey } from '../lib/hooks/useGoogleMapsApiKey';
 
 interface SolarAnalyzeResponse {
   lat: number;
@@ -1752,6 +1751,7 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
   embedded = false,
   ...props
 }) => {
+  const { apiKey: mapsApiKey, isResolving: isResolvingMapsKey } = useGoogleMapsApiKey();
   const [consentGranted, setConsentGranted] = useState<boolean>(
     Boolean(props.input.siteLocation)
   );
@@ -1773,9 +1773,9 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
         </p>
       </div>
 
-      {MAPS_API_KEY ? (
+      {mapsApiKey ? (
         <APIProvider
-          apiKey={MAPS_API_KEY}
+          apiKey={mapsApiKey}
           language="ar"
           region="JO"
           libraries={['places', 'marker', 'geometry']}
@@ -1787,6 +1787,10 @@ export const RoofSolarMapAnalyzer: React.FC<RoofSolarMapAnalyzerProps> = ({
             onRevokeConsent={() => setConsentGranted(false)}
           />
         </APIProvider>
+      ) : isResolvingMapsKey ? (
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-600">
+          جاري تهيئة خرائط جوجل والأقمار الصناعية...
+        </div>
       ) : (
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-600">
           مفتاح خرائط جوجل غير متاح في بيئة التشغيل الحالية. يمكنك استخدام حاسبة الجدوى والتقرير الهندسي بالبيانات المحلية للمحافظة.

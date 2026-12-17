@@ -54,6 +54,7 @@ async function fetchAndUpdatePrices(forceFresh: boolean): Promise<void> {
       const response = await fetch(url, {
         cache: forceFresh ? 'no-store' : 'default',
         headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) {
         throw new Error('تعذر جلب الأسعار من الخادم');

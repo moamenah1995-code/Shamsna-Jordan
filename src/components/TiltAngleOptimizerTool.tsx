@@ -39,6 +39,7 @@ interface TiltAngleOptimizerToolProps {
   initialBaselineTiltDeg?: number;
   embedded?: boolean;
   onApplyToCalculator?: (patch: { governorateId: string; tiltDeg: number; azimuthDeg: number }) => void;
+  onOpenCalculator?: () => void;
   onBackHome?: () => void;
 }
 
@@ -50,6 +51,7 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
   initialBaselineTiltDeg = 10,
   embedded = false,
   onApplyToCalculator,
+  onOpenCalculator,
   onBackHome,
 }) => {
   const [governorateId, setGovernorateId] = useState<string>(initialGovernorateId);
@@ -270,9 +272,21 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
       </div>
 
       {appliedBannerAr && (
-        <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 rounded-xl px-4 py-3 text-xs sm:text-sm font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-          <span>{appliedBannerAr}</span>
+        <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 rounded-xl px-4 py-3 text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span>{appliedBannerAr}</span>
+          </div>
+          {!embedded && onOpenCalculator && (
+            <button
+              type="button"
+              onClick={onOpenCalculator}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-extrabold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>عرض النتيجة في الحاسبة</span>
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 
@@ -426,6 +440,9 @@ export const TiltAngleOptimizerTool: React.FC<TiltAngleOptimizerToolProps> = ({
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
               <XAxis
                 dataKey="tiltDeg"
+                type="number"
+                domain={[0, 50]}
+                ticks={[0, 10, 20, 30, 40, 50]}
                 tickFormatter={(v) => `${v}°`}
                 tick={{ fontSize: 11, fill: '#475569' }}
               />

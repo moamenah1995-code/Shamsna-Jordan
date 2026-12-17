@@ -308,6 +308,12 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
                   roofOrientationMode: 'south',
                 });
               }}
+              onOpenCalculator={() =>
+                onSelectService(
+                  'calculator',
+                  effectiveAudienceTrack === 'engineer' ? 'mode=engineer' : 'mode=simple'
+                )
+              }
               onBackHome={() => onBackToServices(effectiveAudienceTrack)}
             />
           </Suspense>

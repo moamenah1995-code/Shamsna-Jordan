@@ -351,7 +351,7 @@ export function analyzeGovernorateTiltAngles(params: {
     let bestTilt = 30;
     let bestPoa = -1;
     let noonElev = 58;
-    for (let beta = 0; beta <= 68; beta++) {
+    for (let beta = 10; beta <= 68; beta++) {
       const res = computeDailyPoaForMonth({
         latDeg,
         monthIdx: mIdx,
@@ -359,7 +359,7 @@ export function analyzeGovernorateTiltAngles(params: {
         tiltDeg: beta,
         albedo,
       });
-      if (mIdx >= 0 && beta === 0) noonElev = res.noonSunElevDeg;
+      if (beta === 10) noonElev = res.noonSunElevDeg;
       if (res.poaKwhM2Day > bestPoa) {
         bestPoa = res.poaKwhM2Day;
         bestTilt = beta;
@@ -391,10 +391,11 @@ export function analyzeGovernorateTiltAngles(params: {
   }
 
   // 3. Find 2-Season optimal tilts: Summer (Apr-Sep: indices 3..8) & Winter (Oct-Mar: indices 0,1,2,9,10,11)
+  // Minimum 10° enforced for natural rain self-cleaning against Jordanian desert dust
   const optimizeTiltSubset = (indices: number[]): number => {
     let bestBeta = 25;
     let bestSum = -1;
-    for (let beta = 0; beta <= 65; beta++) {
+    for (let beta = 10; beta <= 65; beta++) {
       let sum = 0;
       for (const mIdx of indices) {
         const res = computeDailyPoaForMonth({

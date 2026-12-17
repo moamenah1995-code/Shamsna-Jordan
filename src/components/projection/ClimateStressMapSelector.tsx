@@ -30,8 +30,7 @@ import {
   type ResolvedGeoCsfProfile,
   type SiteLiveClimateTelemetry,
 } from '../../utils/jordanGeoCsfResolver';
-
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
+import { useGoogleMapsApiKey } from '../../lib/hooks/useGoogleMapsApiKey';
 
 export interface ClimateStressMapSelectorProps {
   selectedLat: number;
@@ -416,6 +415,7 @@ export const ClimateStressMapSelector: React.FC<ClimateStressMapSelectorProps> =
   onSelectCoordinates,
   onTelemetryResolved,
 }) => {
+  const { apiKey: mapsApiKey } = useGoogleMapsApiKey();
   const [isFetchingTelemetry, setIsFetchingTelemetry] = useState(false);
   const requestSeqRef = useRef(0);
 
@@ -544,9 +544,9 @@ export const ClimateStressMapSelector: React.FC<ClimateStressMapSelectorProps> =
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Interactive Map Column */}
         <div className="lg:col-span-7">
-          {MAPS_API_KEY ? (
+          {mapsApiKey ? (
             <APIProvider
-              apiKey={MAPS_API_KEY}
+              apiKey={mapsApiKey}
               language="ar"
               region="JO"
               libraries={['places', 'marker']}

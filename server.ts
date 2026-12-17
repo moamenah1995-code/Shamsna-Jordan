@@ -532,7 +532,11 @@ function getGeminiClient() {
 }
 
 function getMapsApiKey() {
-  return process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  return (
+    process.env.VITE_GOOGLE_MAPS_API_KEY?.trim() ||
+    process.env.GOOGLE_MAPS_API_KEY?.trim() ||
+    ''
+  );
 }
 
 function sanitizeSafeUri(uri?: string | null): string | null {
@@ -555,6 +559,11 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.get('/api/maps-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ apiKey: getMapsApiKey() });
   });
 
   // Dynamic Jordan Market Price Engine Endpoint (serves /data/prices.json without rebuilding)

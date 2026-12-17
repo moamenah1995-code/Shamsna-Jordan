@@ -172,6 +172,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
             imageBase64: base64,
             mimeType: file.type || 'image/jpeg',
           }),
+          signal: AbortSignal.timeout(15000),
         });
         const contentType = (resp.headers.get('content-type') || '').toLowerCase();
         const rawText = await resp.text();
@@ -192,6 +193,19 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
         };
         if (!resp.ok || !data.ok) {
           throw new Error(data.error || 'تعذر قراءة بيانات الفاتورة تلقائياً.');
+        }
+        const hasReadableValue =
+          (typeof data.monthlyKwh === 'number' && data.monthlyKwh > 0) ||
+          (typeof data.billJod === 'number' && data.billJod > 0);
+        if (!hasReadableValue) {
+          setBillOcrState({
+            loading: false,
+            error:
+              data.notesAr ||
+              'صورة الفاتورة غير واضحة بما يكفي لقراءة الاستهلاك؛ يمكنك إدخال قيمة kWh أو الفاتورة يدوياً.',
+            note: null,
+          });
+          return;
         }
         const patch: Partial<StandaloneCalculatorInput> = {};
         if (typeof data.monthlyKwh === 'number' && data.monthlyKwh > 0) {
