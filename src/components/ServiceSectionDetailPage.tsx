@@ -320,16 +320,87 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         )}
 
         {serviceId === 'engineer' && (
-          <Suspense fallback={<SectionFallback />}>
-            <SolarEngineerWizard
-              input={input}
-              onChangeInput={onChangeInput}
-              result={result}
-              onOpenLeadModal={onOpenLeadModal}
-              onOpenReportModal={onOpenReportModal}
-              onBackHome={() => onBackToServices('engineer')}
-            />
-          </Suspense>
+          <div className="space-y-4">
+            {/* Engineers Control Dashboard Bar: carries over same inputs to CAD, Voltage Drop, JVPV/PDF & sub-calculators */}
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
+              <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-amber-300">
+                    لوحة تحكم المهندسين · نفس المدخلات متزامنة مع أدوات التصميم والتقارير
+                  </div>
+                  <div className="text-xs sm:text-sm text-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-num">
+                    <span>
+                      المحافظة: <strong className="text-white">{result.governorate.nameAr}</strong>
+                    </span>
+                    <span>
+                      القدرة: <strong className="text-amber-300">{formatNumber(result.systemSizeKwp, 1)} kWp</strong>
+                    </span>
+                    <span>
+                      هبوط جهد DC: <strong className="text-emerald-300">{result.electricalDesign.dcVoltageDropPct}%</strong>
+                    </span>
+                    <span>
+                      هبوط جهد AC: <strong className="text-emerald-300">{result.electricalDesign.acVoltageDropPct}%</strong>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTabChange('shading_sim');
+                      onSelectService('calculator', 'mode=engineer&tab=shading_sim');
+                    }}
+                    className="px-3 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white cursor-pointer whitespace-nowrap"
+                  >
+                    مخططات CAD والظلال 3D
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTabChange('summary');
+                      onSelectService('calculator', 'mode=engineer');
+                    }}
+                    className="px-3 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white cursor-pointer whitespace-nowrap"
+                  >
+                    Voltage Drop &amp; Voc البارد
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectService('report')}
+                    className="px-3 py-2 rounded-lg font-extrabold bg-amber-400 hover:bg-amber-500 text-slate-950 cursor-pointer whitespace-nowrap"
+                  >
+                    تقارير JVPV / A4 PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectService('pro-calculator')}
+                    className="px-3 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 cursor-pointer whitespace-nowrap"
+                  >
+                    الحاسبة المتطورة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectService('tilt-optimizer')}
+                    className="px-3 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    زاوية الميل
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <Suspense fallback={<SectionFallback />}>
+              <SolarEngineerWizard
+                input={input}
+                onChangeInput={onChangeInput}
+                result={result}
+                onOpenLeadModal={onOpenLeadModal}
+                onOpenReportModal={onOpenReportModal}
+                onBackHome={() => onBackToServices('engineer')}
+              />
+            </Suspense>
+          </div>
         )}
 
         {serviceId === 'bos-components' && (

@@ -83,6 +83,7 @@ function HomeRouteShell() {
           onNavigateInstallGuide={handleNavigateInstallGuide}
           onNavigateServices={handleNavigateServices}
           onNavigateServiceSection={handleNavigateServiceSection}
+          onNavigateVisitorPortal={() => navigateWithScroll('/visitor')}
           currentPath="/"
           currentSearch={location.search}
           activeServiceId={null}
@@ -94,6 +95,9 @@ function HomeRouteShell() {
             onStartCalculator={() => handleNavigateServiceSection('calculator', 'mode=simple')}
             onOpenInstallGuide={handleNavigateInstallGuide}
             onOpenEngineer={() => handleNavigateServiceSection('engineer')}
+            onOpenVisitorPortal={(sector) =>
+              navigateWithScroll(sector ? `/visitor/${sector}` : '/visitor')
+            }
             onOpenMethodology={(tab) =>
               navigateWithScroll(tab ? `/methodology?tab=${tab}` : '/methodology')
             }

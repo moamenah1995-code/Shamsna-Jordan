@@ -6,9 +6,10 @@ import { BrandLogo } from './BrandLogo';
 interface NavbarProps {
   onOpenQuotePage: () => void;
   onNavigateHome: () => void;
-  onNavigateInstallGuide: () => void;
+  onNavigateInstallGuide?: () => void;
   onNavigateServices: (track?: AudienceTrack) => void;
   onNavigateServiceSection: (serviceId: SiteServiceId, query?: string) => void;
+  onNavigateVisitorPortal?: () => void;
   currentPath?: string;
   currentSearch?: string;
   activeServiceId?: SiteServiceId | null;
@@ -18,47 +19,31 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenQuotePage,
   onNavigateHome,
-  onNavigateInstallGuide,
   onNavigateServices,
   onNavigateServiceSection,
+  onNavigateVisitorPortal,
   currentPath = '/',
   currentSearch = '',
   activeServiceId = null,
   isEngineerRoute = false,
 }) => {
-  const isInstallGuideRoot =
-    currentPath === '/installation' || currentPath === '/install-guide';
-  const isEngineerTrackQuery = currentPath === '/services' && currentSearch.includes('track=engineer');
-  const isVisitorTrackQuery =
-    currentPath === '/services' && !currentSearch.includes('track=engineer');
-  const isEngineerCalculatorQuery =
-    activeServiceId === 'calculator' && currentSearch.includes('mode=engineer');
-  const isSimpleCalculatorActive =
-    activeServiceId === 'calculator' && !currentSearch.includes('mode=engineer');
-  const isSiteMapActive =
-    activeServiceId === 'site-map' || currentPath === '/site-map' || currentPath === '/roof-map';
-  const isEngineerMethodologyQuery =
-    activeServiceId === 'methodology' &&
-    (currentSearch.includes('track=engineer') ||
-      currentSearch.includes('tab=equations') ||
-      currentSearch.includes('tab=solar_data') ||
-      currentSearch.includes('tab=equipment') ||
-      currentSearch.includes('tab=licensing'));
+  const isHomeActive = currentPath === '/';
+  const isVisitorPortalActive =
+    currentPath === '/visitor' || currentPath.startsWith('/visitor/');
+  const isEngineerPortalActive =
+    isEngineerRoute ||
+    currentPath === '/engineer' ||
+    (currentPath === '/services' && currentSearch.includes('track=engineer')) ||
+    activeServiceId === 'pro-calculator' ||
+    activeServiceId === 'battery-calculator';
+  const isDirectoryActive =
+    currentPath === '/sections' ||
+    (currentPath === '/services' && !currentSearch.includes('track=engineer'));
   const isKnowledgeHubActive =
     currentPath === '/knowledge-hub' ||
     currentPath === '/news' ||
     currentPath === '/articles' ||
     activeServiceId === 'news';
-  const isEngineerPortalActive =
-    isEngineerRoute ||
-    activeServiceId === 'pro-calculator' ||
-    activeServiceId === 'battery-calculator' ||
-    activeServiceId === 'tilt-optimizer' ||
-    isEngineerCalculatorQuery ||
-    isEngineerMethodologyQuery ||
-    activeServiceId === 'report' ||
-    isEngineerTrackQuery;
-  const isVisitorServicesRoot = isVisitorTrackQuery || currentPath === '/sections';
   const isQuoteRoute = currentPath === '/quote';
   const [clickBurst, setClickBurst] = useState(false);
 
@@ -73,6 +58,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     onOpenQuotePage();
   };
 
+  const handleOpenVisitor = () => {
+    if (onNavigateVisitorPortal) {
+      onNavigateVisitorPortal();
+    } else {
+      onNavigateServices('visitor');
+    }
+  };
+
   const navLinkClass = (active: boolean) =>
     `inline-flex items-center min-h-[44px] px-1 hover:text-slate-900 hover:underline underline-offset-8 decoration-amber-500 transition-colors whitespace-nowrap shrink-0 ${
       active ? 'text-amber-800 font-bold underline underline-offset-8' : ''
@@ -80,13 +73,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const mobileLinkClass = (active: boolean) =>
     `inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-      active ? 'text-amber-800 font-bold bg-amber-50/70' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
+      active
+        ? 'text-amber-800 font-bold bg-amber-50/70'
+        : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
     }`;
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-        {/* Zone 1: Official platform logo + single-line brand wordmark */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        {/* Zone 1: Brand wordmark + icon */}
         <a
           href="/"
           onClick={(e) => {
@@ -106,60 +101,50 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </a>
 
-        {/* Zone 2: Crisp single-line nav links separating visitor tools, knowledge hub & engineer analytics */}
+        {/* Zone 2: 5 crisp navigation links */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden md:flex items-center gap-3 lg:gap-4 text-xs lg:text-sm font-medium text-slate-600"
+          className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium text-slate-600"
         >
           <a
-            href="/services?track=visitor"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateHome();
+            }}
+            className={navLinkClass(isHomeActive)}
+          >
+            الرئيسية
+          </a>
+          <a
+            href="/visitor"
+            onClick={(e) => {
+              e.preventDefault();
+              handleOpenVisitor();
+            }}
+            className={navLinkClass(isVisitorPortalActive)}
+          >
+            بوابة الزوار
+          </a>
+          <a
+            href="/engineer"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateServiceSection('engineer');
+            }}
+            className={navLinkClass(isEngineerPortalActive)}
+          >
+            لوحة المهندسين
+          </a>
+          <a
+            href="/services"
             onClick={(e) => {
               e.preventDefault();
               onNavigateServices('visitor');
             }}
-            className={navLinkClass(isVisitorServicesRoot)}
+            className={navLinkClass(isDirectoryActive)}
           >
-            خدمات الزوار
-          </a>
-          <a
-            href="/calculator?mode=simple"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServiceSection('calculator', 'mode=simple');
-            }}
-            className={navLinkClass(isSimpleCalculatorActive)}
-          >
-            احسب نظامك
-          </a>
-          <a
-            href="/site-map"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServiceSection('site-map');
-            }}
-            className={navLinkClass(isSiteMapActive)}
-          >
-            خرائط جوجل
-          </a>
-          <a
-            href="/equipment"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServiceSection('bos-components');
-            }}
-            className={navLinkClass(activeServiceId === 'bos-components' || currentPath === '/equipment')}
-          >
-            القطع المناسبة
-          </a>
-          <a
-            href="/installation"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateInstallGuide();
-            }}
-            className={navLinkClass(isInstallGuideRoot)}
-          >
-            خطوات التركيب
+            كل الأدوات
           </a>
           <a
             href="/news"
@@ -171,19 +156,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             المعرفة والأخبار
           </a>
-          <a
-            href="/services?track=engineer"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateServices('engineer');
-            }}
-            className={navLinkClass(isEngineerPortalActive)}
-          >
-            تحليلات المهندسين
-          </a>
         </nav>
 
-        {/* Zone 3: 1 primary action with high-conversion kinetic micro-interactions */}
+        {/* Zone 3: 1 primary CTA */}
         <div className="relative inline-flex items-center shrink-0 group/cta">
           {!isQuoteRoute && (
             <span
@@ -200,38 +175,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : 'text-white bg-slate-900 border-amber-400/45 shadow-[0_4px_14px_-3px_rgba(15,23,42,0.45),0_2px_10px_-2px_rgba(245,158,11,0.28)] hover:bg-slate-950 hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-4px_rgba(245,158,11,0.44)] active:translate-y-0 active:scale-[0.97]'
             } ${clickBurst ? 'ring-2 ring-amber-400/75 ring-offset-2 ring-offset-white' : ''}`}
           >
-            {/* Ambient hover solar glow */}
-            {!isQuoteRoute && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-l from-amber-400/20 via-amber-300/5 to-transparent opacity-0 group-hover/cta:opacity-100 transition-opacity duration-200"
-              />
-            )}
-
-            {/* Periodic automatic solar sheen sweep */}
-            {!isQuoteRoute && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-amber-200/35 to-transparent cta-sheen-layer group-hover/cta:opacity-0"
-              />
-            )}
-
-            {/* Immediate interactive hover beam sweep */}
-            {!isQuoteRoute && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-12 -translate-x-[180%] skew-x-[-22deg] bg-gradient-to-r from-transparent via-amber-100/30 to-transparent group-hover/cta:translate-x-[280%] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              />
-            )}
-
             {isQuoteRoute ? (
               <CheckCircle2
-                className="relative z-10 w-4 h-4 text-slate-950 shrink-0 transition-transform duration-200 group-hover/cta:scale-110"
+                className="relative z-10 w-4 h-4 text-slate-950 shrink-0"
                 aria-hidden="true"
               />
             ) : (
               <FileText
-                className="relative z-10 w-4 h-4 text-amber-400 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/cta:-rotate-6 group-hover/cta:scale-110"
+                className="relative z-10 w-4 h-4 text-amber-400 shrink-0"
                 aria-hidden="true"
               />
             )}
@@ -240,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {!isQuoteRoute && (
               <ArrowLeft
-                className="relative z-10 w-3.5 h-3.5 text-amber-300 opacity-85 shrink-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/cta:-translate-x-1 group-hover/cta:opacity-100 group-hover/cta:text-amber-200"
+                className="relative z-10 w-3.5 h-3.5 text-amber-300 opacity-85 shrink-0 transition-transform duration-200 group-hover/cta:-translate-x-1"
                 aria-hidden="true"
               />
             )}
@@ -254,54 +205,44 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="md:hidden border-t border-slate-100 px-3 flex items-center gap-2 overflow-x-auto text-xs font-semibold text-slate-700"
       >
         <a
-          href="/services?track=visitor"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateHome();
+          }}
+          className={mobileLinkClass(isHomeActive)}
+        >
+          الرئيسية
+        </a>
+        <a
+          href="/visitor"
+          onClick={(e) => {
+            e.preventDefault();
+            handleOpenVisitor();
+          }}
+          className={mobileLinkClass(isVisitorPortalActive)}
+        >
+          بوابة الزوار
+        </a>
+        <a
+          href="/engineer"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateServiceSection('engineer');
+          }}
+          className={mobileLinkClass(isEngineerPortalActive)}
+        >
+          لوحة المهندسين
+        </a>
+        <a
+          href="/services"
           onClick={(e) => {
             e.preventDefault();
             onNavigateServices('visitor');
           }}
-          className={mobileLinkClass(isVisitorServicesRoot)}
+          className={mobileLinkClass(isDirectoryActive)}
         >
-          خدمات الزوار
-        </a>
-        <a
-          href="/calculator?mode=simple"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServiceSection('calculator', 'mode=simple');
-          }}
-          className={mobileLinkClass(isSimpleCalculatorActive)}
-        >
-          احسب نظامك
-        </a>
-        <a
-          href="/site-map"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServiceSection('site-map');
-          }}
-          className={mobileLinkClass(isSiteMapActive)}
-        >
-          خرائط جوجل
-        </a>
-        <a
-          href="/equipment"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServiceSection('bos-components');
-          }}
-          className={mobileLinkClass(activeServiceId === 'bos-components' || currentPath === '/equipment')}
-        >
-          القطع المناسبة
-        </a>
-        <a
-          href="/installation"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateInstallGuide();
-          }}
-          className={mobileLinkClass(isInstallGuideRoot)}
-        >
-          خطوات التركيب
+          كل الأدوات
         </a>
         <a
           href="/news"
@@ -312,16 +253,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           className={mobileLinkClass(isKnowledgeHubActive)}
         >
           المعرفة والأخبار
-        </a>
-        <a
-          href="/services?track=engineer"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateServices('engineer');
-          }}
-          className={mobileLinkClass(isEngineerPortalActive)}
-        >
-          تحليلات المهندسين
         </a>
       </nav>
     </header>

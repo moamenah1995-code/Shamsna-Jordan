@@ -73,6 +73,26 @@ const GoogleMapsDiagnosticPage = lazy(() =>
     default: m.GoogleMapsDiagnosticPage,
   }))
 );
+const VisitorPortalPage = lazy(() =>
+  import('./VisitorPortalPage').then((m) => ({
+    default: m.VisitorPortalPage,
+  }))
+);
+const ResidentialGuidedFlow = lazy(() =>
+  import('./visitorFlows/ResidentialGuidedFlow').then((m) => ({
+    default: m.ResidentialGuidedFlow,
+  }))
+);
+const CommercialGuidedFlow = lazy(() =>
+  import('./visitorFlows/CommercialGuidedFlow').then((m) => ({
+    default: m.CommercialGuidedFlow,
+  }))
+);
+const IndustrialGuidedFlow = lazy(() =>
+  import('./visitorFlows/IndustrialGuidedFlow').then((m) => ({
+    default: m.IndustrialGuidedFlow,
+  }))
+);
 
 export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   inputMode: 'kwh',
@@ -300,8 +320,14 @@ export const SecondaryAppShell: React.FC = () => {
     cleanSegment.length > 0 &&
     (GOVERNORATE_SEO_PAGES.some((g) => g.slug === cleanSegment) ||
       Boolean(findSeoPageByPath(`/${cleanSegment}`)));
+  const isVisitorPortalRoute =
+    normalizedPathname === '/visitor' ||
+    normalizedPathname === '/visitor/residential' ||
+    normalizedPathname === '/visitor/commercial' ||
+    normalizedPathname === '/visitor/industrial';
   const isKnownRoute =
     isSectionsRoute ||
+    isVisitorPortalRoute ||
     isInstallGuideRoute ||
     isEquipmentRoute ||
     isKnowledgeHubRoute ||
@@ -507,6 +533,7 @@ export const SecondaryAppShell: React.FC = () => {
           onNavigateInstallGuide={handleNavigateInstallGuide}
           onNavigateServices={handleNavigateServices}
           onNavigateServiceSection={handleNavigateServiceSection}
+          onNavigateVisitorPortal={() => handleNavigateSeoPath('/visitor')}
           currentPath={normalizedPathname}
           currentSearch={location.search}
           activeServiceId={activeServiceId}
@@ -515,6 +542,63 @@ export const SecondaryAppShell: React.FC = () => {
 
         <main className="flex-1">
           <Routes location={normalizedLocation}>
+            <Route
+              path="/visitor"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <VisitorPortalPage
+                    onSelectSector={(sector) => handleNavigateSeoPath(`/visitor/${sector}`)}
+                    onOpenServiceSection={handleNavigateServiceSection}
+                    onOpenInstallGuide={handleNavigateInstallGuide}
+                    onOpenAllServices={() => handleNavigateServices('visitor')}
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                  />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/visitor/residential"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <ResidentialGuidedFlow
+                    onBackToPortal={() => handleNavigateSeoPath('/visitor')}
+                    onSyncMainInput={handleChangeInput}
+                    onOpenQuotePage={handleNavigateQuote}
+                    onOpenEquipmentPage={() => handleNavigateServiceSection('bos-components')}
+                    onOpenDistributionPage={() => handleNavigateServiceSection('distribution')}
+                    onOpenEngineerWithSpecs={() => handleNavigateServiceSection('engineer')}
+                  />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/visitor/commercial"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <CommercialGuidedFlow
+                    onBackToPortal={() => handleNavigateSeoPath('/visitor')}
+                    onSyncMainInput={handleChangeInput}
+                    onOpenQuotePage={handleNavigateQuote}
+                    onOpenReportPage={() => handleNavigateServiceSection('report')}
+                    onOpenBatteryPage={() => handleNavigateServiceSection('battery-calculator')}
+                    onOpenEngineerWithSpecs={() => handleNavigateServiceSection('engineer')}
+                  />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/visitor/industrial"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <IndustrialGuidedFlow
+                    onBackToPortal={() => handleNavigateSeoPath('/visitor')}
+                    onSyncMainInput={handleChangeInput}
+                    onOpenQuotePage={handleNavigateQuote}
+                    onOpenEngineerWithSpecs={() => handleNavigateServiceSection('engineer')}
+                  />
+                </Suspense>
+              }
+            />
             <Route
               path="/about"
               element={

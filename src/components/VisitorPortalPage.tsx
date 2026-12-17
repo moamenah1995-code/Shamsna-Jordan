@@ -1,0 +1,236 @@
+import React, { useMemo } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Cable,
+  Droplets,
+  Factory,
+  HelpCircle,
+  Home,
+  Wrench,
+} from 'lucide-react';
+import type { SiteServiceId } from '../data/siteServices';
+import { loadAllVisitorDrafts, type VisitorSectorKey } from '../utils/visitorFlowStorage';
+
+interface VisitorPortalPageProps {
+  onSelectSector: (sector: VisitorSectorKey) => void;
+  onOpenServiceSection: (serviceId: SiteServiceId, query?: string) => void;
+  onOpenInstallGuide: () => void;
+  onOpenAllServices: () => void;
+  onBackHome: () => void;
+}
+
+export const VisitorPortalPage: React.FC<VisitorPortalPageProps> = ({
+  onSelectSector,
+  onOpenServiceSection,
+  onOpenInstallGuide,
+  onOpenAllServices,
+  onBackHome,
+}) => {
+  const drafts = useMemo(() => loadAllVisitorDrafts(), []);
+
+  const sectors: Array<{
+    key: VisitorSectorKey;
+    titleAr: string;
+    capacityBadgeAr: string;
+    subtitleAr: string;
+    stepsSummaryAr: string;
+    stepsCount: number;
+    draftStep?: number;
+    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    featured?: boolean;
+  }> = [
+    {
+      key: 'residential',
+      titleAr: 'قطاع المنازل',
+      capacityBadgeAr: 'أنظمة حتى 10–15 كيلوواط عادةً',
+      subtitleAr:
+        'مخصص للبيوت والفلل والشقق المستقلة: حساب حجم النظام من الفاتورة أو صورتها، تحديد المنزل على الخريطة، وفحص عداد 1 فاز أو 3 فاز.',
+      stepsSummaryAr: '4 خطوات سريعة · خريطة GPS · قراءة الفاتورة OCR',
+      stepsCount: 4,
+      draftStep: drafts.residential?.step,
+      icon: Home,
+      featured: true,
+    },
+    {
+      key: 'commercial',
+      titleAr: 'قطاع المنشآت التجارية',
+      capacityBadgeAr: 'مولات، عيادات، فنادق، مدارس، أسواق',
+      subtitleAr:
+        'دراسة ROI وصافي القيمة الحالية NPV للمشاريع التجارية، احتساب أحمال التبريد النهارية، خيارات تأجير الأسطح، وخفض البصمة الكربونية.',
+      stepsSummaryAr: '3 خطوات مركزة · التمويل وتأجير الأسطح · CO₂',
+      stepsCount: 3,
+      draftStep: drafts.commercial?.step,
+      icon: Building2,
+    },
+    {
+      key: 'industrial',
+      titleAr: 'قطاع المنشآت الصناعية',
+      capacityBadgeAr: 'مصانع، مخازن لوجستية، مزارع إنتاجية كبيرة',
+      subtitleAr:
+        'تحليل تأثير النظام على تعرفة الطلب (Demand Charge)، خيار الترحيل (Wheeling)، ومقارنة عقود EPC و PPA و BOT واشتراطات الدفاع المدني.',
+      stepsSummaryAr: '3 خطوات متخصصة · تعرفة الطلب · الديزل والترحيل',
+      stepsCount: 3,
+      draftStep: drafts.industrial?.step,
+      icon: Factory,
+    },
+  ];
+
+  return (
+    <section dir="rtl" className="py-10 sm:py-16 bg-slate-50 min-h-[75vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-10">
+        {/* Clean Header & Breadcrumb */}
+        <div className="space-y-2 border-b border-slate-200 pb-6">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex items-center gap-1 font-bold text-slate-800 hover:text-amber-700 cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>بوابة التوجيه الرئيسية</span>
+            </button>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span className="font-bold text-amber-800">بوابة الزوار (تقسيم القطاعات)</span>
+          </div>
+
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
+            اختر قطاع مشروعك للبدء بخطوات مبسطة
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
+            يعمل كل مسار بمبدأ الإفصاح التدريجي: نطرح عليك سؤالاً أو اثنين فقط في كل شاشة مع حفظ تلقائي لبياناتك، ثم نعرض لك النتيجة النهائية بصرياً.
+          </p>
+        </div>
+
+        {/* Level 2: 3 Large Clear Sector Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+          {sectors.map((sector) => {
+            const Icon = sector.icon;
+            return (
+              <button
+                key={sector.key}
+                type="button"
+                onClick={() => onSelectSector(sector.key)}
+                className={`group text-right rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                  sector.featured
+                    ? 'bg-amber-50/45 border-2 border-amber-400 hover:border-slate-900'
+                    : 'bg-white border-slate-200 hover:border-slate-900'
+                }`}
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                        sector.featured
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-slate-100 text-amber-800 group-hover:bg-slate-900 group-hover:text-amber-400'
+                      }`}
+                    >
+                      <Icon className="w-6 h-6" aria-hidden={true} />
+                    </div>
+                    <span className="font-mono-num text-xs font-bold text-slate-500">
+                      {sector.stepsCount} خطوات
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-amber-800">
+                      {sector.capacityBadgeAr}
+                    </div>
+                    <h2 className="font-display text-xl font-extrabold text-slate-900">
+                      {sector.titleAr}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {sector.subtitleAr}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pt-4 border-t border-slate-200/80">
+                  {typeof sector.draftStep === 'number' && sector.draftStep > 1 && (
+                    <div className="text-[11px] font-bold text-emerald-700">
+                      مسودة محفوظة تلقائياً · متابعة من الخطوة {sector.draftStep} من {sector.stepsCount}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-slate-900">
+                    <span className="text-slate-600 font-medium text-xs truncate">
+                      {sector.stepsSummaryAr}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-amber-800 whitespace-nowrap shrink-0">
+                      <span>ابدأ المسار</span>
+                      <ArrowLeft
+                        className="w-4 h-4 group-hover:-translate-x-1 transition-transform"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Unobtrusive Secondary Visitor Tools Bar (Nothing deleted from platform) */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-sm font-extrabold text-slate-900">
+              أدوات متخصصة إضافية للزوار
+            </h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700">
+              <button
+                type="button"
+                onClick={() => onOpenServiceSection('pumping')}
+                className="inline-flex items-center gap-1.5 hover:text-amber-800 cursor-pointer"
+              >
+                <Droplets className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                <span>الضخ الشمسي للآبار الزراعية</span>
+              </button>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <button
+                type="button"
+                onClick={() => onOpenServiceSection('bos-components')}
+                className="inline-flex items-center gap-1.5 hover:text-amber-800 cursor-pointer"
+              >
+                <Cable className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                <span>دليل القطع المناسبة</span>
+              </button>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <button
+                type="button"
+                onClick={onOpenInstallGuide}
+                className="inline-flex items-center gap-1.5 hover:text-amber-800 cursor-pointer"
+              >
+                <Wrench className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                <span>مرشد التركيب والترخيص</span>
+              </button>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <button
+                type="button"
+                onClick={() => onOpenServiceSection('faq')}
+                className="inline-flex items-center gap-1.5 hover:text-amber-800 cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                <span>الأسئلة الشائعة</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenAllServices}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800 hover:text-slate-950 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>عرض كل الأدوات في المنصة</span>
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default VisitorPortalPage;
