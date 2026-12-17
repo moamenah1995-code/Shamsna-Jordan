@@ -172,7 +172,7 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
 
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
               {activeTrack === 'visitor'
-                ? 'أقسام الخدمات السريعة للزوار العاديين'
+                ? 'أقسام الخدمات السريعة للزوار'
                 : 'أقسام التحليلات المتقدمة للمهندسين'}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
@@ -204,7 +204,7 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
             }`}
           >
             <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>الخدمات السريعة للزوار العاديين</span>
+            <span>الخدمات السريعة للزوار</span>
           </button>
 
           <button
@@ -231,7 +231,7 @@ export const SiteSectionsPage: React.FC<SiteSectionsPageProps> = ({
           role="tabpanel"
           aria-label={
             activeTrack === 'visitor'
-              ? 'الخدمات السريعة للزوار العاديين'
+              ? 'الخدمات السريعة للزوار'
               : 'التحليلات المتقدمة للمهندسين'
           }
           className="space-y-4"

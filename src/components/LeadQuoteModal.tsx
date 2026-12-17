@@ -158,13 +158,13 @@ export const LeadQuoteModal: React.FC<LeadQuoteModalProps> = ({
   };
 
   const whatsappDirectHref = submission
-    ? `https://wa.me/${submission.ownerWhatsappDigits}?text=${encodeURIComponent(
+    ? `https://wa.me/${OWNER_CONTACT_DEFAULTS.whatsappDigits}?text=${encodeURIComponent(
         submission.formattedWhatsappText
       )}`
     : `https://wa.me/${OWNER_CONTACT_DEFAULTS.whatsappDigits}`;
 
   const mailtoDirectHref = submission
-    ? `mailto:${encodeURIComponent(submission.ownerEmail)}?subject=${encodeURIComponent(
+    ? `mailto:${OWNER_CONTACT_DEFAULTS.email}?subject=${encodeURIComponent(
         submission.formattedEmailSubject
       )}&body=${encodeURIComponent(submission.formattedEmailBody)}`
     : `mailto:${OWNER_CONTACT_DEFAULTS.email}`;
@@ -215,8 +215,13 @@ export const LeadQuoteModal: React.FC<LeadQuoteModalProps> = ({
             </div>
 
             <div className="bg-emerald-50/75 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
-              <div className="text-xs font-bold text-emerald-950">
-                أرسل نسخة فورية لملف الطلب إلى واتساب أو بريد المهندسة:
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-emerald-950">
+                  أرسل نسخة فورية لملف الطلب إلى واتساب أو بريد المهندسة:
+                </div>
+                <div className="text-[11px] text-emerald-900 font-mono-num" dir="ltr">
+                  +{OWNER_CONTACT_DEFAULTS.whatsappDigits} · {OWNER_CONTACT_DEFAULTS.email}
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <a

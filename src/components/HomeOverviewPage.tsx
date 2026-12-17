@@ -394,7 +394,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   اختر المسار المناسب لك
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                  تبويبان واضحان يفصلان تماماً بين الخدمات السريعة للزوار العاديين والتحليلات المتقدمة للمهندسين
+                  تبويبان واضحان يفصلان تماماً بين الخدمات السريعة للزوار والتحليلات المتقدمة للمهندسين
                 </p>
               </div>
 
@@ -416,7 +416,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
                   }`}
                 >
                   <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>الخدمات السريعة للزوار العاديين</span>
+                  <span>الخدمات السريعة للزوار</span>
                 </button>
 
                 <button
@@ -437,7 +437,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
             </div>
 
             {activeTrack === 'visitor' ? (
-              <div role="tabpanel" aria-label="الخدمات السريعة للزوار العاديين" className="space-y-4">
+              <div role="tabpanel" aria-label="الخدمات السريعة للزوار" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   {visitorPaths.map((path) => {
                     const Icon = path.icon;

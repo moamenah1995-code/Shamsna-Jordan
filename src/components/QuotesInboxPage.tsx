@@ -426,13 +426,21 @@ export const QuotesInboxPage: React.FC<QuotesInboxPageProps> = ({
         ok?: boolean;
         emailSent?: boolean;
         whatsappSent?: boolean;
+        channelStatus?: QuoteChannelStatus;
       };
+      if (data.channelStatus) {
+        setChannelStatus(data.channelStatus);
+      }
       if (data.ok) {
         if (data.emailSent || data.whatsappSent) {
           setActionFeedback(
             `تم إرسال رسالة الاختبار: ${data.emailSent ? 'البريد ✓ ' : ''}${
               data.whatsappSent ? 'واتساب ✓' : ''
             }`
+          );
+        } else if (data.channelStatus?.autoEmailInvalid) {
+          setActionFeedback(
+            'مفتاح البريد RESEND_API_KEY غير صالح أو منتهي الصلاحية؛ يرجى تحديثه بمفتاح يبدأ بـ re_ في الإعدادات (Secrets). الطلبات مستمرة بالحفظ في الصندوق والإرسال المباشر عبر واتساب.'
           );
         } else {
           setActionFeedback(
@@ -660,7 +668,9 @@ export const QuotesInboxPage: React.FC<QuotesInboxPageProps> = ({
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold ${
                         channelStatus.autoEmailConfigured
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : 'bg-slate-50 border-slate-200 text-slate-600'
+                          : channelStatus.autoEmailInvalid
+                            ? 'bg-amber-50 border-amber-300 text-amber-900'
+                            : 'bg-slate-50 border-slate-200 text-slate-600'
                       }`}
                     >
                       <Mail className="w-3.5 h-3.5" aria-hidden="true" />
@@ -668,7 +678,9 @@ export const QuotesInboxPage: React.FC<QuotesInboxPageProps> = ({
                       <span>
                         {channelStatus.autoEmailConfigured
                           ? '(تلقائي ✓)'
-                          : '(ربط يدوي / يحتاج RESEND_API_KEY للتلقائي)'}
+                          : channelStatus.autoEmailInvalid
+                            ? '(مفتاح Resend غير صالح — يُرجى تحديثه)'
+                            : '(ربط يدوي / يحتاج RESEND_API_KEY للتلقائي)'}
                       </span>
                     </span>
                     <span

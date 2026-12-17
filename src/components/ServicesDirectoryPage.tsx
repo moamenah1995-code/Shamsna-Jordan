@@ -151,7 +151,7 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
               <Home className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 space-y-0.5">
                 <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
-                  الخدمات السريعة للزوار العاديين
+                  الخدمات السريعة للزوار
                 </div>
                 <div
                   className={`text-[11px] leading-snug ${
@@ -198,7 +198,7 @@ export const ServicesDirectoryPage: React.FC<ServicesDirectoryPageProps> = ({
 
         {/* Mutually Exclusive Tab Panels */}
         {activeTrack === 'visitor' ? (
-          <div role="tabpanel" aria-label="الخدمات السريعة للزوار العاديين" className="space-y-4">
+          <div role="tabpanel" aria-label="الخدمات السريعة للزوار" className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-amber-300/70 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">

@@ -1,9 +1,9 @@
-import { CalculatorInput, FullSolarFeasibilityResult } from './calculatorEngine';
-import {
+import type { CalculatorInput, FullSolarFeasibilityResult } from './calculatorEngine.ts';
+import type {
   QuotePreferredChannel,
   QuoteRequestRecord,
   QuoteSystemSpecsSnapshot,
-} from '../types/quotes';
+} from '../types/quotes.ts';
 
 export const OWNER_CONTACT_DEFAULTS = {
   engineerNameAr: 'م. مؤمنة أحمد العليمات',

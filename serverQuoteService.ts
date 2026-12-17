@@ -29,6 +29,40 @@ const ADMIN_SESSION_SECRET =
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const rejectedResendKeys = new Set<string>();
+
+function sanitizeSecretEnv(raw?: string | null): string {
+  return String(raw ?? '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
+}
+
+function isPlaceholderSecret(val: string): boolean {
+  return (
+    !val ||
+    val.startsWith('MY_') ||
+    val.startsWith('REPLACE_') ||
+    val.startsWith('YOUR_') ||
+    val === 're_xxx' ||
+    val === 'test'
+  );
+}
+
+function getValidResendApiKey(): string | null {
+  const cleaned = sanitizeSecretEnv(process.env.RESEND_API_KEY);
+  if (isPlaceholderSecret(cleaned)) return null;
+  if (!/^re_[A-Za-z0-9_]{8,}$/.test(cleaned)) return null;
+  if (rejectedResendKeys.has(cleaned)) return null;
+  return cleaned;
+}
+
+function getValidWhatsappCloudCreds(): { token: string; phoneNumberId: string } | null {
+  const token = sanitizeSecretEnv(process.env.WHATSAPP_CLOUD_ACCESS_TOKEN);
+  const phoneNumberId = sanitizeSecretEnv(process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID);
+  if (isPlaceholderSecret(token) || isPlaceholderSecret(phoneNumberId)) return null;
+  if (!/^\d{6,30}$/.test(phoneNumberId)) return null;
+  return { token, phoneNumberId };
+}
 
 function getDataPaths(baseDir: string) {
   const dataDir = path.resolve(baseDir, 'data');
@@ -94,17 +128,13 @@ function parseSafeExternalWebhookUrl(raw?: string | null): string | null {
 }
 
 export function getOwnerChannelConfig(): QuoteChannelStatus {
-  const ownerEmail =
-    process.env.QUOTE_OWNER_EMAIL?.trim() || OWNER_CONTACT_DEFAULTS.email;
-  const rawWa = process.env.QUOTE_OWNER_WHATSAPP?.trim();
-  const ownerWhatsappDigits = rawWa
-    ? normalizeJordanPhoneToWhatsapp(rawWa)
-    : OWNER_CONTACT_DEFAULTS.whatsappDigits;
+  const ownerEmail = OWNER_CONTACT_DEFAULTS.email;
+  const ownerWhatsappDigits = OWNER_CONTACT_DEFAULTS.whatsappDigits;
+  const formattedWa = OWNER_CONTACT_DEFAULTS.whatsappDisplay;
 
-  const formattedWa =
-    ownerWhatsappDigits.startsWith('962') && ownerWhatsappDigits.length === 12
-      ? `+962 ${ownerWhatsappDigits.slice(3, 5)} ${ownerWhatsappDigits.slice(5, 8)} ${ownerWhatsappDigits.slice(8)}`
-      : `+${ownerWhatsappDigits}`;
+  const rawResend = sanitizeSecretEnv(process.env.RESEND_API_KEY);
+  const validResend = getValidResendApiKey();
+  const autoEmailInvalid = Boolean(rawResend && !isPlaceholderSecret(rawResend) && !validResend);
 
   return {
     inboxReady: true,
@@ -112,11 +142,9 @@ export function getOwnerChannelConfig(): QuoteChannelStatus {
     ownerEmail,
     ownerWhatsappDisplay: formattedWa,
     ownerWhatsappDigits,
-    autoEmailConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
-    autoWhatsappCloudConfigured: Boolean(
-      process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim() &&
-        process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim()
-    ),
+    autoEmailConfigured: Boolean(validResend),
+    autoEmailInvalid,
+    autoWhatsappCloudConfigured: Boolean(getValidWhatsappCloudCreds()),
     webhookConfigured: Boolean(
       parseSafeExternalWebhookUrl(process.env.QUOTE_NOTIFICATION_WEBHOOK_URL)
     ),
@@ -332,10 +360,11 @@ async function sendResendEmail(params: {
   html: string;
   replyTo?: string | null;
 }): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = getValidResendApiKey();
   if (!apiKey) return false;
   const from =
-    process.env.RESEND_FROM_EMAIL?.trim() || 'Shamsuna Jordan <onboarding@resend.dev>';
+    sanitizeSecretEnv(process.env.RESEND_FROM_EMAIL) ||
+    'Shamsuna Jordan <onboarding@resend.dev>';
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -354,13 +383,18 @@ async function sendResendEmail(params: {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      console.warn('Resend email dispatch failed:', response.status, errText.slice(0, 200));
+      if (response.status === 401 || response.status === 403) {
+        rejectedResendKeys.add(apiKey);
+        console.info(
+          '[quotes] Resend email key rejected; continuing with server inbox + direct WhatsApp/mailto dispatch.'
+        );
+      } else {
+        console.info('[quotes] Resend temporary delivery fallback:', response.status);
+      }
       return false;
     }
     return true;
-  } catch (err) {
-    console.warn('Resend email error:', err instanceof Error ? err.message : err);
+  } catch {
     return false;
   }
 }
@@ -369,17 +403,16 @@ async function sendWhatsappCloudMessage(
   toDigits: string,
   textBody: string
 ): Promise<boolean> {
-  const token = process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim();
-  const phoneNumberId = process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim();
-  if (!token || !phoneNumberId || !/^\d{9,15}$/.test(toDigits)) return false;
+  const creds = getValidWhatsappCloudCreds();
+  if (!creds || !/^\d{9,15}$/.test(toDigits)) return false;
 
   try {
     const response = await fetch(
-      `https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`,
+      `https://graph.facebook.com/v20.0/${encodeURIComponent(creds.phoneNumberId)}/messages`,
       {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${creds.token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -392,13 +425,11 @@ async function sendWhatsappCloudMessage(
       }
     );
     if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      console.warn('WhatsApp Cloud API dispatch failed:', response.status, errText.slice(0, 200));
+      console.info('[quotes] WhatsApp Cloud API fallback:', response.status);
       return false;
     }
     return true;
-  } catch (err) {
-    console.warn('WhatsApp Cloud API error:', err instanceof Error ? err.message : err);
+  } catch {
     return false;
   }
 }
@@ -854,7 +885,7 @@ export function registerQuoteRoutes(app: express.Express, baseDir: string) {
       ok: true,
       emailSent,
       whatsappSent,
-      channelStatus: ownerCfg,
+      channelStatus: getOwnerChannelConfig(),
     });
   });
 

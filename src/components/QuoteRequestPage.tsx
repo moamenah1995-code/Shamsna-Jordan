@@ -146,13 +146,13 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
   };
 
   const whatsappDirectHref = submission
-    ? `https://wa.me/${submission.ownerWhatsappDigits}?text=${encodeURIComponent(
+    ? `https://wa.me/${OWNER_CONTACT_DEFAULTS.whatsappDigits}?text=${encodeURIComponent(
         submission.formattedWhatsappText
       )}`
     : `https://wa.me/${OWNER_CONTACT_DEFAULTS.whatsappDigits}`;
 
   const mailtoDirectHref = submission
-    ? `mailto:${encodeURIComponent(submission.ownerEmail)}?subject=${encodeURIComponent(
+    ? `mailto:${OWNER_CONTACT_DEFAULTS.email}?subject=${encodeURIComponent(
         submission.formattedEmailSubject
       )}&body=${encodeURIComponent(submission.formattedEmailBody)}`
     : `mailto:${OWNER_CONTACT_DEFAULTS.email}`;
@@ -245,8 +245,13 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
 
               {/* Instant Direct Dispatch Actions to Engineer WhatsApp & Email */}
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="text-xs sm:text-sm font-bold text-emerald-950">
-                  لتسريع استلام العروض الثلاثة فوراً، أرسل نسخة المواصفات الجاهزة مباشرة إلى:
+                <div className="space-y-1">
+                  <div className="text-xs sm:text-sm font-bold text-emerald-950">
+                    لتسريع استلام العروض الثلاثة فوراً، أرسل نسخة المواصفات الجاهزة مباشرة إلى:
+                  </div>
+                  <div className="text-[11px] text-emerald-900 font-mono-num" dir="ltr">
+                    WhatsApp: +{OWNER_CONTACT_DEFAULTS.whatsappDigits} · Email: {OWNER_CONTACT_DEFAULTS.email}
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
                   <a

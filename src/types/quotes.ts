@@ -71,6 +71,7 @@ export interface QuoteChannelStatus {
   ownerWhatsappDisplay: string;
   ownerWhatsappDigits: string;
   autoEmailConfigured: boolean;
+  autoEmailInvalid?: boolean;
   autoWhatsappCloudConfigured: boolean;
   webhookConfigured: boolean;
 }

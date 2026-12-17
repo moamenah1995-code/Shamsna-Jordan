@@ -116,7 +116,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
       : activeMeta.audienceTrack;
   const effectiveAudienceLabelAr =
     effectiveAudienceTrack === 'visitor'
-      ? 'الخدمات السريعة للزوار العاديين'
+      ? 'الخدمات السريعة للزوار'
       : 'التحليلات المتقدمة للمهندسين';
   const effectiveShortLabelAr = isVisitorMethodologyRoute
     ? 'دليل العميل والأسعار المبسط'
@@ -176,7 +176,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               }}
               className="px-3 py-1.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
-              <optgroup label="الخدمات السريعة للزوار العاديين">
+              <optgroup label="الخدمات السريعة للزوار">
                 {visitorItems.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.shortLabelAr}
