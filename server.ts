@@ -682,6 +682,108 @@ async function startServer() {
   // Solar Quote Intake, Notification Dispatch & Admin Inbox Routes
   registerQuoteRoutes(app, __dirname);
 
+  // Forward Address / Neighborhood Search in Jordan (Geocoding API v4 + local fallback)
+  app.get('/api/solar/search', async (req, res) => {
+    const rawQuery = String(req.query.q ?? '').trim().slice(0, 180);
+    if (rawQuery.length < 2) {
+      return res.json({ results: [] });
+    }
+
+    const mapsApiKey = getMapsApiKey();
+    const results: Array<{
+      id: string;
+      labelAr: string;
+      lat: number;
+      lng: number;
+      source: 'geocoding_v4' | 'governorate_catalog';
+    }> = [];
+
+    if (mapsApiKey) {
+      try {
+        const queryWithCountry = /الأردن|jordan/i.test(rawQuery)
+          ? rawQuery
+          : `${rawQuery}، الأردن`;
+        const fwdUrl = new URL('https://geocode.googleapis.com/v4/geocode/address');
+        fwdUrl.searchParams.set('addressQuery', queryWithCountry);
+        fwdUrl.searchParams.set('languageCode', 'ar');
+        fwdUrl.searchParams.set('regionCode', 'JO');
+
+        const r = await fetch(fwdUrl.toString(), {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': mapsApiKey,
+            'X-Goog-FieldMask': 'results.placeId,results.formattedAddress,results.location',
+            'X-Goog-Maps-Solution-ID': GMP_ATTRIBUTION_HEADER,
+          },
+          signal: AbortSignal.timeout(4500),
+        });
+
+        if (r.status === 429) {
+          return res.status(429).json({
+            error: 'RESOURCE_EXHAUSTED',
+            status: 'RESOURCE_EXHAUSTED',
+            results: [],
+          });
+        }
+
+        if (r.ok) {
+          const data = (await r.json()) as {
+            results?: Array<{
+              placeId?: string;
+              formattedAddress?: string;
+              location?: { latitude?: number; longitude?: number };
+            }>;
+          };
+          for (const item of (data.results ?? []).slice(0, 5)) {
+            const lat = item.location?.latitude;
+            const lng = item.location?.longitude;
+            if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
+              results.push({
+                id: item.placeId || `geo-${lat.toFixed(5)}-${lng.toFixed(5)}`,
+                labelAr: item.formattedAddress || rawQuery,
+                lat,
+                lng,
+                source: 'geocoding_v4',
+              });
+            }
+          }
+        } else {
+          const errJson = (await r.json().catch(() => null)) as { error?: { status?: string } } | null;
+          if (errJson?.error?.status === 'RESOURCE_EXHAUSTED') {
+            return res.status(429).json({
+              error: 'RESOURCE_EXHAUSTED',
+              status: 'RESOURCE_EXHAUSTED',
+              results: [],
+            });
+          }
+        }
+      } catch {
+        // Fall through cleanly to local governorate catalog fallback
+      }
+    }
+
+    if (results.length === 0) {
+      const normalizedQ = rawQuery.toLowerCase();
+      for (const gov of JORDAN_GOV_CENTROIDS) {
+        if (
+          gov.nameAr.includes(rawQuery) ||
+          gov.id.toLowerCase().includes(normalizedQ)
+        ) {
+          results.push({
+            id: `gov-${gov.id}`,
+            labelAr: `محافظة ${gov.nameAr} — الأردن`,
+            lat: gov.lat,
+            lng: gov.lng,
+            source: 'governorate_catalog',
+          });
+        }
+      }
+    }
+
+    return res.json({ results });
+  });
+
   // Solar & Geocoding Site Analysis Proxy
   app.post('/api/solar/analyze', async (req, res) => {
     const lat = Number(req.body?.lat);

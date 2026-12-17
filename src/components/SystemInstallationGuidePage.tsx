@@ -144,6 +144,10 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
   const [copiedBom, setCopiedBom] = useState<boolean>(false);
   const { apiKey: mapsApiKey } = useGoogleMapsApiKey();
 
+  React.useEffect(() => {
+    setSnapshotError(false);
+  }, [mapsApiKey, input.siteLocation?.lat, input.siteLocation?.lng, input.governorateId]);
+
   const arch: SystemArchitecture = result.systemArchitecture;
   const roofStructureType: RoofStructureType = input.roofStructureType ?? 'concrete';
   const contractualPhase = input.contractualPhase ?? (result.systemSizeKwp > 6 ? '3_phase' : '1_phase');

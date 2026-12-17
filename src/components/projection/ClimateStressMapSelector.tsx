@@ -44,53 +44,122 @@ export interface ClimateStressMapSelectorProps {
   onTelemetryResolved?: (telemetry: SiteLiveClimateTelemetry | null) => void;
 }
 
-/** Places API (New) Autocomplete hook scoped to Jordan with session tokens & debounce */
+interface FallbackGeoSuggestion {
+  id: string;
+  labelAr: string;
+  lat: number;
+  lng: number;
+}
+
+function parseCsfCoordinatesFromInput(rawText: string): { lat: number; lng: number } | null {
+  const cleaned = rawText.trim();
+  if (!cleaned) return null;
+  const match = cleaned.match(
+    /(?:@|[?&](?:q|query|ll)=|^|\s)(-?\d{1,2}\.\d{3,8})\s*[,،\s]\s*(-?\d{1,3}\.\d{3,8})/
+  );
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -85 ||
+    lat > 85 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+/** Places API (New) Autocomplete hook scoped to Jordan with session tokens, debounce & server Geocoding v4 fallback */
 function useJordanCsfPlaceAutocomplete(query: string, enabled: boolean) {
   const placesLib = useMapsLibrary('places');
   const tokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const lastFetchedKeyRef = useRef<string>('');
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
+  const [fallbackSuggestions, setFallbackSuggestions] = useState<FallbackGeoSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    if (!enabled || !placesLib) return;
+    if (!enabled) return;
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       setSuggestions([]);
+      setFallbackSuggestions([]);
+      return;
+    }
+    if (parseCsfCoordinatesFromInput(trimmed)) {
+      setSuggestions([]);
+      setFallbackSuggestions([]);
       return;
     }
     if (lastFetchedKeyRef.current === trimmed) return;
 
-    const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
-    if (!tokenRef.current) {
-      tokenRef.current = new AutocompleteSessionToken();
-    }
-
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearching(true);
-      try {
-        const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: trimmed,
-          sessionToken: tokenRef.current ?? undefined,
-          includedRegionCodes: ['jo'],
-          language: 'ar',
-        });
-        if (!cancelled) {
-          lastFetchedKeyRef.current = trimmed;
-          setSuggestions(res.suggestions ?? []);
+      let resolvedPlaces: google.maps.places.AutocompleteSuggestion[] = [];
+
+      if (placesLib) {
+        try {
+          const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+          if (!tokenRef.current) {
+            tokenRef.current = new AutocompleteSessionToken();
+          }
+          const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: trimmed,
+            sessionToken: tokenRef.current ?? undefined,
+            includedRegionCodes: ['jo'],
+            language: 'ar',
+          });
+          resolvedPlaces = res.suggestions ?? [];
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
+            window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+          }
         }
-      } catch (err: unknown) {
+      }
+
+      if (cancelled) return;
+
+      if (resolvedPlaces.length > 0) {
         lastFetchedKeyRef.current = trimmed;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
+        setSuggestions(resolvedPlaces);
+        setFallbackSuggestions([]);
+        setSearching(false);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/solar/search?q=${encodeURIComponent(trimmed)}`);
+        if (res.status === 429) {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
         }
-        if (!cancelled) setSuggestions([]);
+        if (res.ok) {
+          const data = (await res.json()) as { results?: FallbackGeoSuggestion[] };
+          if (!cancelled) {
+            setSuggestions([]);
+            setFallbackSuggestions(Array.isArray(data.results) ? data.results : []);
+          }
+        } else if (!cancelled) {
+          setSuggestions([]);
+          setFallbackSuggestions([]);
+        }
+      } catch {
+        if (!cancelled) {
+          setSuggestions([]);
+          setFallbackSuggestions([]);
+        }
       } finally {
-        if (!cancelled) setSearching(false);
+        if (!cancelled) {
+          lastFetchedKeyRef.current = trimmed;
+          setSearching(false);
+        }
       }
-    }, 320);
+    }, 300);
 
     return () => {
       cancelled = true;
@@ -102,9 +171,10 @@ function useJordanCsfPlaceAutocomplete(query: string, enabled: boolean) {
     tokenRef.current = null;
     lastFetchedKeyRef.current = '';
     setSuggestions([]);
+    setFallbackSuggestions([]);
   }, []);
 
-  return { placesLib, suggestions, searching, resetSession };
+  return { placesLib, suggestions, fallbackSuggestions, searching, resetSession };
 }
 
 interface InnerCsfMapProps extends ClimateStressMapSelectorProps {
@@ -129,16 +199,28 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
   const [isLocatingGps, setIsLocatingGps] = useState(false);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
 
-  const { placesLib, suggestions, searching, resetSession } = useJordanCsfPlaceAutocomplete(
-    searchQuery,
-    loadingStatus === APILoadingStatus.LOADED
-  );
+  const { placesLib, suggestions, fallbackSuggestions, searching, resetSession } =
+    useJordanCsfPlaceAutocomplete(searchQuery, true);
 
   // Pan map gently when selected coordinates change via governorate dropdown or external sync
   useEffect(() => {
     if (!map) return;
     map.panTo({ lat: selectedLat, lng: selectedLng });
   }, [map, selectedLat, selectedLng]);
+
+  const handleSelectFallbackSuggestion = (item: FallbackGeoSuggestion) => {
+    resetSession();
+    setSearchQuery('');
+    if (map) {
+      map.panTo({ lat: item.lat, lng: item.lng });
+      if ((map.getZoom() ?? 8) < 12) {
+        map.setZoom(12);
+      }
+    }
+    setInfoOpen(true);
+    setMapNotice(null);
+    onTriggerFetch(item.lat, item.lng, item.labelAr);
+  };
 
   const handleSelectSuggestion = async (
     suggestion: google.maps.places.AutocompleteSuggestion
@@ -158,8 +240,8 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
       const nextLng = loc.lng();
       if (map) {
         map.panTo({ lat: nextLat, lng: nextLng });
-        if ((map.getZoom() ?? 8) < 11) {
-          map.setZoom(11);
+        if ((map.getZoom() ?? 8) < 12) {
+          map.setZoom(12);
         }
       }
       setInfoOpen(true);
@@ -174,8 +256,73 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
       if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
         window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
       }
+      const fallbackText = suggestion.placePrediction.text?.text || searchQuery;
+      if (fallbackText.trim().length >= 2) {
+        try {
+          const r = await fetch(`/api/solar/search?q=${encodeURIComponent(fallbackText.trim())}`);
+          if (r.ok) {
+            const data = (await r.json()) as { results?: FallbackGeoSuggestion[] };
+            const first = data.results?.[0];
+            if (first) {
+              handleSelectFallbackSuggestion(first);
+              return;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
       setMapNotice('تعذر جلب إحداثيات الموقع المختار من البحث.');
     }
+  };
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+
+    const coords = parseCsfCoordinatesFromInput(trimmed);
+    if (coords) {
+      resetSession();
+      setSearchQuery('');
+      if (map) {
+        map.panTo(coords);
+        map.setZoom(14);
+      }
+      setInfoOpen(true);
+      setMapNotice(null);
+      onTriggerFetch(coords.lat, coords.lng);
+      return;
+    }
+
+    if (suggestions.length > 0 && placesLib) {
+      await handleSelectSuggestion(suggestions[0]);
+      return;
+    }
+
+    if (fallbackSuggestions.length > 0) {
+      handleSelectFallbackSuggestion(fallbackSuggestions[0]);
+      return;
+    }
+
+    try {
+      const r = await fetch(`/api/solar/search?q=${encodeURIComponent(trimmed)}`);
+      if (r.status === 429) {
+        window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+      }
+      if (r.ok) {
+        const data = (await r.json()) as { results?: FallbackGeoSuggestion[] };
+        const first = data.results?.[0];
+        if (first) {
+          handleSelectFallbackSuggestion(first);
+          return;
+        }
+      }
+    } catch {
+      // handled below
+    }
+
+    setMapNotice('لم يتم العثور على هذا الموقع؛ جرّب كتابة اسم المدينة أو الحي أو الصق إحداثيات GPS.');
   };
 
   const handleMapClick = (ev: MapMouseEvent) => {
@@ -233,7 +380,7 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
   return (
     <div className="space-y-3">
       {/* Search + GPS Controls */}
-      <div className="flex flex-col sm:flex-row gap-2.5">
+      <form onSubmit={(e) => void handleSearchSubmit(e)} className="flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
           <div className="relative flex items-center">
             <Search
@@ -244,7 +391,7 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث عن موقع المشروع في الأردن (مثل: معان، الغور، الأزرق، إربد)..."
+              placeholder="ابحث عن موقع المشروع في الأردن (مثل: معان، الغور، الأزرق) أو الصق إحداثيات..."
               aria-label="البحث عن موقع في الأردن لتحديد الإجهاد المناخي"
               className="w-full bg-slate-50 border border-slate-300 focus:border-emerald-600 focus:bg-white focus:outline-none rounded-xl pr-10 pl-4 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400"
             />
@@ -253,10 +400,10 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
             )}
           </div>
 
-          {suggestions.length > 0 && (
+          {(suggestions.length > 0 || fallbackSuggestions.length > 0) && (
             <ul className="absolute z-30 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 max-h-56 overflow-y-auto">
               {suggestions.map((s, idx) => (
-                <li key={idx}>
+                <li key={`place-${idx}`}>
                   <button
                     type="button"
                     onClick={() => void handleSelectSuggestion(s)}
@@ -267,9 +414,29 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
                   </button>
                 </li>
               ))}
+              {suggestions.length === 0 &&
+                fallbackSuggestions.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectFallbackSuggestion(item)}
+                      className="w-full text-right px-3.5 py-2 text-xs text-slate-800 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.labelAr}</span>
+                    </button>
+                  </li>
+                ))}
             </ul>
           )}
         </div>
+
+        <button
+          type="submit"
+          className="inline-flex items-center justify-center px-3.5 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          بحث
+        </button>
 
         <button
           type="button"
@@ -280,7 +447,7 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
           <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{isLocatingGps ? 'جاري التحديد...' : 'موقعي الحالي (GPS)'}</span>
         </button>
-      </div>
+      </form>
 
       {mapNotice && (
         <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
@@ -311,6 +478,7 @@ const InnerCsfGoogleMap: React.FC<InnerCsfMapProps> = ({
               mapTypeControl={true}
               onClick={handleMapClick}
               internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+              style={{ width: '100%', height: '100%' }}
               className="w-full h-full"
             >
               {/* All 12 Jordanian Governorate Reference Pins colored by CSF zone */}

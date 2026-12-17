@@ -161,55 +161,124 @@ const BuildingPolygonOverlay: React.FC<{
   return null;
 };
 
-// Modern Places API New Autocomplete hook with Session Token
+interface FallbackGeoSuggestion {
+  id: string;
+  labelAr: string;
+  lat: number;
+  lng: number;
+}
+
+function parseCoordinatesFromInput(rawText: string): { lat: number; lng: number } | null {
+  const cleaned = rawText.trim();
+  if (!cleaned) return null;
+  // Match Google Maps @lat,lng or q=lat,lng or direct "lat, lng" / "lat lng"
+  const match = cleaned.match(
+    /(?:@|[?&](?:q|query|ll)=|^|\s)(-?\d{1,2}\.\d{3,8})\s*[,،\s]\s*(-?\d{1,3}\.\d{3,8})/
+  );
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -85 ||
+    lat > 85 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+// Modern Places API New Autocomplete hook with Session Token + server Geocoding v4 fallback
 function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
   const placesLib = useMapsLibrary('places');
   const tokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const lastFetchedKeyRef = useRef<string>('');
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
+  const [fallbackSuggestions, setFallbackSuggestions] = useState<FallbackGeoSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    if (!enabled || !placesLib) return;
+    if (!enabled) return;
     const trimmed = inputText.trim();
     if (trimmed.length < 2) {
       setSuggestions([]);
+      setFallbackSuggestions([]);
+      return;
+    }
+    if (parseCoordinatesFromInput(trimmed)) {
+      setSuggestions([]);
+      setFallbackSuggestions([]);
       return;
     }
     if (lastFetchedKeyRef.current === trimmed) return;
 
-    const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
-    if (!tokenRef.current) {
-      tokenRef.current = new AutocompleteSessionToken();
-    }
-
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearching(true);
-      try {
-        const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: trimmed,
-          sessionToken: tokenRef.current ?? undefined,
-          includedRegionCodes: ['jo'],
-          language: 'ar',
-        });
-        if (!cancelled) {
-          lastFetchedKeyRef.current = trimmed;
-          setSuggestions(res.suggestions ?? []);
+      let resolvedPlaces: google.maps.places.AutocompleteSuggestion[] = [];
+
+      if (placesLib) {
+        try {
+          const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+          if (!tokenRef.current) {
+            tokenRef.current = new AutocompleteSessionToken();
+          }
+          const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: trimmed,
+            sessionToken: tokenRef.current ?? undefined,
+            includedRegionCodes: ['jo'],
+            language: 'ar',
+          });
+          resolvedPlaces = res.suggestions ?? [];
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
+            window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+          }
         }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
+      }
+
+      if (cancelled) return;
+
+      if (resolvedPlaces.length > 0) {
+        lastFetchedKeyRef.current = trimmed;
+        setSuggestions(resolvedPlaces);
+        setFallbackSuggestions([]);
+        setSearching(false);
+        return;
+      }
+
+      // Server Geocoding v4 / Jordan district fallback if Places JS SDK had no predictions or failed
+      try {
+        const res = await fetch(`/api/solar/search?q=${encodeURIComponent(trimmed)}`);
+        if (res.status === 429) {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
         }
-        if (!cancelled) {
-          lastFetchedKeyRef.current = trimmed;
+        if (res.ok) {
+          const data = (await res.json()) as { results?: FallbackGeoSuggestion[] };
+          if (!cancelled) {
+            setSuggestions([]);
+            setFallbackSuggestions(Array.isArray(data.results) ? data.results : []);
+          }
+        } else if (!cancelled) {
           setSuggestions([]);
+          setFallbackSuggestions([]);
+        }
+      } catch {
+        if (!cancelled) {
+          setSuggestions([]);
+          setFallbackSuggestions([]);
         }
       } finally {
-        if (!cancelled) setSearching(false);
+        if (!cancelled) {
+          lastFetchedKeyRef.current = trimmed;
+          setSearching(false);
+        }
       }
-    }, 260);
+    }, 280);
 
     return () => {
       cancelled = true;
@@ -221,9 +290,10 @@ function useJordanPlaceAutocomplete(inputText: string, enabled: boolean) {
     tokenRef.current = null;
     lastFetchedKeyRef.current = '';
     setSuggestions([]);
+    setFallbackSuggestions([]);
   }, []);
 
-  return { placesLib, suggestions, searching, resetSession };
+  return { placesLib, suggestions, fallbackSuggestions, searching, resetSession };
 }
 
 interface InnerMapWorkspaceProps extends RoofSolarMapAnalyzerProps {
@@ -271,10 +341,19 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
   );
   const [areaAppliedNotice, setAreaAppliedNotice] = useState(false);
 
-  const { placesLib, suggestions, searching, resetSession } = useJordanPlaceAutocomplete(
-    searchQuery,
-    consentGranted
-  );
+  const {
+    placesLib,
+    suggestions,
+    fallbackSuggestions,
+    searching,
+    resetSession,
+  } = useJordanPlaceAutocomplete(searchQuery, consentGranted);
+
+  useEffect(() => {
+    if (loadingStatus === APILoadingStatus.AUTH_FAILURE) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+  }, [loadingStatus]);
 
   // Keep map centered on governorate when user hasn't locked a custom pin yet
   useEffect(() => {
@@ -289,6 +368,41 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     }
   }, [govCenter.lat, govCenter.lng, input.siteLocation, map]);
 
+  const applyLocalFallbackSiteLocation = useCallback(
+    (
+      lat: number,
+      lng: number,
+      source: SiteLocationInfo['source'],
+      fallbackAddress?: string
+    ) => {
+      const geoResolved = resolveClimateStressByCoordinates(lat, lng);
+      const govTilt = analyzeGovernorateTiltAngles({
+        governorateId: geoResolved.governorateId,
+        latitudeDegOverride: lat,
+        systemPr: result.pureSystemPr,
+      });
+      const resolvedAddress =
+        fallbackAddress ||
+        `موقع محدد (${lat.toFixed(4)}, ${lng.toFixed(4)}) — قرب ${geoResolved.governorateNameAr}`;
+
+      onChangeInput({
+        governorateId: geoResolved.governorateId,
+        tiltDeg: govTilt.pvgisCalibratedAnnualTiltDeg,
+        siteLocation: {
+          lat,
+          lng,
+          addressAr: resolvedAddress,
+          municipalityAr: null,
+          source,
+          buildingAreaM2: input.availableRoofAreaM2 ?? null,
+          solarApiSunshineHours: null,
+          weather: null,
+        },
+      });
+    },
+    [input.availableRoofAreaM2, onChangeInput, result.pureSystemPr]
+  );
+
   const runSiteSolarAnalysis = useCallback(
     async (
       lat: number,
@@ -298,6 +412,9 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     ) => {
       setIsAnalyzing(true);
       setLocationError(null);
+      // Lock coordinates locally right away so pin & calculator always update immediately
+      applyLocalFallbackSiteLocation(lat, lng, source, fallbackAddress);
+
       try {
         const res = await fetch('/api/solar/analyze', {
           method: 'POST',
@@ -307,7 +424,12 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
 
         if (res.status === 429) {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-          setLocationError('تم الوصول للحد المسموح من طلبات الخرائط حالياً.');
+          setLocationError('تم حفظ إحداثيات منزلك محلياً؛ تم الوصول للحد المسموح من طلبات الخرائط الإضافية حالياً.');
+          return;
+        }
+
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
           return;
         }
 
@@ -317,7 +439,6 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
           return;
         }
         if (!res.ok) {
-          setLocationError(data?.error || 'تعذر تحليل بيانات السطح لهذا الموقع.');
           return;
         }
 
@@ -374,12 +495,25 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
           },
         });
       } catch {
-        setLocationError('حدث خطأ في الاتصال بخدمة تحليل الموقع الشمسي.');
+        // Coordinates & local governorate astronomy are already saved cleanly
       } finally {
         setIsAnalyzing(false);
       }
     },
-    [input.availableRoofAreaM2, onChangeInput]
+    [applyLocalFallbackSiteLocation, input.availableRoofAreaM2, input.municipalityAr, onChangeInput]
+  );
+
+  const focusMapPin = useCallback(
+    (lat: number, lng: number, targetZoom = 19) => {
+      setPinPos({ lat, lng });
+      setMapZoom(targetZoom);
+      setInfoOpen(true);
+      if (map) {
+        map.panTo({ lat, lng });
+        map.setZoom(targetZoom);
+      }
+    },
+    [map]
   );
 
   const handleUseGps = () => {
@@ -395,12 +529,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
       (position) => {
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
-        setPinPos({ lat, lng });
-        setMapZoom(20);
-        if (map) {
-          map.panTo({ lat, lng });
-          map.setZoom(20);
-        }
+        focusMapPin(lat, lng, 20);
         setIsLocatingGps(false);
         void runSiteSolarAnalysis(lat, lng, 'gps');
       },
@@ -408,7 +537,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
         setIsLocatingGps(false);
         if (err.code === err.PERMISSION_DENIED) {
           setLocationError(
-            'تم رفض إذن تحديد الموقع من المتصفح. يمكنك البحث عن اسم منطقتك أو النقر مباشرة فوق سطح منزلك على الخريطة.'
+            'لم يتم منح المتصفح إذن GPS. يمكنك كتابة اسم الحي أو لصق إحداثيات الموقع أعلاه أو النقر مباشرة فوق سطح منزلك على الخريطة.'
           );
         } else {
           setLocationError(
@@ -437,12 +566,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
       if (!loc) return;
       const lat = loc.lat();
       const lng = loc.lng();
-      setPinPos({ lat, lng });
-      setMapZoom(19);
-      if (map) {
-        map.panTo({ lat, lng });
-        map.setZoom(19);
-      }
+      focusMapPin(lat, lng, 19);
       const label = place.formattedAddress || place.displayName || '';
       void runSiteSolarAnalysis(lat, lng, 'search', label);
     } catch (err: unknown) {
@@ -450,8 +574,84 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
       if (msg.includes('OVER_QUERY_LIMIT') || msg.includes('RESOURCE_EXHAUSTED')) {
         window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
       }
-      setLocationError('تعذر جلب تفاصيل العنوان المختار.');
+      // Try server search as immediate fallback for the typed text
+      const fallbackText = suggestion.placePrediction.text?.text || searchQuery;
+      if (fallbackText.trim().length >= 2) {
+        try {
+          const r = await fetch(`/api/solar/search?q=${encodeURIComponent(fallbackText.trim())}`);
+          if (r.ok) {
+            const data = (await r.json()) as { results?: FallbackGeoSuggestion[] };
+            const first = data.results?.[0];
+            if (first) {
+              resetSession();
+              setSearchQuery('');
+              focusMapPin(first.lat, first.lng, 18);
+              void runSiteSolarAnalysis(first.lat, first.lng, 'search', first.labelAr);
+              return;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+      setLocationError('تعذر جلب تفاصيل العنوان المختار. يمكنك النقر مباشرة على سطح المنزل فوق الخريطة.');
     }
+  };
+
+  const handleSelectFallbackSuggestion = (item: FallbackGeoSuggestion) => {
+    onGrantConsent();
+    resetSession();
+    setSearchQuery('');
+    focusMapPin(item.lat, item.lng, 18);
+    void runSiteSolarAnalysis(item.lat, item.lng, 'search', item.labelAr);
+  };
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    onGrantConsent();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+
+    const parsedCoords = parseCoordinatesFromInput(trimmed);
+    if (parsedCoords) {
+      resetSession();
+      setSearchQuery('');
+      focusMapPin(parsedCoords.lat, parsedCoords.lng, 19);
+      void runSiteSolarAnalysis(parsedCoords.lat, parsedCoords.lng, 'search');
+      return;
+    }
+
+    if (suggestions.length > 0 && placesLib) {
+      await handleSelectSuggestion(suggestions[0]);
+      return;
+    }
+
+    if (fallbackSuggestions.length > 0) {
+      handleSelectFallbackSuggestion(fallbackSuggestions[0]);
+      return;
+    }
+
+    setLocationError(null);
+    try {
+      const r = await fetch(`/api/solar/search?q=${encodeURIComponent(trimmed)}`);
+      if (r.status === 429) {
+        window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+      }
+      if (r.ok) {
+        const data = (await r.json()) as { results?: FallbackGeoSuggestion[] };
+        const first = data.results?.[0];
+        if (first) {
+          handleSelectFallbackSuggestion(first);
+          return;
+        }
+      }
+    } catch {
+      // handled below
+    }
+
+    setLocationError(
+      'لم يتم العثور على هذا العنوان؛ جرّب كتابة اسم المحافظة والحي (مثل: دابوق عمّان) أو انقر فوق سطح منزلك على الخريطة.'
+    );
   };
 
   const handleMapClick = (ev: MapMouseEvent) => {
@@ -460,9 +660,13 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     if (!latLng) return;
     onGrantConsent();
     setPinPos(latLng);
-    if (map && (map.getZoom() ?? 13) < 18) {
-      map.setZoom(19);
-      setMapZoom(19);
+    setInfoOpen(true);
+    if (map) {
+      map.panTo(latLng);
+      if ((map.getZoom() ?? 13) < 18) {
+        map.setZoom(19);
+        setMapZoom(19);
+      }
     }
     void runSiteSolarAnalysis(latLng.lat, latLng.lng, 'map_click');
   };
@@ -473,6 +677,10 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
     if (lat === undefined || lng === undefined) return;
     onGrantConsent();
     setPinPos({ lat, lng });
+    setInfoOpen(true);
+    if (map) {
+      map.panTo({ lat, lng });
+    }
     void runSiteSolarAnalysis(lat, lng, 'map_click');
   };
 
@@ -746,27 +954,38 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Places API (New) Autocomplete Search */}
-        <div className="relative">
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onFocus={onGrantConsent}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث عن اسم الحي أو الشارع في الأردن (مثال: دابوق عمّان، شارع الجامعة إربد، العقبة...)"
-              className="w-full bg-white border border-slate-300 focus:border-amber-600 focus:outline-none rounded-xl pr-10 pl-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400"
-            />
-            {searching && (
-              <span className="absolute left-3.5 text-xs text-slate-400">جاري البحث...</span>
-            )}
+        {/* Places API (New) Autocomplete & Coordinate Search */}
+        <form onSubmit={(e) => void handleSearchSubmit(e)} className="relative">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1 flex items-center">
+              <Search className="w-4 h-4 text-slate-400 absolute right-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={onGrantConsent}
+                onChange={(e) => {
+                  onGrantConsent();
+                  setSearchQuery(e.target.value);
+                }}
+                placeholder="ابحث عن الحي أو الشارع (مثل: دابوق عمّان) أو الصق إحداثيات GPS..."
+                className="w-full bg-white border border-slate-300 focus:border-amber-600 focus:outline-none rounded-xl pr-10 pl-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400"
+              />
+              {searching && (
+                <span className="absolute left-3.5 text-xs text-slate-400">جاري البحث...</span>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              بحث وتحديد
+            </button>
           </div>
 
-          {suggestions.length > 0 && (
+          {(suggestions.length > 0 || fallbackSuggestions.length > 0) && (
             <ul className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 max-h-60 overflow-y-auto">
               {suggestions.map((s, idx) => (
-                <li key={idx}>
+                <li key={`place-${idx}`}>
                   <button
                     type="button"
                     onClick={() => void handleSelectSuggestion(s)}
@@ -777,9 +996,22 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                   </button>
                 </li>
               ))}
+              {suggestions.length === 0 &&
+                fallbackSuggestions.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectFallbackSuggestion(item)}
+                      className="w-full text-right px-4 py-2.5 text-xs sm:text-sm text-slate-800 hover:bg-amber-50 flex items-center gap-2.5 cursor-pointer transition-colors"
+                    >
+                      <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span className="truncate">{item.labelAr}</span>
+                    </button>
+                  </li>
+                ))}
             </ul>
           )}
-        </div>
+        </form>
 
         {locationError && (
           <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
@@ -906,6 +1138,7 @@ const InnerMapWorkspace: React.FC<InnerMapWorkspaceProps> = ({
                   mapTypeControl={true}
                   onClick={handleMapClick}
                   internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+                  style={{ width: '100%', height: '100%' }}
                   className="w-full h-full"
                 >
                   <AdvancedMarker
