@@ -2,12 +2,14 @@ import type { CalculatorInput, FullSolarFeasibilityResult } from './calculatorEn
 import type {
   QuotePreferredChannel,
   QuoteRequestRecord,
+  QuoteSubmissionResponse,
   QuoteSystemSpecsSnapshot,
 } from '../types/quotes.ts';
 
 export const OWNER_CONTACT_DEFAULTS = {
   engineerNameAr: 'م. مؤمنة أحمد العليمات',
   email: 'moamenah1995@gmail.com',
+  whatsappLocal: '0770795947',
   whatsappDisplay: '+962 77 079 5947',
   whatsappDigits: '962770795947',
 } as const;
@@ -210,4 +212,55 @@ export function buildThreeCompanyOffersMessage(lead: QuoteRequestRecord): string
   ];
 
   return [...header, offerBlocks.join('\n\n'), ...footer].join('\n');
+}
+
+export function buildClientFallbackQuoteSubmission(params: {
+  fullName: string;
+  phone: string;
+  customerEmail?: string | null;
+  preferredChannel: QuotePreferredChannel;
+  governorateNameAr: string;
+  utilityId: string;
+  municipalityAr?: string | null;
+  roofType: string;
+  notes?: string;
+  specs: QuoteSystemSpecsSnapshot;
+}): QuoteSubmissionResponse {
+  const now = new Date();
+  const suffix = String(now.getTime()).slice(-4);
+  const referenceCode = `SHM-${now.getFullYear()}-${suffix}`;
+  const formattedWhatsappText = formatQuoteRequestMessage({
+    referenceCode,
+    fullName: params.fullName,
+    phone: params.phone,
+    customerEmail: params.customerEmail,
+    preferredChannel: params.preferredChannel,
+    governorateNameAr: params.governorateNameAr,
+    utilityId: params.utilityId,
+    municipalityAr: params.municipalityAr,
+    roofType: params.roofType,
+    notes: params.notes,
+    specs: params.specs,
+  });
+  const formattedEmailSubject = `[شمسنا الأردن] طلب 3 عروض أسعار ${referenceCode} - ${params.fullName} (${params.specs.systemSizeKwp} kWp / ${params.governorateNameAr})`;
+
+  return {
+    ok: true,
+    id: `local-${now.getTime()}`,
+    referenceCode,
+    createdAt: now.toISOString(),
+    delivery: {
+      savedInInbox: false,
+      autoEmailSent: false,
+      autoWhatsappSent: false,
+      autoWebhookSent: false,
+      preferredChannel: params.preferredChannel,
+      directActionRequired: true,
+    },
+    ownerEmail: OWNER_CONTACT_DEFAULTS.email,
+    ownerWhatsappDigits: OWNER_CONTACT_DEFAULTS.whatsappDigits,
+    formattedWhatsappText,
+    formattedEmailSubject,
+    formattedEmailBody: formattedWhatsappText,
+  };
 }

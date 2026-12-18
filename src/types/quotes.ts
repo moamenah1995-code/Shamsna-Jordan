@@ -86,6 +86,8 @@ export interface QuoteSubmissionResponse {
     autoEmailSent: boolean;
     autoWhatsappSent: boolean;
     autoWebhookSent: boolean;
+    preferredChannel?: QuotePreferredChannel;
+    directActionRequired?: boolean;
   };
   ownerEmail: string;
   ownerWhatsappDigits: string;

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   Loader2,
   Mail,
   MessageCircle,
+  Phone,
   Send,
   Shield,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import {
 } from '../utils/calculatorEngine';
 import {
   OWNER_CONTACT_DEFAULTS,
+  buildClientFallbackQuoteSubmission,
   buildQuoteSpecsSnapshot,
 } from '../utils/quoteMessages';
 
@@ -60,11 +63,38 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submission, setSubmission] = useState<QuoteSubmissionResponse | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [launchedChannel, setLaunchedChannel] = useState<'whatsapp' | 'email' | null>(null);
+  const [contactConfig, setContactConfig] = useState<{
+    autoEmailConfigured: boolean;
+    autoWhatsappCloudConfigured: boolean;
+  }>({ autoEmailConfigured: false, autoWhatsappCloudConfigured: false });
 
   useEffect(() => {
     setGovernorateId(result.governorate.id);
     setRoofType(mountingType === 'rooftop' ? 'سطح خرساني مستوٍ' : 'هيكل مرتفع / مظلة');
   }, [result.governorate.id, mountingType]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/quotes/contact-config')
+      .then((res) => {
+        const contentType = res.headers.get('content-type') || '';
+        return res.ok && contentType.includes('application/json') ? res.json() : null;
+      })
+      .then((data) => {
+        if (!active || !data) return;
+        setContactConfig({
+          autoEmailConfigured: Boolean(data.autoEmailConfigured),
+          autoWhatsappCloudConfigured: Boolean(data.autoWhatsappCloudConfigured),
+        });
+      })
+      .catch(() => {
+        // Keep conservative fallback so visitors are always prompted to confirm send
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedGov =
     JORDAN_GOVERNORATES.find((g) => g.id === governorateId) ?? result.governorate;
@@ -86,6 +116,10 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
     }
 
     const trimmedEmail = customerEmail.trim();
+    if (preferredChannel === 'email' && !trimmedEmail) {
+      setError('يرجى إدخال بريدك الإلكتروني حتى نتمكن من إرسال العروض الثلاثة والرد عليك عبر الإيميل.');
+      return;
+    }
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
       setError('يرجى التأكد من صيغة البريد الإلكتروني أو تركه فارغاً.');
       return;
@@ -97,38 +131,58 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
     }
 
     setIsSubmitting(true);
+    const specs = buildQuoteSpecsSnapshot(result, mountingType, input);
+    const fallbackPayload = {
+      fullName: fullName.trim(),
+      phone: cleanedPhone,
+      customerEmail: trimmedEmail || null,
+      preferredChannel,
+      governorateNameAr: selectedGov.nameAr,
+      utilityId: selectedGov.utilityId,
+      municipalityAr: input?.municipalityAr ?? null,
+      roofType,
+      notes: notes.trim(),
+      specs,
+    };
+
     try {
-      const specs = buildQuoteSpecsSnapshot(result, mountingType, input);
       const response = await fetch('/api/quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: fullName.trim(),
-          phone: cleanedPhone,
-          customerEmail: trimmedEmail || null,
-          preferredChannel,
+          ...fallbackPayload,
           governorateId: selectedGov.id,
-          governorateNameAr: selectedGov.nameAr,
-          utilityId: selectedGov.utilityId,
-          municipalityAr: input?.municipalityAr ?? null,
-          roofType,
-          notes: notes.trim(),
           sourcePage: 'quote_page',
-          specs,
         }),
       });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        // Static hosting (e.g., GitHub Pages): proceed straight to pre-filled WhatsApp / Email handoff
+        setLaunchedChannel(null);
+        setSubmission(buildClientFallbackQuoteSubmission(fallbackPayload));
+        return;
+      }
 
       const data = (await response.json()) as Partial<QuoteSubmissionResponse> & {
         error?: string;
       };
+      if (response.status >= 400 && response.status < 404) {
+        setError(data.error || 'يرجى مراجعة البيانات المدخلة والمحاولة مجدداً.');
+        return;
+      }
       if (!response.ok || !data.ok || !data.referenceCode) {
-        setError(data.error || 'تعذر حفظ الطلب حالياً. يرجى المحاولة مجدداً.');
+        setLaunchedChannel(null);
+        setSubmission(buildClientFallbackQuoteSubmission(fallbackPayload));
         return;
       }
 
+      setLaunchedChannel(null);
       setSubmission(data as QuoteSubmissionResponse);
     } catch {
-      setError('تعذر الاتصال بالخادم لإرسال الطلب. يرجى التحقق من الاتصال والمحاولة مجدداً.');
+      // Network/offline/static host fallback: never block visitor from sending via WhatsApp or Email
+      setLaunchedChannel(null);
+      setSubmission(buildClientFallbackQuoteSubmission(fallbackPayload));
     } finally {
       setIsSubmitting(false);
     }
@@ -156,6 +210,23 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
         submission.formattedEmailSubject
       )}&body=${encodeURIComponent(submission.formattedEmailBody)}`
     : `mailto:${OWNER_CONTACT_DEFAULTS.email}`;
+
+  const chosenAutoConfigured =
+    preferredChannel === 'email'
+      ? contactConfig.autoEmailConfigured
+      : preferredChannel === 'whatsapp'
+      ? contactConfig.autoWhatsappCloudConfigured
+      : contactConfig.autoEmailConfigured || contactConfig.autoWhatsappCloudConfigured;
+
+  const submittedChannel: QuotePreferredChannel =
+    submission?.delivery.preferredChannel ?? preferredChannel;
+  const submittedAutoSent = submission
+    ? submittedChannel === 'email'
+      ? submission.delivery.autoEmailSent
+      : submittedChannel === 'whatsapp'
+      ? submission.delivery.autoWhatsappSent
+      : submission.delivery.autoEmailSent || submission.delivery.autoWhatsappSent
+    : false;
 
   return (
     <section dir="rtl" className="py-10 sm:py-14 bg-slate-50 min-h-[75vh]">
@@ -207,83 +278,209 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
 
           {submission ? (
             <div className="p-6 sm:p-8 space-y-5">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <h2 className="font-display text-lg font-bold text-slate-900">
-                    تم حفظ طلبك وإدراجه في سجل الإشراف الهندسي بنجاح
-                  </h2>
-                  <p className="text-sm text-slate-600 mt-1 leading-relaxed">
-                    وصلت مواصفات نظامك بالكامل إلى صندوق طلبات{' '}
-                    <strong className="text-slate-900">
-                      {OWNER_CONTACT_DEFAULTS.engineerNameAr}
-                    </strong>{' '}
-                    لتجهيز ومقارنة 3 عروض أسعار من شركات معتمدة في محافظة {selectedGov.nameAr} وإرسالها إليك.
-                  </p>
-                </div>
-              </div>
-
-              {/* Delivery Status Summary */}
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>محفوظ في صندوق الطلبات ({submission.referenceCode})</span>
-                </span>
-                {submission.delivery.autoEmailSent && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
-                    <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>تم إرسال نسخة تلقائية إلى البريد الإلكتروني</span>
-                  </span>
-                )}
-                {submission.delivery.autoWhatsappSent && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
-                    <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>تم إشعار واتساب الإدارة تلقائياً</span>
-                  </span>
-                )}
-              </div>
-
-              {/* Instant Direct Dispatch Actions to Engineer WhatsApp & Email */}
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="space-y-1">
-                  <div className="text-xs sm:text-sm font-bold text-emerald-950">
-                    لتسريع استلام العروض الثلاثة فوراً، أرسل نسخة المواصفات الجاهزة مباشرة إلى:
-                  </div>
-                  <div className="text-[11px] text-emerald-900 font-mono-num" dir="ltr">
-                    WhatsApp: +{OWNER_CONTACT_DEFAULTS.whatsappDigits} · Email: {OWNER_CONTACT_DEFAULTS.email}
+              {submittedAutoSent ? (
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-slate-900">
+                      {submittedChannel === 'email'
+                        ? `تم إرسال طلبك بنجاح إلى البريد ${OWNER_CONTACT_DEFAULTS.email}`
+                        : `تم إرسال طلبك بنجاح إلى واتساب ${OWNER_CONTACT_DEFAULTS.whatsappLocal}`}
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+                      وصلت مواصفات نظامك بالكامل إلى{' '}
+                      <strong className="text-slate-900">
+                        {OWNER_CONTACT_DEFAULTS.engineerNameAr}
+                      </strong>{' '}
+                      (مرجع <span className="font-mono-num font-semibold">{submission.referenceCode}</span>) لتجهيز ومقارنة 3 عروض أسعار من شركات معتمدة في محافظة {selectedGov.nameAr} والرد عليك.
+                    </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2.5">
-                  <a
-                    href={whatsappDirectHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>إرسال مباشر إلى واتساب المهندسة</span>
-                  </a>
-                  <a
-                    href={mailtoDirectHref}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors"
-                  >
-                    <Mail className="w-4 h-4 shrink-0 text-amber-700" aria-hidden="true" />
-                    <span>إرسال بالبريد الإلكتروني</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleCopySummary}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors cursor-pointer"
-                  >
-                    {copiedSummary ? (
-                      <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-7 h-7 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <h2 className="font-display text-lg font-extrabold text-slate-900">
+                        خطوة أخيرة لإرسال طلبك إلى م. مؤمنة
+                      </h2>
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {submittedChannel === 'email' ? (
+                          <>
+                            تم تجهيز مواصفات نظامك برقم مرجع{' '}
+                            <span className="font-mono-num font-bold">{submission.referenceCode}</span>.
+                            اضغط الزر أدناه لفتح رسالة البريد الجاهزة وإرسالها مباشرة إلى{' '}
+                            <strong className="font-mono-num text-slate-950" dir="ltr">
+                              {OWNER_CONTACT_DEFAULTS.email}
+                            </strong>{' '}
+                            حتى يصل طلبك ويتم الرد عليك بالعروض الثلاثة.
+                          </>
+                        ) : submittedChannel === 'whatsapp' ? (
+                          <>
+                            تم تجهيز مواصفات نظامك برقم مرجع{' '}
+                            <span className="font-mono-num font-bold">{submission.referenceCode}</span>.
+                            اضغط الزر الأخضر أدناه لإرسال التفاصيل الجاهزة مباشرة إلى واتساب{' '}
+                            <strong className="font-mono-num text-slate-950" dir="ltr">
+                              {OWNER_CONTACT_DEFAULTS.whatsappLocal}
+                            </strong>{' '}
+                            حتى يصل طلبك ويتم الرد عليك بالعروض الثلاثة.
+                          </>
+                        ) : (
+                          <>
+                            تم تجهيز مواصفات نظامك برقم مرجع{' '}
+                            <span className="font-mono-num font-bold">{submission.referenceCode}</span>.
+                            يمكنك الاتصال مباشرة أو إرسال التفاصيل عبر واتساب{' '}
+                            <strong className="font-mono-num text-slate-950" dir="ltr">
+                              {OWNER_CONTACT_DEFAULTS.whatsappLocal}
+                            </strong>{' '}
+                            أو البريد{' '}
+                            <strong className="font-mono-num text-slate-950" dir="ltr">
+                              {OWNER_CONTACT_DEFAULTS.email}
+                            </strong>
+                            .
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Primary channel-matched action button */}
+                  <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
+                    {submittedChannel === 'email' ? (
+                      <>
+                        <a
+                          href={mailtoDirectHref}
+                          onClick={() => setLaunchedChannel('email')}
+                          className="flex-1 min-w-[240px] inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors"
+                        >
+                          <Mail className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+                          <span>إرسال الطلب الآن إلى {OWNER_CONTACT_DEFAULTS.email}</span>
+                        </a>
+                        <a
+                          href={whatsappDirectHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setLaunchedChannel('whatsapp')}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-emerald-900 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-xl transition-colors"
+                        >
+                          <MessageCircle className="w-4 h-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                          <span>أو عبر واتساب {OWNER_CONTACT_DEFAULTS.whatsappLocal}</span>
+                        </a>
+                      </>
+                    ) : submittedChannel === 'phone' ? (
+                      <>
+                        <a
+                          href={`tel:+${OWNER_CONTACT_DEFAULTS.whatsappDigits}`}
+                          className="flex-1 min-w-[220px] inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors"
+                        >
+                          <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>اتصال مباشر: {OWNER_CONTACT_DEFAULTS.whatsappLocal}</span>
+                        </a>
+                        <a
+                          href={whatsappDirectHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setLaunchedChannel('whatsapp')}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors"
+                        >
+                          <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>إرسال لواتساب {OWNER_CONTACT_DEFAULTS.whatsappLocal}</span>
+                        </a>
+                        <a
+                          href={mailtoDirectHref}
+                          onClick={() => setLaunchedChannel('email')}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors"
+                        >
+                          <Mail className="w-4 h-4 shrink-0 text-amber-700" aria-hidden="true" />
+                          <span>إرسال للإيميل</span>
+                        </a>
+                      </>
                     ) : (
-                      <Copy className="w-4 h-4" aria-hidden="true" />
+                      <>
+                        <a
+                          href={whatsappDirectHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setLaunchedChannel('whatsapp')}
+                          className="flex-1 min-w-[240px] inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors"
+                        >
+                          <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>إرسال الطلب الآن إلى واتساب {OWNER_CONTACT_DEFAULTS.whatsappLocal}</span>
+                        </a>
+                        <a
+                          href={mailtoDirectHref}
+                          onClick={() => setLaunchedChannel('email')}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors"
+                        >
+                          <Mail className="w-4 h-4 shrink-0 text-amber-700" aria-hidden="true" />
+                          <span>أو عبر البريد الإلكتروني</span>
+                        </a>
+                      </>
                     )}
-                    <span>{copiedSummary ? 'تم نسخ تفاصيل الطلب' : 'نسخ نص الطلب'}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleCopySummary}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors cursor-pointer"
+                    >
+                      {copiedSummary ? (
+                        <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-4 h-4" aria-hidden="true" />
+                      )}
+                      <span>{copiedSummary ? 'تم النسخ' : 'نسخ نص الطلب'}</span>
+                    </button>
+                  </div>
+
+                  {launchedChannel && (
+                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                      <span>
+                        {launchedChannel === 'whatsapp'
+                          ? `تم فتح واتساب (${OWNER_CONTACT_DEFAULTS.whatsappLocal}) بالرسالة الجاهزة — لا تنسَ الضغط على زر الإرسال داخل التطبيق.`
+                          : `تم فتح تطبيق البريد موجهاً إلى (${OWNER_CONTACT_DEFAULTS.email}) — لا تنسَ الضغط على زر الإرسال داخل التطبيق.`}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
+
+              {submittedAutoSent && (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-emerald-950">
+                    كما يمكنك إرسال نسخة مباشرة أو متابعة الطلب عبر:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={whatsappDirectHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>واتساب {OWNER_CONTACT_DEFAULTS.whatsappLocal}</span>
+                    </a>
+                    <a
+                      href={mailtoDirectHref}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                      <span>{OWNER_CONTACT_DEFAULTS.email}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopySummary}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors cursor-pointer"
+                    >
+                      {copiedSummary ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>{copiedSummary ? 'تم النسخ' : 'نسخ نص الطلب'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm space-y-2">
                 <div className="flex justify-between">
@@ -391,12 +588,15 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="quote-email" className="block text-xs font-bold text-slate-800 mb-1.5">
-                    البريد الإلكتروني (اختياري لاستلام العروض)
+                    {preferredChannel === 'email'
+                      ? 'البريد الإلكتروني (مطلوب لاستلام العروض)'
+                      : 'البريد الإلكتروني (اختياري لاستلام العروض)'}
                   </label>
                   <input
                     id="quote-email"
                     type="email"
                     dir="ltr"
+                    required={preferredChannel === 'email'}
                     placeholder="name@example.com"
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
@@ -406,7 +606,7 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
 
                 <div>
                   <span className="block text-xs font-bold text-slate-800 mb-1.5">
-                    طريقة استلام العروض الثلاثة المفضلة
+                    طريقة إرسال الطلب واستلام العروض
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(
@@ -430,6 +630,30 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
                       </button>
                     ))}
                   </div>
+                  <p className="mt-1.5 text-[11px] text-slate-600 leading-relaxed">
+                    {preferredChannel === 'whatsapp' ? (
+                      <>
+                        سيُوجَّه الطلب إلى واتساب م. مؤمنة:{' '}
+                        <span className="font-mono-num font-bold text-emerald-700" dir="ltr">
+                          {OWNER_CONTACT_DEFAULTS.whatsappLocal}
+                        </span>
+                      </>
+                    ) : preferredChannel === 'email' ? (
+                      <>
+                        سيُوجَّه الطلب إلى البريد الإلكتروني:{' '}
+                        <span className="font-mono-num font-bold text-amber-800" dir="ltr">
+                          {OWNER_CONTACT_DEFAULTS.email}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        تواصل مباشر على الرقم:{' '}
+                        <span className="font-mono-num font-bold text-slate-900" dir="ltr">
+                          {OWNER_CONTACT_DEFAULTS.whatsappLocal}
+                        </span>
+                      </>
+                    )}
+                  </p>
                 </div>
               </div>
 
@@ -513,12 +737,20 @@ export const QuoteRequestPage: React.FC<QuoteRequestPageProps> = ({
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>جاري حفظ الطلب وإرسال المواصفات...</span>
+                    <span>جاري تجهيز الطلب...</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4" aria-hidden="true" />
-                    <span>إرسال الطلب واستلام عروض 3 شركات</span>
+                    <span>
+                      {chosenAutoConfigured
+                        ? 'إرسال الطلب واستلام عروض 3 شركات'
+                        : preferredChannel === 'email'
+                        ? `تجهيز الطلب والإرسال إلى ${OWNER_CONTACT_DEFAULTS.email}`
+                        : preferredChannel === 'phone'
+                        ? `تجهيز الطلب والمتابعة للتواصل (${OWNER_CONTACT_DEFAULTS.whatsappLocal})`
+                        : `تجهيز الطلب والإرسال إلى واتساب ${OWNER_CONTACT_DEFAULTS.whatsappLocal}`}
+                    </span>
                   </>
                 )}
               </button>

@@ -476,12 +476,13 @@ function buildOwnerEmailHtml(lead: QuoteRequestRecord): string {
     <table style="width:100%;border-collapse:collapse;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;">
       <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">الاسم الكامل</td><td style="padding:6px 10px;font-weight:bold;">${escapeHtml(lead.fullName)}</td></tr>
       <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">الهاتف / واتساب</td><td style="padding:6px 10px;" dir="ltr">${escapeHtml(lead.phone)}</td></tr>
+      <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">وسيلة استلام العروض المفضلة</td><td style="padding:6px 10px;font-weight:bold;">${escapeHtml(lead.preferredChannel === 'email' ? 'البريد الإلكتروني' : lead.preferredChannel === 'phone' ? 'اتصال هاتفي' : 'واتساب')}</td></tr>
       ${
         lead.customerEmail
           ? `<tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">بريد العميل</td><td style="padding:6px 10px;" dir="ltr">${escapeHtml(lead.customerEmail)}</td></tr>`
           : ''
       }
-      <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">المحافظة / الشركة</td><td style="padding:6px 10px;">${escapeHtml(lead.governorateNameAr)} (${escapeHtml(lead.utilityId)})</td></tr>
+      <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">المحافظة / الشركة</td><td style="padding:6px 10px;">${escapeHtml(lead.governorateNameAr)} (${escapeHtml(lead.utilityId)})${lead.municipalityAr ? ` - ${escapeHtml(lead.municipalityAr)}` : ''}</td></tr>
       <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">طبيعة السطح</td><td style="padding:6px 10px;">${escapeHtml(lead.roofType)}</td></tr>
       <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">نوع النظام والقدرة</td><td style="padding:6px 10px;font-weight:bold;color:#b45309;">${escapeHtml(String(s.systemSizeKwp))} kWp · ${escapeHtml(String(s.panelCount))} لوح × ${escapeHtml(String(s.panelWattage))}W (${escapeHtml(s.systemArchitecture)})</td></tr>
       <tr><td style="padding:6px 10px;color:#475569;font-weight:bold;">الاستهلاك الشهري</td><td style="padding:6px 10px;">${escapeHtml(String(s.monthlyKwh))} kWh (~${escapeHtml(String(s.monthlyBillJod))} د.أ)</td></tr>
@@ -565,6 +566,12 @@ export function registerQuoteRoutes(app: express.Express, baseDir: string) {
         ? preferredChannelRaw
         : 'whatsapp';
 
+    if (preferredChannel === 'email' && !customerEmail) {
+      return res.status(400).json({
+        error: 'يرجى إدخال بريدك الإلكتروني حتى نتمكن من إرسال العروض الثلاثة والرد عليك عبر الإيميل.',
+      });
+    }
+
     const specs = sanitizeSpecsSnapshot(req.body?.specs);
     const leads = readLeadsFromDisk(leadsFile);
     const nowIso = new Date().toISOString();
@@ -627,6 +634,13 @@ export function registerQuoteRoutes(app: express.Express, baseDir: string) {
       sendWebhookAlert(leadRecord, formattedWhatsappText),
     ]);
 
+    const directActionRequired =
+      preferredChannel === 'email'
+        ? !autoEmailSent
+        : preferredChannel === 'whatsapp'
+        ? !autoWhatsappSent
+        : !autoEmailSent && !autoWhatsappSent;
+
     return res.status(201).json({
       ok: true,
       id,
@@ -637,6 +651,8 @@ export function registerQuoteRoutes(app: express.Express, baseDir: string) {
         autoEmailSent,
         autoWhatsappSent,
         autoWebhookSent,
+        preferredChannel,
+        directActionRequired,
       },
       ownerEmail: ownerCfg.ownerEmail,
       ownerWhatsappDigits: ownerCfg.ownerWhatsappDigits,
