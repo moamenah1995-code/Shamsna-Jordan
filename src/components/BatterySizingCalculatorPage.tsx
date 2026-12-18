@@ -1084,6 +1084,9 @@ export const BatterySizingCalculatorPage: React.FC<BatterySizingCalculatorPagePr
               <img
                 src={BRAND_LOGO_SRC}
                 alt="الشعار الرسمي لمنصة شمسنا الأردن"
+                width={64}
+                height={64}
+                decoding="async"
                 className="w-16 h-16 rounded-2xl object-cover border border-slate-200"
               />
               <div>

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Calculator, Compass } from 'lucide-react';
+import { ArrowLeft, Calculator, Compass } from 'lucide-react';
 import {
   AudienceTrack,
   SITE_SERVICES,
@@ -8,7 +8,9 @@ import {
   getServicesByAudience,
 } from '../data/siteServices';
 import { CalculatorInput, FullSolarFeasibilityResult, formatNumber } from '../utils/calculatorEngine';
+import { Breadcrumbs } from './Breadcrumbs';
 import { DistributionGuideSection } from './DistributionGuideSection';
+import { EngineeringMethodologySection } from './EngineeringMethodologySection';
 import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
 import { FaqSection } from './FaqSection';
@@ -132,30 +134,16 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
       {/* Compact Breadcrumb & Grouped Service Switcher */}
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <button
-              type="button"
-              onClick={() => onBackToServices(effectiveAudienceTrack)}
-              className="inline-flex items-center gap-1.5 font-bold text-slate-900 hover:text-amber-700 transition-colors cursor-pointer"
-            >
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{effectiveAudienceLabelAr}</span>
-            </button>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              الرئيسية
-            </button>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span className="font-bold text-amber-700">{effectiveShortLabelAr}</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: 'الرئيسية', to: '/' },
+              {
+                label: effectiveAudienceLabelAr,
+                to: `/services?track=${effectiveAudienceTrack}`,
+              },
+              { label: effectiveShortLabelAr },
+            ]}
+          />
 
           <div className="flex items-center gap-2">
             <label htmlFor="quick-service-switcher" className="text-xs text-slate-500 hidden sm:inline">
@@ -198,18 +186,21 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
       {/* Selected Section Content */}
       <div>
         {serviceId === 'calculator' && (
-          <SolarCalculator
-            input={input}
-            onChangeInput={onChangeInput}
-            result={result}
-            activeTab={activeTab}
-            onTabChange={onTabChange}
-            onOpenLeadModal={onOpenLeadModal}
-            onOpenReportModal={onOpenReportModal}
-            onOpenMethodology={() => onSelectService('methodology', 'tab=equations')}
-            isReportUnlocked={isReportUnlocked}
-            reportClientName={reportClientName}
-          />
+          <>
+            <SolarCalculator
+              input={input}
+              onChangeInput={onChangeInput}
+              result={result}
+              activeTab={activeTab}
+              onTabChange={onTabChange}
+              onOpenLeadModal={onOpenLeadModal}
+              onOpenReportModal={onOpenReportModal}
+              onOpenMethodology={() => onSelectService('methodology', 'tab=equations')}
+              isReportUnlocked={isReportUnlocked}
+              reportClientName={reportClientName}
+            />
+            <EngineeringMethodologySection />
+          </>
         )}
 
         {serviceId === 'site-map' && (
@@ -280,9 +271,12 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
         )}
 
         {serviceId === 'pro-calculator' && (
-          <Suspense fallback={<SectionFallback />}>
-            <StandaloneSolarCalculatorPage onBackHome={() => onBackToServices('engineer')} />
-          </Suspense>
+          <>
+            <Suspense fallback={<SectionFallback />}>
+              <StandaloneSolarCalculatorPage onBackHome={() => onBackToServices('engineer')} />
+            </Suspense>
+            <EngineeringMethodologySection />
+          </>
         )}
 
         {serviceId === 'battery-calculator' && (

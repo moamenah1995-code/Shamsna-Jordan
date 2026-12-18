@@ -202,6 +202,9 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           <img
             src={BRAND_LOGO_SRC}
             alt="الشعار الرسمي لمنصة شمسنا الأردن"
+            width={68}
+            height={68}
+            decoding="async"
             style={{
               width: '68px',
               height: '68px',
@@ -970,6 +973,9 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             <img
               src={BRAND_LOGO_SRC}
               alt="ختم منصة شمسنا الأردن"
+              width={44}
+              height={44}
+              decoding="async"
               style={{
                 width: '44px',
                 height: '44px',

@@ -9,6 +9,8 @@ import {
   Governorate,
 } from '../utils/calculatorEngine';
 import { CalculatorResultTab, SolarCalculator } from './SolarCalculator';
+import { Breadcrumbs } from './Breadcrumbs';
+import { EngineeringMethodologySection } from './EngineeringMethodologySection';
 import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
 import { DistributionGuideSection } from './DistributionGuideSection';
@@ -106,8 +108,16 @@ export const GovernorateLandingPage: React.FC<GovernorateLandingPageProps> = ({
       </nav>
 
       {/* City-Specific Engineering & Utility Overview */}
-      <header className="bg-white border-b border-slate-200 py-8 sm:py-10 px-4 sm:px-6">
+      <header className="bg-white border-b border-slate-200 py-6 sm:py-9 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
+          <Breadcrumbs
+            className="mb-4"
+            items={[
+              { label: 'الرئيسية', to: '/' },
+              { label: 'حاسبة الطاقة الشمسية', to: '/calculator' },
+              { label: `الطاقة الشمسية في ${cityData.nameAr}` },
+            ]}
+          />
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-700 mb-2.5">
             <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{cityData.utilityCompany}</span>
@@ -172,6 +182,8 @@ export const GovernorateLandingPage: React.FC<GovernorateLandingPageProps> = ({
       />
 
       <FaqSection activeSeoPage={activeSeoPage} />
+
+      <EngineeringMethodologySection />
     </div>
   );
 };

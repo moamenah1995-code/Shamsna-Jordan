@@ -154,6 +154,9 @@ export const ShadingAnalysisReportSection: React.FC<ShadingAnalysisReportSection
                 <img
                   src={visualFigureUrl}
                   alt="لقطة محاكاة الظلال ثلاثية الأبعاد وقبة مسار الشمس"
+                  width={640}
+                  height={360}
+                  decoding="async"
                   className="w-full h-40 object-cover"
                 />
                 <div className="px-2.5 py-1.5 bg-slate-900 text-[10px] text-slate-300 font-mono-num flex justify-between">
@@ -233,6 +236,9 @@ export const ShadingAnalysisReportSection: React.FC<ShadingAnalysisReportSection
             <img
               src={BRAND_LOGO_SRC}
               alt="الشعار الرسمي لمنصة شمسنا الأردن"
+              width={64}
+              height={64}
+              decoding="async"
               className="w-16 h-16 rounded-2xl object-cover border border-slate-200"
             />
             <div>
@@ -330,6 +336,9 @@ export const ShadingAnalysisReportSection: React.FC<ShadingAnalysisReportSection
             <img
               src={visualFigureUrl}
               alt="نموذج المحاكاة ثلاثي الأبعاد للسطح وقبة مسار الشمس"
+              width={640}
+              height={360}
+              decoding="async"
               className="w-full h-56 object-cover"
             />
           )}

@@ -390,6 +390,9 @@ export const ContractorChecklistAndFieldAlerts: React.FC<
               <img
                 src={BRAND_LOGO_SRC}
                 alt="شعار شمسنا الأردن"
+                width={56}
+                height={56}
+                decoding="async"
                 className="w-14 h-14 rounded-xl object-cover border border-slate-200"
               />
               <div>

@@ -55,20 +55,27 @@ export const CompactFooter: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 shrink-0">
             <Link
               to="/news"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-emerald-300 hover:text-emerald-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              المعرفة والأخبار الشمسية
+              المعرفة والأخبار
             </Link>
             <Link
               to="/about"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              من نحن واتصل بنا
+              من نحن
+            </Link>
+            <Link
+              to="/contact"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              اتصل بنا
             </Link>
             <Link
               to="/privacy"
@@ -84,7 +91,7 @@ export const CompactFooter: React.FC = () => {
             >
               شروط الاستخدام
             </Link>
-            <span className="text-slate-300 tabular-nums">
+            <span className="text-slate-300 tabular-nums px-1">
               © {new Date().getFullYear()} شمسنا الأردن
             </span>
           </div>

@@ -24,6 +24,8 @@ export const SiteWatermark: React.FC<SiteWatermarkProps> = ({ variant = 'screen'
         <img
           src={WATERMARK_LOGO_SRC}
           alt=""
+          width={340}
+          height={340}
           loading="lazy"
           decoding="async"
           onError={() => setImgFailed(true)}
@@ -41,6 +43,8 @@ export const SiteWatermark: React.FC<SiteWatermarkProps> = ({ variant = 'screen'
       <img
         src={WATERMARK_LOGO_SRC}
         alt=""
+        width={460}
+        height={460}
         loading="lazy"
         decoding="async"
         onError={() => setImgFailed(true)}

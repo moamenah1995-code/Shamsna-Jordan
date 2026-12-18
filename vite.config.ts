@@ -25,6 +25,20 @@ function buildStaticFallbackBody(page: StaticSeoPageMeta): string {
     .map((item) => `<li>${escapeHtml(item)}</li>`)
     .join('');
 
+  const isCalculatorOrGuide =
+    page.canonicalPath === '/calculator' ||
+    page.canonicalPath === '/pro-calculator' ||
+    page.canonicalPath.startsWith('/solar/') ||
+    page.canonicalPath.startsWith('/cost-');
+
+  const methodologyHtml = isCalculatorOrGuide
+    ? `<section id="methodology" class="pt-6 border-t border-slate-200 space-y-3 text-sm text-slate-700">
+            <h2 class="text-lg font-extrabold text-slate-900">المنهجية الهندسية والمراجع المعتمدة في حسابات "شمسنا الأردن"</h2>
+            <p class="leading-relaxed">تستند حسابات المنصة إلى بيانات السنة المناخية النموذجية PVGIS 5.3 (ساعات ذروة شمسية بين 5.21 و6.15 ساعة/يوم، ومتوسط 5.45 ساعة/يوم في عمّان)، ومعامل أداء تشغيلي بين 0.76 و0.82، ولوائح شركات التوزيع الأردنية (JEPCO، IDECO، EDCO) وتعريفة صافي الفوترة المعتمدة. جميع التقديرات استرشادية ولا تغني عن الدراسة الميدانية المعتمدة من مهندس مختص.</p>
+            <p class="text-xs text-slate-600">الإشراف الهندسي: م. مؤمنة أحمد العليمات — مهندسة طاقة كهربائية (الجامعة الهاشمية).</p>
+          </section>`
+    : '';
+
   return `<div id="root">
       <div dir="rtl" class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         <header class="bg-white border-b border-slate-200 px-4 py-4">
@@ -44,6 +58,7 @@ function buildStaticFallbackBody(page: StaticSeoPageMeta): string {
           <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${escapeHtml(page.h1)}</h1>
           <p class="text-base text-slate-700 leading-relaxed">${escapeHtml(page.intro)}</p>
           <ul class="list-disc pr-6 space-y-2 text-sm text-slate-700">${highlightsHtml}</ul>
+          ${methodologyHtml}
           <nav aria-label="أدلة المحافظات والتكلفة" class="pt-4 border-t border-slate-200 flex flex-wrap gap-3 text-xs text-amber-800">
             <a href="/calculator">احسب نظامك الآن</a>
             <a href="/pro-calculator">الحاسبة الهندسية المتطورة</a>
@@ -56,8 +71,15 @@ function buildStaticFallbackBody(page: StaticSeoPageMeta): string {
             <a href="/cost-5kw-jordan">تكلفة نظام 5 كيلوواط</a>
           </nav>
         </main>
-        <footer class="bg-slate-900 text-slate-300 px-4 py-6 text-xs text-center">
-          <p>شمسنا الأردن — الإشراف الهندسي: م. مؤمنة أحمد العليمات | engpvjo.com</p>
+        <footer class="bg-slate-900 text-slate-300 px-4 py-6 text-xs text-center space-y-2">
+          <nav aria-label="روابط الموقع الإلزامية" class="flex flex-wrap justify-center gap-4">
+            <a href="/about">من نحن</a>
+            <a href="/contact">اتصل بنا</a>
+            <a href="/privacy">سياسة الخصوصية</a>
+            <a href="/terms">شروط الاستخدام</a>
+            <a href="/methodology">المنهجية الهندسية</a>
+          </nav>
+          <p>© 2026 شمسنا الأردن. جميع الحقوق محفوظة. الإشراف الهندسي: م. مؤمنة أحمد العليمات | engpvjo.com</p>
         </footer>
       </div>
     </div>`;
@@ -195,6 +217,12 @@ export default defineConfig(() => {
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
               return 'vendor-react';
+            }
+            if (id.includes('/recharts/') || id.includes('/d3-')) {
+              return 'vendor-recharts';
+            }
+            if (id.includes('/leaflet/')) {
+              return 'vendor-leaflet';
             }
             return undefined;
           },

@@ -1313,7 +1313,10 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
                             <img
                               src={post.featuredImage.src}
                               alt={post.featuredImage.altAr}
+                              width={1376}
+                              height={768}
                               loading={idx === 0 ? 'eager' : 'lazy'}
+                              decoding="async"
                               itemProp="image"
                               className="w-full h-full object-cover"
                             />
@@ -1799,7 +1802,10 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
                           <img
                             src={featuredArticle.coverImage.src}
                             alt={featuredArticle.coverImage.altAr}
+                            width={1376}
+                            height={768}
                             loading="lazy"
+                            decoding="async"
                             className="w-full h-56 sm:h-72 lg:h-full object-cover"
                           />
                         </div>
@@ -1892,7 +1898,10 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
                               <img
                                 src={article.coverImage.src}
                                 alt={article.coverImage.altAr}
+                                width={1376}
+                                height={768}
                                 loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             </div>
@@ -2058,6 +2067,10 @@ export const SolarKnowledgeHubSection: React.FC<SolarKnowledgeHubSectionProps> =
                   <img
                     src={activeArticle.coverImage.src}
                     alt={activeArticle.coverImage.altAr}
+                    width={1376}
+                    height={768}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full max-h-80 object-cover"
                   />
                   <figcaption className="px-4 py-2.5 text-xs text-slate-600 bg-slate-50 border-t border-slate-200">

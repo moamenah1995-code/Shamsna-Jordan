@@ -9,7 +9,9 @@ import {
 } from 'react-router-dom';
 import type { ReportPersonalization } from './DetailedSolarReport';
 import { AboutContactPage } from './AboutContactPage';
+import { Breadcrumbs } from './Breadcrumbs';
 import { DistributionGuideSection } from './DistributionGuideSection';
+import { EngineeringMethodologySection } from './EngineeringMethodologySection';
 import { EngineeringReportSection } from './EngineeringReportSection';
 import { EngineeringTrustSection } from './EngineeringTrustSection';
 import { FaqSection } from './FaqSection';
@@ -23,7 +25,6 @@ import { SiteWatermark } from './SiteWatermark';
 import { ServiceSectionDetailPage } from './ServiceSectionDetailPage';
 import { ServicesDirectoryPage } from './ServicesDirectoryPage';
 import { SiteSectionsPage } from './SiteSectionsPage';
-import { SolarAdvisorChat } from './SolarAdvisorChat';
 import { CalculatorResultTab, SolarCalculator } from './SolarCalculator';
 import { SolarNewsSection } from './SolarNewsSection';
 import { PrivacyPolicyPage } from './PrivacyPolicyPage';
@@ -47,6 +48,9 @@ const ReportOrderModal = lazy(() =>
 );
 const LeadQuoteModal = lazy(() =>
   import('./LeadQuoteModal').then((m) => ({ default: m.LeadQuoteModal }))
+);
+const SolarAdvisorChat = lazy(() =>
+  import('./SolarAdvisorChat').then((m) => ({ default: m.SolarAdvisorChat }))
 );
 const GovernorateLandingPage = lazy(() =>
   import('./GovernorateLandingPage').then((m) => ({
@@ -176,6 +180,18 @@ const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
 
   return (
     <>
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5">
+        <div className="max-w-6xl mx-auto">
+          <Breadcrumbs
+            items={[
+              { label: 'الرئيسية', to: '/' },
+              { label: 'حاسبة الطاقة الشمسية', to: '/calculator' },
+              { label: matchedCostPage.navLabelAr },
+            ]}
+          />
+        </div>
+      </div>
+
       <HeroSection
         onScrollToCalculator={onScrollToCalculator}
         onOpenReportModal={onOpenReportModal}
@@ -212,6 +228,8 @@ const LegacyOrCostRoute: React.FC<LegacyOrCostRouteProps> = ({
       <SolarNewsSection />
 
       <FaqSection activeSeoPage={matchedCostPage} />
+
+      <EngineeringMethodologySection />
     </>
   );
 };
@@ -919,7 +937,9 @@ export const SecondaryAppShell: React.FC = () => {
           </Suspense>
         )}
 
-        <SolarAdvisorChat result={result} />
+        <Suspense fallback={null}>
+          <SolarAdvisorChat result={result} />
+        </Suspense>
       </div>
 
       {isReportViewerOpen && (

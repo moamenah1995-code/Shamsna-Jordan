@@ -79,6 +79,10 @@ import {
   formatNumber,
   suggestBatteryCapacity,
 } from '../utils/calculatorEngine';
+import { validateMeterPhaseRequirements } from '../utils/meterPhaseValidator';
+import { inputValidator } from '../utils/inputValidator';
+import { InputValidationMessage } from './InputValidationMessage';
+import { MeterPhaseValidationCard } from './MeterPhaseValidationCard';
 const RoofSolarMapAnalyzer = lazy(() =>
   import('./RoofSolarMapAnalyzer').then((m) => ({ default: m.RoofSolarMapAnalyzer }))
 );
@@ -109,8 +113,12 @@ const TiltAngleOptimizerTool = lazy(() =>
     default: m.TiltAngleOptimizerTool,
   }))
 );
+const ElectricityCostComparisonChart = lazy(() =>
+  import('./ElectricityCostComparisonChart').then((m) => ({
+    default: m.ElectricityCostComparisonChart,
+  }))
+);
 import { AccordionCard } from './AccordionCard';
-import { ElectricityCostComparisonChart } from './ElectricityCostComparisonChart';
 import { EngineeringMethodologyModal } from './EngineeringMethodologyModal';
 import { InverterMarketComparisonPanel } from './InverterMarketComparisonPanel';
 import { PowerFactorSubCalculator } from './PowerFactorSubCalculator';
@@ -845,28 +853,74 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 </span>
               </div>
 
-              <div className="relative flex items-center">
-                <input
-                  id="consumption-input"
-                  type="number"
-                  min={isBillMode ? 10 : 100}
-                  max={isBillMode ? 15000 : 120000}
-                  step={isBillMode ? 5 : 25}
-                  value={isBillMode ? input.monthlyBillJod : input.monthlyKwh}
-                  onChange={(e) => {
-                    const val = Number(e.target.value) || 0;
-                    if (isBillMode) {
-                      onChangeInput({ monthlyBillJod: Math.max(0, val) });
-                    } else {
-                      onChangeInput({ monthlyKwh: Math.max(0, val) });
-                    }
-                  }}
-                  className="w-full px-4 py-3 text-lg font-mono-num font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-colors"
-                />
-                <span className="absolute left-4 text-xs font-semibold text-slate-500 pointer-events-none">
-                  {isBillMode ? 'دينار / شهر' : 'kWh / شهر'}
-                </span>
-              </div>
+              {(() => {
+                const isResidentialSector =
+                  input.sector === 'residential_subsidized' ||
+                  input.sector === 'residential_unsubsidized';
+                const consumptionValidation = isBillMode
+                  ? inputValidator.validateMonthlyBill(input.monthlyBillJod, {
+                      isResidential: isResidentialSector,
+                    })
+                  : inputValidator.validateMonthlyConsumption(input.monthlyKwh, {
+                      isResidential: isResidentialSector,
+                    });
+                const systemSizeValidation = inputValidator.validateSystemSize(
+                  result.systemSizeKwp,
+                  { isResidential: isResidentialSector }
+                );
+                const roofRatioValidation = inputValidator.validateRoofToSystemRatio(
+                  result.systemSizeKwp,
+                  input.availableRoofAreaM2 ?? null,
+                  input.mountingType
+                );
+                const inputBorderClass =
+                  consumptionValidation.severity === 'error'
+                    ? 'input-error border-rose-500 bg-rose-50/40 focus:ring-rose-500'
+                    : consumptionValidation.severity === 'warning'
+                    ? 'input-warning border-amber-500 bg-amber-50/30 focus:ring-amber-500'
+                    : 'border-slate-200 bg-slate-50 focus:ring-amber-500 focus:bg-white';
+
+                return (
+                  <>
+                    <div className="relative flex items-center">
+                      <input
+                        id="consumption-input"
+                        type="number"
+                        min={isBillMode ? 5 : 50}
+                        max={isBillMode ? 50000 : 500000}
+                        step={isBillMode ? 5 : 25}
+                        aria-invalid={consumptionValidation.severity === 'error'}
+                        aria-describedby="consumption-input-error"
+                        value={isBillMode ? input.monthlyBillJod : input.monthlyKwh}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const val = raw === '' ? 0 : Number(raw);
+                          if (isBillMode) {
+                            onChangeInput({ monthlyBillJod: Math.max(0, Number.isFinite(val) ? val : 0) });
+                          } else {
+                            onChangeInput({ monthlyKwh: Math.max(0, Number.isFinite(val) ? val : 0) });
+                          }
+                        }}
+                        className={`w-full px-4 py-3 text-base sm:text-lg font-mono-num font-bold text-slate-900 border-2 rounded-xl focus:outline-none focus:ring-2 transition-colors ${inputBorderClass}`}
+                      />
+                      <span className="absolute left-4 text-xs font-semibold text-slate-500 pointer-events-none">
+                        {isBillMode ? 'دينار / شهر' : 'kWh / شهر'}
+                      </span>
+                    </div>
+                    <InputValidationMessage
+                      id="consumption-input-error"
+                      outcome={consumptionValidation}
+                    />
+                    {consumptionValidation.severity === 'valid' &&
+                      systemSizeValidation.severity !== 'valid' && (
+                        <InputValidationMessage outcome={systemSizeValidation} />
+                      )}
+                    {roofRatioValidation.severity !== 'valid' && (
+                      <InputValidationMessage outcome={roofRatioValidation} />
+                    )}
+                  </>
+                );
+              })()}
 
               <input
                 type="range"
@@ -1010,7 +1064,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 <div className="mt-2.5">
                   <Suspense
                     fallback={
-                      <div className="p-4 text-xs text-slate-500 border border-slate-200 rounded-xl bg-slate-50">
+                      <div className="min-h-[260px] flex items-center justify-center p-4 text-xs text-slate-500 border border-slate-200 rounded-xl bg-slate-50">
                         جاري تحميل جدول المحافظات (PVGIS 5.3)...
                       </div>
                     }
@@ -3507,55 +3561,51 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 {/* Dynamic Grid Limits (1-Phase vs 3-Phase) & Coastal Engineering Alerts */}
                 <div className="space-y-3">
                   {/* 3-Phase Conversion / Off-Grid Utility Exemption Alert */}
-                  <div
-                    className={`rounded-2xl border p-4 sm:p-5 flex items-start gap-3 ${
-                      result.systemArchitecture === 'off_grid'
-                        ? 'bg-slate-50 border-slate-200 text-slate-900'
-                        : result.gridLimitStatus === 'three_phase_required'
-                          ? 'bg-amber-50 border-amber-300 text-amber-950'
-                          : result.gridLimitStatus === 'single_phase_borderline'
-                            ? 'bg-amber-50/50 border-amber-200 text-slate-900'
-                            : 'bg-emerald-50/60 border-emerald-200 text-slate-900'
-                    }`}
-                  >
-                    {result.systemArchitecture === 'off_grid' || result.gridLimitStatus === 'single_phase_ok' ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    ) : (
-                      <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    )}
-                    <div className="text-xs sm:text-sm space-y-1 leading-relaxed">
-                      <div className="font-display font-bold">
-                        {result.systemArchitecture === 'off_grid'
-                          ? `نظام مستقل عن الشبكة (Off-Grid): غير خاضع لمتطلبات عداد ${result.utility.shortName}`
-                          : result.gridLimitStatus === 'three_phase_required'
-                            ? `تنبيه تجاوز 6.0 kWp (${result.utility.shortName}): يتطلب النظام تحويل العداد إلى 3 فاز (3-Phase)`
-                            : result.gridLimitStatus === 'single_phase_borderline'
-                              ? `تحجيم ذكي (DC/AC = ${result.dcAcRatio}): عاكس 5 kW (1 فاز) لتجنب تحويل العداد لـ 3 فاز`
-                              : `متوافق مع عداد 1 فاز القياسي لدى ${result.utility.shortName} (≤ 3.6 kWp)`}
-                      </div>
-                      <p className="text-xs text-slate-700">
-                        {result.systemArchitecture === 'off_grid'
-                          ? `بما أن النظام معزول بالكامل عن الشبكة العامة، لا يتطلب معاملات ربط أو تحويل العداد إلى 3 فاز لدى ${result.utility.nameAr}، مع مراعاة توزيع قواطع الأحمال المستقلة (Backup/Critical Loads) حسب قدرة العاكس (${result.inverterCapacityKw} kW).`
-                          : result.gridLimitStatus === 'three_phase_required'
-                            ? `قدرة الألواح (${formatNumber(result.systemSizeKwp, 1)} kWp) تتجاوز حد التحميل المسموح على عاكس 5 kW (DC/AC ≤ 1.20)؛ لذا يُعتمد عاكس ${result.inverterCapacityKw} kW ثلاثي الأطوار ويتطلب طلب تحويل العداد إلى 3 فاز (3-Phase) مع مخصص ~${formatJod(result.threePhaseUpgradeCostJod)} د.أ (رسوم تقديرية لشركة التوزيع وقد تختلف حسب حالة العداد الحالي والموقع) مضافة مع رسوم العداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
-                            : result.gridLimitStatus === 'single_phase_borderline'
-                              ? `تم تحميل عاكس 5 kW (1 فاز) بنسبة DC/AC تبلغ ${result.dcAcRatio} (ضمن الحد الهندسي 1.20)، مما يتيح ربط حتى 6.0 kWp على اشتراك 1 فاز في أغلب محولات ${result.utility.shortName} دون رسوم تحويل 3 فاز، مع احتساب رسوم معاملات وعدّاد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ).`
-                              : `هذا الحجم (≤ 3.6 kWp) يُربط مباشرة على عداد 1 فاز دون الحاجة لتحويل العداد إلى 3 فاز، مع احتساب رسوم المعاملات والعداد ثنائي الاتجاه (${result.gridConnectionFeeJod} د.أ) ضمن التكلفة الإجمالية.`}
-                      </p>
-                      {(result.utilityCompliance.errorsAr.length > 0 || result.utilityCompliance.warningsAr.length > 0) && (
-                        <ul className="pt-1.5 mt-1.5 border-t border-slate-200/70 space-y-1 text-[11px] text-slate-800">
-                          {result.utilityCompliance.errorsAr.map((err, i) => (
-                            <li key={`u-err-${i}`} className="font-bold text-rose-800">
-                              • {err}
-                            </li>
-                          ))}
-                          {result.utilityCompliance.warningsAr.map((warn, i) => (
-                            <li key={`u-warn-${i}`} className="text-amber-900">
-                              • {warn}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                  <MeterPhaseValidationCard
+                    validation={validateMeterPhaseRequirements({
+                      systemSizeKWp: result.systemSizeKwp,
+                      inverterSizeKW: result.inverterCapacityKw,
+                      currentMeterPhase:
+                        (input.contractualPhase ?? result.contractualPhase) === '3_phase'
+                          ? '3'
+                          : '1',
+                      distributionCompany: result.utility.id,
+                      dcAcRatio: result.dcAcRatio,
+                      isOffGrid: result.systemArchitecture === 'off_grid',
+                    })}
+                    extraErrors={result.utilityCompliance.errorsAr}
+                    extraWarnings={result.utilityCompliance.warningsAr}
+                  />
+
+                  {/* Calm Contextual Internal Link (Net Billing & Engineering Methodology) */}
+                  <div className="contextual-link-box bg-emerald-50/70 border border-emerald-200 border-r-4 border-r-emerald-600 rounded-xl px-4 py-3 text-xs sm:text-[13px] text-slate-800 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <p className="min-w-0">
+                      <strong className="text-emerald-950">هل تعلم؟</strong>{' '}
+                      تُحتسب الطاقة الفائضة ضمن نظام صافي الفوترة في الأردن بتعرفة{' '}
+                      <span className="font-mono-num font-bold text-emerald-900">
+                        {input.sector === 'commercial' || input.sector === 'industrial' ? 55 : 45} فلس/ك.و.س
+                      </span>
+                      {' '}للقطاع{' '}
+                      {input.sector === 'commercial' || input.sector === 'industrial'
+                        ? 'التجاري والصناعي'
+                        : 'المنزلي'}
+                      .
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 shrink-0">
+                      <Link
+                        to="/distribution"
+                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        className="font-bold text-emerald-800 hover:text-emerald-950 underline underline-offset-4 transition-colors"
+                      >
+                        دليل صافي الفوترة والربط ←
+                      </Link>
+                      <Link
+                        to="/methodology"
+                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        className="font-semibold text-slate-700 hover:text-emerald-900 underline underline-offset-4 transition-colors"
+                      >
+                        المنهجية والمعادلات
+                      </Link>
                     </div>
                   </div>
 
@@ -3771,7 +3821,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   >
                     <Suspense
                       fallback={
-                        <div className="py-10 text-center text-xs text-slate-500">
+                        <div className="min-h-[320px] chart-container bg-slate-50 rounded-xl flex items-center justify-center py-10 text-center text-xs text-slate-500">
                           جاري تحميل الرسوم البيانية التفاعلية...
                         </div>
                       }
@@ -3943,12 +3993,20 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 </div>
 
                 {/* 25-Year Electricity Cost Comparison Chart (With vs Without Solar) */}
-                <ElectricityCostComparisonChart
-                  projections={result.cashFlow25Years}
-                  totalSystemCostJOD={result.estimatedCostAvgJod}
-                  breakEvenYear={result.breakEvenYear}
-                  isHybrid={result.systemArchitecture !== 'on_grid'}
-                />
+                <Suspense
+                  fallback={
+                    <div className="min-h-[360px] chart-container bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-center text-center text-xs font-semibold text-emerald-700">
+                      جاري تحميل مخطط مقارنة تكلفة الكهرباء لـ 25 عاماً...
+                    </div>
+                  }
+                >
+                  <ElectricityCostComparisonChart
+                    projections={result.cashFlow25Years}
+                    totalSystemCostJOD={result.estimatedCostAvgJod}
+                    breakEvenYear={result.breakEvenYear}
+                    isHybrid={result.systemArchitecture !== 'on_grid'}
+                  />
+                </Suspense>
 
                 {renderConversionBar()}
                   </motion.div>
@@ -4045,7 +4103,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                 <Suspense
                   fallback={
-                    <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+                    <div className="min-h-[420px] chart-container bg-white border border-slate-200 rounded-2xl p-8 flex items-center justify-center text-center text-sm text-slate-600">
                       جاري تحميل مخططات التحليل المالي لـ 25 عاماً...
                     </div>
                   }
@@ -4082,7 +4140,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   >
                     <Suspense
                       fallback={
-                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                        <div className="min-h-[420px] map-container bg-white border border-slate-200 rounded-2xl p-8 flex items-center justify-center text-center text-sm text-slate-600 animate-pulse">
                           جاري تحميل خريطة تحليل السطح والأقمار الصناعية...
                         </div>
                       }
@@ -4116,7 +4174,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   >
                     <Suspense
                       fallback={
-                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                        <div className="min-h-[380px] bg-white border border-slate-200 rounded-2xl p-8 flex items-center justify-center text-center text-sm text-slate-600 animate-pulse">
                           جاري تحميل حاسبة زاوية الميل المثلى لجميع محافظات الأردن...
                         </div>
                       }
@@ -4157,7 +4215,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   >
                     <Suspense
                       fallback={
-                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                        <div className="min-h-[420px] bg-white border border-slate-200 rounded-2xl p-8 flex items-center justify-center text-center text-sm text-slate-600 animate-pulse">
                           جاري تحميل محاكي الظلال ومسار الشمس...
                         </div>
                       }
@@ -4189,7 +4247,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   >
                     <Suspense
                       fallback={
-                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                        <div className="min-h-[320px] bg-white border border-slate-200 rounded-2xl p-8 flex items-center justify-center text-center text-sm text-slate-600 animate-pulse">
                           جاري توليد جدول الصيانة الدوري المخصص للمحافظة...
                         </div>
                       }
@@ -4217,7 +4275,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                   >
                     <Suspense
                       fallback={
-                        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 animate-pulse">
+                        <div className="min-h-[320px] bg-white border border-slate-200 rounded-2xl p-8 flex items-center justify-center text-center text-sm text-slate-600 animate-pulse">
                           جاري تحميل دليل مكونات النظام التكميلية...
                         </div>
                       }

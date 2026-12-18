@@ -22,6 +22,10 @@ import {
   formatJod,
   formatNumber,
 } from '../../utils/calculatorEngine';
+import { validateMeterPhaseRequirements } from '../../utils/meterPhaseValidator';
+import { inputValidator } from '../../utils/inputValidator';
+import { InputValidationMessage } from '../InputValidationMessage';
+import { MeterPhaseValidationCard } from '../MeterPhaseValidationCard';
 import {
   DEFAULT_RESIDENTIAL_DRAFT,
   ROOF_OBSTACLE_OPTIONS,
@@ -177,15 +181,56 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
 
   const utilityInfo = JORDAN_UTILITIES[draft.utilityId];
   const singlePhaseMaxAcKw = utilityInfo.technicalConstraints.singlePhaseMaxAcKw;
-  const meterUpgradeFeeJod =
-    feasibilityResult.threePhaseUpgradeCostJod > 0
-      ? feasibilityResult.threePhaseUpgradeCostJod
-      : utilityInfo.meteringRequirements.meterUpgradeFee1PTo3PJod;
 
-  // Authoritative Jordan utility rule: 1-phase meters support AC inverters up to 5.0 kW AC (JEPCO/IDECO/EDCO).
-  const needsThreePhaseUpgrade =
-    draft.phase === '1_phase' &&
-    feasibilityResult.inverterCapacityKw > singlePhaseMaxAcKw;
+  // Dynamic 3-tier Jordan utility validator (1-phase max 5.0 kW AC, practical 3.6 kW AC, DC/AC <= 1.25).
+  const meterPhaseValidation = useMemo(
+    () =>
+      validateMeterPhaseRequirements({
+        systemSizeKWp: feasibilityResult.systemSizeKwp,
+        inverterSizeKW: feasibilityResult.inverterCapacityKw,
+        currentMeterPhase: draft.phase === '3_phase' ? '3' : '1',
+        distributionCompany: draft.utilityId,
+        dcAcRatio: feasibilityResult.dcAcRatio,
+      }),
+    [
+      draft.phase,
+      draft.utilityId,
+      feasibilityResult.dcAcRatio,
+      feasibilityResult.inverterCapacityKw,
+      feasibilityResult.systemSizeKwp,
+    ]
+  );
+
+  const step3ConsumptionValidation = useMemo(
+    () =>
+      draft.inputMode === 'bill'
+        ? inputValidator.validateMonthlyBill(draft.monthlyBillJod, { isResidential: true })
+        : inputValidator.validateMonthlyConsumption(draft.monthlyKwh, { isResidential: true }),
+    [draft.inputMode, draft.monthlyBillJod, draft.monthlyKwh]
+  );
+
+  const step3RoofRatioValidation = useMemo(
+    () =>
+      inputValidator.validateRoofToSystemRatio(
+        feasibilityResult.systemSizeKwp,
+        draft.roofAreaM2 ?? null,
+        'rooftop'
+      ),
+    [draft.roofAreaM2, feasibilityResult.systemSizeKwp]
+  );
+
+  const step3SystemSizeValidation = useMemo(
+    () => inputValidator.validateSystemSize(feasibilityResult.systemSizeKwp, { isResidential: true }),
+    [feasibilityResult.systemSizeKwp]
+  );
+
+  const handleAdvanceFromStep3 = () => {
+    if (!step3ConsumptionValidation.isValid) {
+      document.getElementById('residential-consumption-input')?.focus();
+      return;
+    }
+    setStep(4);
+  };
 
   const annualPreSolarBillJod = Math.round(feasibilityResult.monthlyBillJod * 12);
   const annualRemainingGridBillJod = Math.max(
@@ -595,43 +640,84 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
               </div>
 
               {draft.inputMode === 'bill' ? (
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-bold text-slate-800">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="residential-consumption-input"
+                    className="block text-xs font-bold text-slate-800"
+                  >
                     متوسط قيمة الفاتورة الشهرية (دينار أردني)
-                  </span>
+                  </label>
                   <input
+                    id="residential-consumption-input"
                     type="number"
-                    min={10}
-                    max={2500}
+                    min={5}
+                    max={50000}
+                    aria-invalid={step3ConsumptionValidation.severity === 'error'}
+                    aria-describedby="residential-consumption-error"
                     value={draft.monthlyBillJod}
                     onChange={(e) =>
                       setDraft((prev) => ({
                         ...prev,
-                        monthlyBillJod: Math.max(10, Number(e.target.value) || 0),
+                        monthlyBillJod: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
-                    className="w-full sm:w-64 px-4 py-2.5 font-mono-num text-base font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+                    className={`w-full sm:w-64 px-4 py-2.5 font-mono-num text-base font-extrabold text-slate-900 border-2 rounded-xl focus:outline-none focus:ring-2 tabular-nums ${
+                      step3ConsumptionValidation.severity === 'error'
+                        ? 'input-error bg-rose-50/40 border-rose-500 focus:ring-rose-500'
+                        : step3ConsumptionValidation.severity === 'warning'
+                        ? 'input-warning bg-amber-50/30 border-amber-500 focus:ring-amber-500'
+                        : 'bg-slate-50 border-slate-200 focus:ring-amber-500'
+                    }`}
                   />
-                </label>
+                  <InputValidationMessage
+                    id="residential-consumption-error"
+                    outcome={step3ConsumptionValidation}
+                  />
+                </div>
               ) : (
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-bold text-slate-800">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="residential-consumption-input"
+                    className="block text-xs font-bold text-slate-800"
+                  >
                     متوسط الاستهلاك الشهري (kWh / شهر)
-                  </span>
+                  </label>
                   <input
+                    id="residential-consumption-input"
                     type="number"
                     min={50}
-                    max={15000}
+                    max={500000}
+                    aria-invalid={step3ConsumptionValidation.severity === 'error'}
+                    aria-describedby="residential-consumption-error"
                     value={draft.monthlyKwh}
                     onChange={(e) =>
                       setDraft((prev) => ({
                         ...prev,
-                        monthlyKwh: Math.max(50, Number(e.target.value) || 0),
+                        monthlyKwh: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
-                    className="w-full sm:w-64 px-4 py-2.5 font-mono-num text-base font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+                    className={`w-full sm:w-64 px-4 py-2.5 font-mono-num text-base font-extrabold text-slate-900 border-2 rounded-xl focus:outline-none focus:ring-2 tabular-nums ${
+                      step3ConsumptionValidation.severity === 'error'
+                        ? 'input-error bg-rose-50/40 border-rose-500 focus:ring-rose-500'
+                        : step3ConsumptionValidation.severity === 'warning'
+                        ? 'input-warning bg-amber-50/30 border-amber-500 focus:ring-amber-500'
+                        : 'bg-slate-50 border-slate-200 focus:ring-amber-500'
+                    }`}
                   />
-                </label>
+                  <InputValidationMessage
+                    id="residential-consumption-error"
+                    outcome={step3ConsumptionValidation}
+                  />
+                </div>
+              )}
+
+              {step3ConsumptionValidation.severity === 'valid' &&
+                step3SystemSizeValidation.severity !== 'valid' && (
+                  <InputValidationMessage outcome={step3SystemSizeValidation} />
+                )}
+
+              {step3RoofRatioValidation.severity !== 'valid' && (
+                <InputValidationMessage outcome={step3RoofRatioValidation} />
               )}
             </div>
 
@@ -676,28 +762,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
               </div>
             </div>
 
-            {needsThreePhaseUpgrade ? (
-              <div className="bg-amber-50 border border-amber-400 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
-                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <div className="font-extrabold">
-                    تنبيه ذكي: استهلاكك يتطلب ترقية إلى 3 فاز بتكلفة تقديرية {meterUpgradeFeeJod} د.أ
-                  </div>
-                  <p className="text-xs text-amber-900 mt-0.5">
-                    العاكس المقترح ({feasibilityResult.inverterCapacityKw} kW) يتجاوز سقف الربط أحادي الطور لدى {draft.utilityId} ({singlePhaseMaxAcKw} kW AC)، وسيتم احتساب متطلب 3 فاز ضمن التقرير.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              draft.phase === '1_phase' && (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-emerald-900">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    النظام المقترح (عاكس {feasibilityResult.inverterCapacityKw} kW AC) متوافق تماماً مع عدادك الحالي 1 فاز لدى {draft.utilityId} (الحد الأقصى {singlePhaseMaxAcKw} kW AC) ولا يحتاج ترقية إلى 3 فاز.
-                  </span>
-                </div>
-              )
-            )}
+            <MeterPhaseValidationCard validation={meterPhaseValidation} compact />
 
             <div className="flex items-center justify-between pt-4 border-t border-slate-200">
               <button
@@ -711,7 +776,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
 
               <button
                 type="button"
-                onClick={() => setStep(4)}
+                onClick={handleAdvanceFromStep3}
                 className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl cursor-pointer"
               >
                 <span>عرض النتيجة الهندسية</span>
@@ -743,28 +808,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                 </button>
               </div>
 
-              {needsThreePhaseUpgrade ? (
-                <div className="bg-amber-50 border border-amber-400 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
-                  <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <div className="font-extrabold">
-                      استهلاكك يتطلب ترقية إلى 3 فاز بتكلفة تقديرية {meterUpgradeFeeJod} د.أ
-                    </div>
-                    <p className="text-xs text-amber-900 mt-0.5">
-                      العاكس المقترح ({feasibilityResult.inverterCapacityKw} kW) يتجاوز سقف 1 فاز لدى {draft.utilityId} ({singlePhaseMaxAcKw} kW AC).
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                draft.phase === '1_phase' && (
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2.5 text-xs font-semibold text-emerald-900">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                    <span>
-                      متوافق مع اشتراك 1 فاز الحالي لدى {draft.utilityId} (عاكس {feasibilityResult.inverterCapacityKw} kW ≤ {singlePhaseMaxAcKw} kW AC) — بدون رسوم ترقية عداد.
-                    </span>
-                  </div>
-                )
-              )}
+              <MeterPhaseValidationCard validation={meterPhaseValidation} compact />
 
               {/* Primary KPI Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
