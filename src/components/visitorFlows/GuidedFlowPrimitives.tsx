@@ -1275,30 +1275,36 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
               )}
 
               {/* Location Telemetry Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
-                <div>
-                  <div className="text-slate-500">المحافظة</div>
-                  <div className="font-bold text-slate-900 mt-0.5">
-                    {previewResolved.governorateNameAr}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <div className="text-slate-500">المحافظة</div>
+                    <div className="font-bold text-slate-900 mt-0.5">
+                      {previewResolved.governorateNameAr}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">شركة التوزيع</div>
+                    <div className="font-mono-num font-extrabold text-amber-800 mt-0.5">
+                      {previewResolved.utilityId}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">الميل الأمثل</div>
+                    <div className="font-mono-num font-extrabold text-emerald-700 mt-0.5 tabular-nums">
+                      {previewResolved.optimalTiltDeg}° جنوباً
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">الإحداثيات</div>
+                    <div dir="ltr" className="font-mono-num font-bold text-slate-800 mt-0.5 tabular-nums">
+                      {formatNumber(pinPos.lat, 4)}, {formatNumber(pinPos.lng, 4)}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-slate-500">شركة التوزيع</div>
-                  <div className="font-mono-num font-extrabold text-amber-800 mt-0.5">
-                    {previewResolved.utilityId}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-500">الميل الأمثل</div>
-                  <div className="font-mono-num font-extrabold text-emerald-700 mt-0.5 tabular-nums">
-                    {previewResolved.optimalTiltDeg}° جنوباً
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-500">الإحداثيات</div>
-                  <div dir="ltr" className="font-mono-num font-bold text-slate-800 mt-0.5 tabular-nums">
-                    {formatNumber(pinPos.lat, 4)}, {formatNumber(pinPos.lng, 4)}
-                  </div>
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-slate-500 shrink-0">العنوان المقروء تلقائياً:</span>
+                  <span className="font-bold text-slate-800 truncate">{siteAddressResolved}</span>
                 </div>
               </div>
             </div>
@@ -1539,7 +1545,7 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 bg-slate-50">
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 bg-slate-50">
           <div className="text-[11px] text-slate-600">
             يُحتسب تأثير المساحة، الاتجاه، العوائق، ونسبة الظل تلقائياً في نتائج الحاسبة.
           </div>
@@ -1557,8 +1563,13 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
                 const confirmedPolygon = hasUserDrawnPolygon
                   ? activeZone?.path ?? []
                   : [];
+                const resolvedMunicipality =
+                  siteSnapshot?.municipalityAr?.trim() || previewResolved.municipalityAr;
                 onConfirmLocation({
-                  resolved: previewResolved,
+                  resolved: {
+                    ...previewResolved,
+                    municipalityAr: resolvedMunicipality,
+                  },
                   siteAddressAr: siteAddressResolved,
                   roofAreaM2:
                     roofAreaM2 ??

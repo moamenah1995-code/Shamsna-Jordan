@@ -61,7 +61,7 @@ function buildTileLayers(mapType: RoofMapTypeId): L.TileLayer[] {
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
           attribution: 'Imagery © Esri',
-          maxNativeZoom: 19,
+          maxNativeZoom: 18,
           maxZoom: 21,
         }
       ),
@@ -74,14 +74,14 @@ function buildTileLayers(mapType: RoofMapTypeId): L.TileLayer[] {
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
           attribution: 'Imagery © Esri',
-          maxNativeZoom: 19,
+          maxNativeZoom: 18,
           maxZoom: 21,
         }
       ),
       L.tileLayer(
         'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
         {
-          maxNativeZoom: 19,
+          maxNativeZoom: 18,
           maxZoom: 21,
           opacity: 0.9,
         }
