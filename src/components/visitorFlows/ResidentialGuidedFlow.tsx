@@ -24,7 +24,10 @@ import {
 } from '../../utils/calculatorEngine';
 import {
   DEFAULT_RESIDENTIAL_DRAFT,
+  ROOF_OBSTACLE_OPTIONS,
+  SURROUNDING_BUILDING_OPTIONS,
   clearVisitorDraft,
+  formatAzimuthDirectionAr,
   loadAllVisitorDrafts,
   resolveGovernorateSolarContext,
   saveVisitorDraft,
@@ -34,6 +37,7 @@ import {
 import {
   BillOcrUploadBox,
   GuidedFlowHeaderProgress,
+  type RoofInspectionPayload,
   SimplifiedGpsMapModal,
   VisitorPieBreakdownChart,
 } from './GuidedFlowPrimitives';
@@ -96,6 +100,12 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
     const selfPct =
       draft.peakTiming === 'daytime' ? 62 : draft.peakTiming === 'balanced' ? 44 : 22;
 
+    const resolvedAzimuth = draft.roofAzimuthDeg ?? 180;
+    const resolvedShadingPct = draft.shadingLossPct ?? 0;
+    const resolvedObstacles = draft.obstacles ?? [];
+    const resolvedSiteAddress =
+      draft.siteAddressAr || `${govContext.governorate.nameAr} - ${draft.municipalityAr}`;
+
     return calculateSolarFeasibility({
       inputMode: draft.inputMode,
       monthlyBillJod: draft.monthlyBillJod,
@@ -113,11 +123,15 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
       systemArchitecture: 'on_grid',
       contractualPhase: draft.phase,
       tiltDeg: draft.optimalTiltDeg,
-      azimuthDeg: 180,
+      azimuthDeg: resolvedAzimuth,
+      availableRoofAreaM2: draft.roofAreaM2 ?? null,
+      obstacles: resolvedObstacles,
+      hasPartialShading: resolvedShadingPct > 0,
+      shadingLossPct: resolvedShadingPct > 0 ? resolvedShadingPct : undefined,
       siteLocation: {
         lat: draft.lat,
         lng: draft.lng,
-        addressAr: `${govContext.governorate.nameAr} - ${draft.municipalityAr}`,
+        addressAr: resolvedSiteAddress,
         source: draft.gpsPinned ? 'gps' : 'search',
       },
     });
@@ -125,6 +139,12 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
 
   // Sync draft into global platform calculator state so Quote / Engineer / Equipment pages inherit exact numbers
   useEffect(() => {
+    const resolvedAzimuth = draft.roofAzimuthDeg ?? 180;
+    const resolvedShadingPct = draft.shadingLossPct ?? 0;
+    const resolvedObstacles = draft.obstacles ?? [];
+    const resolvedSiteAddress =
+      draft.siteAddressAr || `${govContext.governorate.nameAr} - ${draft.municipalityAr}`;
+
     onSyncMainInput({
       inputMode: draft.inputMode,
       monthlyBillJod: draft.monthlyBillJod,
@@ -134,12 +154,16 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
       sector: draft.tariffSector,
       contractualPhase: draft.phase,
       tiltDeg: draft.optimalTiltDeg,
-      azimuthDeg: 180,
+      azimuthDeg: resolvedAzimuth,
+      availableRoofAreaM2: draft.roofAreaM2 ?? null,
+      obstacles: resolvedObstacles,
+      hasPartialShading: resolvedShadingPct > 0,
+      shadingLossPct: resolvedShadingPct > 0 ? resolvedShadingPct : undefined,
       selfConsumptionRatioPct: feasibilityResult.selfConsumptionRatioPct,
       siteLocation: {
         lat: draft.lat,
         lng: draft.lng,
-        addressAr: `${govContext.governorate.nameAr} - ${draft.municipalityAr}`,
+        addressAr: resolvedSiteAddress,
         source: draft.gpsPinned ? 'gps' : 'search',
       },
     });
@@ -190,10 +214,21 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
   };
 
   const handleWhatsAppBooking = (topic: string) => {
+    const obstaclesLabels = (draft.obstacles ?? [])
+      .map((id) => ROOF_OBSTACLE_OPTIONS.find((opt) => opt.id === id)?.labelAr)
+      .filter(Boolean)
+      .join('، ');
+    const roofLine = draft.roofInspected
+      ? `\n• السطح: ${draft.roofAreaM2 ? `${draft.roofAreaM2} م²` : 'غير محدد'} | الاتجاه: ${formatAzimuthDirectionAr(
+          draft.roofAzimuthDeg ?? 180
+        )} | الارتفاع: ${draft.buildingFloors ?? 2} طوابق (~${draft.buildingHeightM ?? 6.6} م)` +
+        `\n• العوائق والظل: ${obstaclesLabels || 'بدون عوائق محددة'} | فاقد ظل تقديري: ${draft.shadingLossPct ?? 0}%`
+      : '';
+
     const msg =
       `مرحباً م. مؤمنة، أرغب بـ (${topic}) لمنزلي عبر منصة شمسنا الأردن:\n` +
       `• الموقع: ${govContext.governorate.nameAr} - ${draft.municipalityAr}\n` +
-      `• شركة التوزيع: ${draft.utilityId} | زاوية الميل المثلى: ${draft.optimalTiltDeg}°\n` +
+      `• شركة التوزيع: ${draft.utilityId} | زاوية الميل المثلى: ${draft.optimalTiltDeg}°${roofLine}\n` +
       `• العداد: ${draft.phase === '1_phase' ? '1 فاز' : '3 فاز'} | السعة المقترحة: ${formatNumber(
         feasibilityResult.systemSizeKwp,
         1
@@ -272,10 +307,10 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
             <div className="bg-amber-50/60 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="text-xs font-extrabold text-amber-900">
-                  التحديد الدقيق بالإحداثيات عبر خرائط جوجل
+                  تحديد موقع المنزل ومعاينة السطح والظل عبر خرائط جوجل
                 </div>
                 <p className="text-xs text-slate-700">
-                  تعيين تلقائي لشركة الكهرباء (JEPCO / IDECO / EDCO) وزاوية الميل المثلى لخط عرض منزلك.
+                  بدّل بين القمر الصناعي والخرائط والتضاريس، حدّد حدود السطح ومساحته، وسجّل الخزانات وارتفاع المبنى والمباني المجاورة.
                 </p>
               </div>
               <button
@@ -284,7 +319,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                 className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>تحديد موقع المنزل على الخريطة (GPS)</span>
+                <span>تحديد الموقع ومعاينة السطح (GPS)</span>
               </button>
             </div>
 
@@ -308,6 +343,62 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                 </div>
               </div>
             </div>
+
+            {draft.roofInspected && (
+              <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-4 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-900">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                    <span>ملخص معاينة السطح والظل المعتمد</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsMapModalOpen(true)}
+                    className="text-[11px] font-bold text-slate-800 hover:text-amber-800 underline underline-offset-2 cursor-pointer"
+                  >
+                    تعديل على الخريطة
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  <div>
+                    <div className="text-slate-500">المساحة والاتجاه</div>
+                    <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
+                      {draft.roofAreaM2 ? `${draft.roofAreaM2} م²` : 'غير محددة'} ·{' '}
+                      {formatAzimuthDirectionAr(draft.roofAzimuthDeg ?? 180)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">ارتفاع المبنى</div>
+                    <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
+                      {draft.buildingFloors ?? 2} طوابق (~{formatNumber(draft.buildingHeightM ?? 6.6, 1)} م)
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">العوائق على السطح</div>
+                    <div className="font-bold text-slate-900 mt-0.5">
+                      {(draft.obstacles ?? []).length > 0
+                        ? (draft.obstacles ?? [])
+                            .map((id) => ROOF_OBSTACLE_OPTIONS.find((opt) => opt.id === id)?.labelAr)
+                            .filter(Boolean)
+                            .join('، ')
+                        : 'بدون عوائق محددة'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">المباني والظل</div>
+                    <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
+                      {
+                        SURROUNDING_BUILDING_OPTIONS.find(
+                          (o) => o.id === (draft.surroundingBuildings ?? 'none')
+                        )?.labelAr
+                      }{' '}
+                      ({draft.shadingLossPct ?? 0}%)
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-4 border-t border-slate-200">
               <button
@@ -853,21 +944,42 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
         )}
       </div>
 
-      {/* Simplified GPS Map Modal */}
+      {/* Flexible Google Maps Roof & Shade Inspection Modal */}
       <SimplifiedGpsMapModal
         isOpen={isMapModalOpen}
         initialLat={draft.lat}
         initialLng={draft.lng}
+        initialRoofAreaM2={draft.roofAreaM2 ?? null}
+        initialAzimuthDeg={draft.roofAzimuthDeg ?? 180}
+        initialFloors={draft.buildingFloors ?? 2}
+        initialHeightM={draft.buildingHeightM ?? 6.6}
+        initialObstacles={draft.obstacles ?? []}
+        initialSurroundingBuildings={draft.surroundingBuildings ?? 'none'}
+        initialShadingDirection={draft.shadingDirection ?? 'none'}
+        initialRoofPolygon={draft.roofPolygon ?? []}
+        initialMapType={draft.preferredMapType ?? 'hybrid'}
         onClose={() => setIsMapModalOpen(false)}
-        onConfirmLocation={(resolved) =>
+        onConfirmLocation={(payload: RoofInspectionPayload) =>
           setDraft((prev) => ({
             ...prev,
-            lat: resolved.lat,
-            lng: resolved.lng,
-            governorateId: resolved.governorateId,
-            municipalityAr: resolved.municipalityAr,
-            utilityId: resolved.utilityId,
-            optimalTiltDeg: resolved.optimalTiltDeg,
+            lat: payload.resolved.lat,
+            lng: payload.resolved.lng,
+            governorateId: payload.resolved.governorateId,
+            municipalityAr: payload.resolved.municipalityAr,
+            utilityId: payload.resolved.utilityId,
+            optimalTiltDeg: payload.resolved.optimalTiltDeg,
+            siteAddressAr: payload.siteAddressAr,
+            roofInspected: true,
+            roofAreaM2: payload.roofAreaM2,
+            roofAzimuthDeg: payload.roofAzimuthDeg,
+            buildingFloors: payload.buildingFloors,
+            buildingHeightM: payload.buildingHeightM,
+            obstacles: payload.obstacles,
+            surroundingBuildings: payload.surroundingBuildings,
+            shadingDirection: payload.shadingDirection,
+            shadingLossPct: payload.shadingLossPct,
+            roofPolygon: payload.roofPolygon,
+            preferredMapType: payload.preferredMapType,
             gpsPinned: true,
           }))
         }
@@ -942,11 +1054,20 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                   </span>
                 </div>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
-                  <span className="font-bold text-slate-900">زاوية التركيب المثلى</span>
+                  <span className="font-bold text-slate-900">زاوية التركيب والاتجاه</span>
                   <span className="font-mono-num font-extrabold text-emerald-700">
-                    {draft.optimalTiltDeg}° جنوباً (Azimuth 180°)
+                    {draft.optimalTiltDeg}° · {formatAzimuthDirectionAr(draft.roofAzimuthDeg ?? 180)}
                   </span>
                 </div>
+                {draft.roofInspected && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
+                    <span className="font-bold text-slate-900">تفاصيل السطح والظل</span>
+                    <span className="font-semibold text-slate-800">
+                      {draft.roofAreaM2 ? `${draft.roofAreaM2} م² · ` : ''}
+                      {draft.buildingFloors ?? 2} طوابق · فاقد ظل {draft.shadingLossPct ?? 0}%
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2 text-xs text-slate-600 pt-2 border-t border-slate-200">

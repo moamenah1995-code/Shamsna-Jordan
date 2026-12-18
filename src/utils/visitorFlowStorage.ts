@@ -1,10 +1,21 @@
-import { JORDAN_GOVERNORATES, type GovernorateData, type UtilityCompanyId } from '../data/jordanSolarData';
+import {
+  JORDAN_GOVERNORATES,
+  type GovernorateData,
+  type RoofObstacleId,
+  type UtilityCompanyId,
+} from '../data/jordanSolarData';
 import { resolveClimateStressByCoordinates } from './jordanGeoCsfResolver';
 import { analyzeGovernorateTiltAngles } from './tiltOptimizerEngine';
 
 export type VisitorSectorKey = 'residential' | 'commercial' | 'industrial';
 
 export type ResidentialPeakTiming = 'daytime' | 'nighttime' | 'balanced';
+
+export type RoofMapTypeId = 'hybrid' | 'satellite' | 'roadmap' | 'terrain';
+
+export type SurroundingBuildingsLevel = 'none' | 'partial_low' | 'adjacent_taller';
+
+export type ShadingDirectionId = 'none' | 'south' | 'east' | 'west' | 'north' | 'multi';
 
 export type CommercialActivityId =
   | 'clinic_hospital'
@@ -25,6 +36,111 @@ export type IndustrialSpaceTypeId =
 
 export type IndustrialShiftCurveId = 'shifts_24h' | 'daytime_only';
 
+export const ROOF_OBSTACLE_OPTIONS: Array<{
+  id: RoofObstacleId;
+  labelAr: string;
+  hintAr: string;
+  setbackLossPct: number;
+}> = [
+  {
+    id: 'water_tank',
+    labelAr: 'خزانات مياه',
+    hintAr: 'تحتاج ارتداداً ~1.5 م لتجنب الظل',
+    setbackLossPct: 2,
+  },
+  {
+    id: 'solar_heater',
+    labelAr: 'سخان شمسي',
+    hintAr: 'يُفضل وضعه خلف الصفوف أو جهة الشمال',
+    setbackLossPct: 1.5,
+  },
+  {
+    id: 'parapet',
+    labelAr: 'سور / بارابيت السطح',
+    hintAr: 'سور مرتفع يسبب ظلاً صباحياً ومسائياً',
+    setbackLossPct: 1.5,
+  },
+  {
+    id: 'hvac_chiller',
+    labelAr: 'وحدات تكييف خارجية',
+    hintAr: 'مساحة صيانة وتهوية حول الوحدات',
+    setbackLossPct: 1,
+  },
+];
+
+export const SURROUNDING_BUILDING_OPTIONS: Array<{
+  id: SurroundingBuildingsLevel;
+  labelAr: string;
+  descAr: string;
+}> = [
+  {
+    id: 'none',
+    labelAr: 'مفتوح بدون مبانٍ ملاصقة',
+    descAr: 'سطح مكشوف للشمس معظم اليوم',
+  },
+  {
+    id: 'partial_low',
+    labelAr: 'مبانٍ مجاورة بنفس الارتفاع',
+    descAr: 'احتمال ظل خفيف عند الشروق أو الغروب',
+  },
+  {
+    id: 'adjacent_taller',
+    labelAr: 'مبانٍ مجاورة أعلى من منزلي',
+    descAr: 'احتمال ظل واضح يؤثر على الإنتاجية',
+  },
+];
+
+export const SHADING_DIRECTION_OPTIONS: Array<{
+  id: ShadingDirectionId;
+  labelAr: string;
+}> = [
+  { id: 'south', labelAr: 'الجنوب (الأعلى تأثيراً)' },
+  { id: 'east', labelAr: 'الشرق (صباحاً)' },
+  { id: 'west', labelAr: 'الغرب (عصراً)' },
+  { id: 'north', labelAr: 'الشمال (تأثير محدود)' },
+  { id: 'multi', labelAr: 'عدة جهات' },
+];
+
+export function computeEstimatedShadingLossPct(params: {
+  surroundingBuildings: SurroundingBuildingsLevel;
+  shadingDirection: ShadingDirectionId;
+  obstacles: RoofObstacleId[];
+}): number {
+  let baseLoss = 0;
+
+  if (params.surroundingBuildings === 'partial_low') {
+    if (params.shadingDirection === 'south') baseLoss = 5;
+    else if (params.shadingDirection === 'multi') baseLoss = 6;
+    else if (params.shadingDirection === 'east' || params.shadingDirection === 'west') baseLoss = 3;
+    else baseLoss = 2;
+  } else if (params.surroundingBuildings === 'adjacent_taller') {
+    if (params.shadingDirection === 'south') baseLoss = 14;
+    else if (params.shadingDirection === 'multi') baseLoss = 16;
+    else if (params.shadingDirection === 'east' || params.shadingDirection === 'west') baseLoss = 9;
+    else if (params.shadingDirection === 'north') baseLoss = 3;
+    else baseLoss = 10;
+  }
+
+  const obstaclePenalty = params.obstacles.reduce((sum, id) => {
+    const match = ROOF_OBSTACLE_OPTIONS.find((opt) => opt.id === id);
+    return sum + (match?.setbackLossPct ?? 0);
+  }, 0);
+
+  return Math.min(25, Math.round(baseLoss + obstaclePenalty));
+}
+
+export function formatAzimuthDirectionAr(azimuthDeg: number): string {
+  const norm = ((Math.round(azimuthDeg) % 360) + 360) % 360;
+  if (norm >= 158 && norm <= 202) return `جنوب (${norm}°)`;
+  if (norm > 112 && norm < 158) return `جنوب شرق (${norm}°)`;
+  if (norm > 202 && norm < 248) return `جنوب غرب (${norm}°)`;
+  if (norm >= 68 && norm <= 112) return `شرق (${norm}°)`;
+  if (norm >= 248 && norm <= 292) return `غرب (${norm}°)`;
+  if (norm > 22 && norm < 68) return `شمال شرق (${norm}°)`;
+  if (norm > 292 && norm < 338) return `شمال غرب (${norm}°)`;
+  return `شمال (${norm}°)`;
+}
+
 export interface ResidentialFlowDraft {
   step: 1 | 2 | 3 | 4;
   governorateId: string;
@@ -34,6 +150,18 @@ export interface ResidentialFlowDraft {
   optimalTiltDeg: number;
   utilityId: UtilityCompanyId;
   gpsPinned: boolean;
+  siteAddressAr?: string;
+  roofInspected?: boolean;
+  roofAreaM2?: number | null;
+  roofAzimuthDeg?: number;
+  buildingFloors?: number;
+  buildingHeightM?: number;
+  obstacles?: RoofObstacleId[];
+  surroundingBuildings?: SurroundingBuildingsLevel;
+  shadingDirection?: ShadingDirectionId;
+  shadingLossPct?: number;
+  roofPolygon?: Array<{ lat: number; lng: number }>;
+  preferredMapType?: RoofMapTypeId;
   phase: '1_phase' | '3_phase';
   tariffSector: 'residential_subsidized' | 'residential_unsubsidized';
   inputMode: 'bill' | 'kwh';
@@ -232,6 +360,18 @@ export const DEFAULT_RESIDENTIAL_DRAFT: ResidentialFlowDraft = {
   optimalTiltDeg: 30,
   utilityId: 'JEPCO',
   gpsPinned: false,
+  siteAddressAr: '',
+  roofInspected: false,
+  roofAreaM2: null,
+  roofAzimuthDeg: 180,
+  buildingFloors: 2,
+  buildingHeightM: 6.6,
+  obstacles: [],
+  surroundingBuildings: 'none',
+  shadingDirection: 'none',
+  shadingLossPct: 0,
+  roofPolygon: [],
+  preferredMapType: 'hybrid',
   phase: '1_phase',
   tariffSector: 'residential_subsidized',
   inputMode: 'bill',

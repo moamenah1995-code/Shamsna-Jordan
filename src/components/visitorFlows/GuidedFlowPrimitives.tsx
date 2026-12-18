@@ -1,27 +1,58 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   APIProvider,
   AdvancedMarker,
   Map,
   type MapMouseEvent,
   Pin,
+  useMap,
 } from '@vis.gl/react-google-maps';
 import {
   ArrowRight,
+  Building2,
   Camera,
   CheckCircle2,
+  Compass,
   Crosshair,
+  Layers,
   Loader2,
   MapPin,
+  PenTool,
   RotateCcw,
+  Ruler,
   Search,
+  Sparkles,
+  Sun,
+  Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
+import { JORDAN_GOVERNORATES, type RoofObstacleId } from '../../data/jordanSolarData';
 import { useGoogleMapsApiKey } from '../../lib/hooks/useGoogleMapsApiKey';
 import { formatJod, formatNumber } from '../../utils/calculatorEngine';
-import { resolveLocationByPin } from '../../utils/visitorFlowStorage';
+import {
+  type LatLngPoint,
+  type MeasuredRoofZone,
+  analyzePolygonRoofGeometry,
+  estimateRoofSolarCapacity,
+} from '../../utils/roofGeometryMeasure';
+import {
+  ROOF_OBSTACLE_OPTIONS,
+  SHADING_DIRECTION_OPTIONS,
+  SURROUNDING_BUILDING_OPTIONS,
+  type RoofMapTypeId,
+  type ShadingDirectionId,
+  type SurroundingBuildingsLevel,
+  computeEstimatedShadingLossPct,
+  formatAzimuthDirectionAr,
+  resolveLocationByPin,
+} from '../../utils/visitorFlowStorage';
+import {
+  type MeasuredBearingResult,
+  RoofAreaMeasureLayer,
+  type RoofMapInteractionMode,
+} from '../RoofAreaMeasureLayer';
 
 interface GuidedFlowHeaderProgressProps {
   sectorTitleAr: string;
@@ -371,39 +402,223 @@ export const BillOcrUploadBox: React.FC<BillOcrUploadBoxProps> = ({ onExtracted 
   );
 };
 
+export interface RoofInspectionPayload {
+  resolved: ReturnType<typeof resolveLocationByPin>;
+  siteAddressAr: string;
+  roofAreaM2: number | null;
+  roofAzimuthDeg: number;
+  buildingFloors: number;
+  buildingHeightM: number;
+  obstacles: RoofObstacleId[];
+  surroundingBuildings: SurroundingBuildingsLevel;
+  shadingDirection: ShadingDirectionId;
+  shadingLossPct: number;
+  roofPolygon: LatLngPoint[];
+  preferredMapType: RoofMapTypeId;
+}
+
 interface SimplifiedGpsMapModalProps {
   isOpen: boolean;
   initialLat: number;
   initialLng: number;
+  initialRoofAreaM2?: number | null;
+  initialAzimuthDeg?: number;
+  initialFloors?: number;
+  initialHeightM?: number;
+  initialObstacles?: RoofObstacleId[];
+  initialSurroundingBuildings?: SurroundingBuildingsLevel;
+  initialShadingDirection?: ShadingDirectionId;
+  initialRoofPolygon?: LatLngPoint[];
+  initialMapType?: RoofMapTypeId;
   onClose: () => void;
-  onConfirmLocation: (resolved: ReturnType<typeof resolveLocationByPin>) => void;
+  onConfirmLocation: (payload: RoofInspectionPayload) => void;
+}
+
+interface SolarAnalyzeSnapshot {
+  formattedAddress?: string;
+  municipalityAr?: string | null;
+  buildingPolygon?: LatLngPoint[];
+  buildingAreaM2?: number | null;
+  solarCoverage?: 'available' | 'unavailable' | 'no_key';
+  solarPotential?: {
+    maxArrayPanelsCount?: number | null;
+    maxArrayAreaMeters2?: number | null;
+    maxSunshineHoursPerYear?: number | null;
+    wholeRoofAreaM2?: number | null;
+    roofSegments?: Array<{
+      index: number;
+      pitchDegrees: number;
+      azimuthDegrees: number;
+      areaMeters2: number;
+    }>;
+  } | null;
+}
+
+const MAP_LAYER_OPTIONS: Array<{ id: RoofMapTypeId; labelAr: string; hintAr: string }> = [
+  { id: 'hybrid', labelAr: 'هجين', hintAr: 'أقمار صناعية + أسماء شوارع' },
+  { id: 'satellite', labelAr: 'قمر صناعي', hintAr: 'رؤية صافية للسطح والظل' },
+  { id: 'roadmap', labelAr: 'خرائط جوجل', hintAr: 'الشوارع والمباني والخدمات' },
+  { id: 'terrain', labelAr: 'التضاريس', hintAr: 'الارتفاعات والانحدارات المحيطة' },
+];
+
+const AZIMUTH_PRESETS: Array<{ deg: number; labelAr: string }> = [
+  { deg: 180, labelAr: 'جنوب 180°' },
+  { deg: 135, labelAr: 'جنوب شرق 135°' },
+  { deg: 225, labelAr: 'جنوب غرب 225°' },
+  { deg: 90, labelAr: 'شرق 90°' },
+  { deg: 270, labelAr: 'غرب 270°' },
+];
+
+const MapViewportSync: React.FC<{
+  targetCenter: LatLngPoint;
+  targetZoom: number;
+  panTrigger: number;
+  mapType: RoofMapTypeId;
+  tilt45: boolean;
+}> = ({ targetCenter, targetZoom, panTrigger, mapType, tilt45 }) => {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!map) return;
+    map.setMapTypeId(mapType);
+  }, [map, mapType]);
+
+  useEffect(() => {
+    if (!map) return;
+    map.setTilt(tilt45 ? 45 : 0);
+  }, [map, tilt45]);
+
+  useEffect(() => {
+    if (!map || panTrigger === 0) return;
+    map.panTo(targetCenter);
+    map.setZoom(targetZoom);
+  }, [map, targetCenter, targetZoom, panTrigger]);
+
+  return null;
+};
+
+function buildZoneFromPolygon(id: string, labelAr: string, path: LatLngPoint[]): MeasuredRoofZone {
+  const geom = analyzePolygonRoofGeometry(path);
+  return {
+    id,
+    labelAr,
+    path,
+    grossAreaM2: geom.grossAreaM2,
+    perimeterM: geom.perimeterM,
+    longestEdgeM: geom.longestEdgeM,
+    suggestedAzimuthDeg: geom.suggestedAzimuthDeg,
+    wallBearingDeg: geom.wallBearingDeg,
+  };
 }
 
 export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
   isOpen,
   initialLat,
   initialLng,
+  initialRoofAreaM2 = null,
+  initialAzimuthDeg = 180,
+  initialFloors = 2,
+  initialHeightM = 6.6,
+  initialObstacles = [],
+  initialSurroundingBuildings = 'none',
+  initialShadingDirection = 'none',
+  initialRoofPolygon = [],
+  initialMapType = 'hybrid',
   onClose,
   onConfirmLocation,
 }) => {
   const { apiKey, isResolving } = useGoogleMapsApiKey();
-  const [pinPos, setPinPos] = useState<{ lat: number; lng: number }>({
-    lat: initialLat,
-    lng: initialLng,
-  });
+  const [pinPos, setPinPos] = useState<LatLngPoint>({ lat: initialLat, lng: initialLng });
+  const [panTarget, setPanTarget] = useState<LatLngPoint>({ lat: initialLat, lng: initialLng });
+  const [panZoom, setPanZoom] = useState(18);
+  const [panTrigger, setPanTrigger] = useState(0);
+
+  const [mapType, setMapType] = useState<RoofMapTypeId>(initialMapType);
+  const [tilt45, setTilt45] = useState(false);
+  const [interactionMode, setInteractionMode] = useState<RoofMapInteractionMode>('pin');
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [mapLoadFailed, setMapLoadFailed] = useState(false);
 
+  // Roof geometry drawing & measurements
+  const [draftPath, setDraftPath] = useState<LatLngPoint[]>([]);
+  const [roofZones, setRoofZones] = useState<MeasuredRoofZone[]>([]);
+  const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
+  const [bearingLine, setBearingLine] = useState<MeasuredBearingResult | null>(null);
+  const [hasUserDrawnPolygon, setHasUserDrawnPolygon] = useState(false);
+
+  // Roof inspection telemetry
+  const [roofAreaM2, setRoofAreaM2] = useState<number | null>(initialRoofAreaM2);
+  const [roofAzimuthDeg, setRoofAzimuthDeg] = useState<number>(initialAzimuthDeg);
+  const [buildingFloors, setBuildingFloors] = useState<number>(initialFloors);
+  const [buildingHeightM, setBuildingHeightM] = useState<number>(initialHeightM);
+  const [obstacles, setObstacles] = useState<RoofObstacleId[]>(initialObstacles);
+  const [surroundingBuildings, setSurroundingBuildings] =
+    useState<SurroundingBuildingsLevel>(initialSurroundingBuildings);
+  const [shadingDirection, setShadingDirection] =
+    useState<ShadingDirectionId>(initialShadingDirection);
+
+  // Automatic building footprint & Solar API snapshot
+  const [analyzingSite, setAnalyzingSite] = useState(false);
+  const [siteSnapshot, setSiteSnapshot] = useState<SolarAnalyzeSnapshot | null>(null);
+  const analyzeReqRef = useRef(0);
+
+  const triggerPan = useCallback((pt: LatLngPoint, zoom = 19) => {
+    setPanTarget(pt);
+    setPanZoom(zoom);
+    setPanTrigger((n) => n + 1);
+  }, []);
+
   useEffect(() => {
-    if (isOpen) {
-      setPinPos({ lat: initialLat, lng: initialLng });
-      setStatusNote(null);
-      setMapLoadFailed(false);
+    if (!isOpen) return;
+    setPinPos({ lat: initialLat, lng: initialLng });
+    setPanTarget({ lat: initialLat, lng: initialLng });
+    setPanZoom(18);
+    setPanTrigger(1);
+    setMapType(initialMapType);
+    setTilt45(false);
+    setInteractionMode('pin');
+    setStatusNote(null);
+    setMapLoadFailed(false);
+    setDraftPath([]);
+    setBearingLine(null);
+    setSiteSnapshot(null);
+
+    if (initialRoofPolygon && initialRoofPolygon.length >= 3) {
+      const existing = buildZoneFromPolygon('user_roof', 'سطح المنزل المحدد', initialRoofPolygon);
+      setRoofZones([existing]);
+      setActiveZoneId('user_roof');
+      setHasUserDrawnPolygon(true);
+      setRoofAreaM2(initialRoofAreaM2 ?? Math.round(existing.grossAreaM2));
+    } else {
+      setRoofZones([]);
+      setActiveZoneId(null);
+      setHasUserDrawnPolygon(false);
+      setRoofAreaM2(initialRoofAreaM2);
     }
-  }, [isOpen, initialLat, initialLng]);
+
+    setRoofAzimuthDeg(initialAzimuthDeg);
+    setBuildingFloors(initialFloors);
+    setBuildingHeightM(initialHeightM);
+    setObstacles(initialObstacles);
+    setSurroundingBuildings(initialSurroundingBuildings);
+    setShadingDirection(initialShadingDirection);
+  }, [
+    isOpen,
+    initialLat,
+    initialLng,
+    initialMapType,
+    initialRoofAreaM2,
+    initialAzimuthDeg,
+    initialFloors,
+    initialHeightM,
+    initialObstacles,
+    initialSurroundingBuildings,
+    initialShadingDirection,
+    initialRoofPolygon,
+  ]);
 
   useEffect(() => {
     const handleAuthFailure = () => setMapLoadFailed(true);
@@ -415,7 +630,91 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
     };
   }, []);
 
-  const previewResolved = resolveLocationByPin(pinPos.lat, pinPos.lng);
+  // Automatically analyze building footprint, address & solar potential around the selected pin
+  useEffect(() => {
+    if (!isOpen) return;
+    const reqId = ++analyzeReqRef.current;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setAnalyzingSite(true);
+      try {
+        const resp = await fetch('/api/solar/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ lat: pinPos.lat, lng: pinPos.lng }),
+        });
+        if (!resp.ok || reqId !== analyzeReqRef.current) return;
+        const data = (await resp.json()) as SolarAnalyzeSnapshot;
+        if (reqId !== analyzeReqRef.current) return;
+        setSiteSnapshot(data);
+
+        // If user hasn't manually drawn a roof polygon yet, show detected building footprint as preview
+        if (
+          !hasUserDrawnPolygon &&
+          Array.isArray(data.buildingPolygon) &&
+          data.buildingPolygon.length >= 3
+        ) {
+          const detectedZone = buildZoneFromPolygon(
+            'detected_building',
+            'حدود المبنى المكتشفة',
+            data.buildingPolygon
+          );
+          setRoofZones([detectedZone]);
+          setActiveZoneId('detected_building');
+        }
+      } catch {
+        // Non-blocking enrichment; local fallback coordinates & manual tools keep working
+      } finally {
+        if (reqId === analyzeReqRef.current) {
+          setAnalyzingSite(false);
+        }
+      }
+    }, 380);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, pinPos.lat, pinPos.lng, hasUserDrawnPolygon]);
+
+  const previewResolved = useMemo(
+    () => resolveLocationByPin(pinPos.lat, pinPos.lng),
+    [pinPos.lat, pinPos.lng]
+  );
+
+  const activeZone = useMemo(
+    () => roofZones.find((z) => z.id === activeZoneId) ?? roofZones[0] ?? null,
+    [roofZones, activeZoneId]
+  );
+
+  const roofCapacityPreview = useMemo(() => {
+    const areaToEstimate = roofAreaM2 ?? (activeZone ? activeZone.grossAreaM2 : 0);
+    if (!areaToEstimate || areaToEstimate < 10) return null;
+    return estimateRoofSolarCapacity({
+      grossAreaM2: areaToEstimate,
+      usableRatio: 0.85,
+      panelWattage: 610,
+      tiltDeg: previewResolved.optimalTiltDeg,
+      latitudeDeg: pinPos.lat,
+    });
+  }, [roofAreaM2, activeZone, previewResolved.optimalTiltDeg, pinPos.lat]);
+
+  const estimatedShadingLossPct = useMemo(
+    () =>
+      computeEstimatedShadingLossPct({
+        surroundingBuildings,
+        shadingDirection: surroundingBuildings === 'none' ? 'none' : shadingDirection,
+        obstacles,
+      }),
+    [surroundingBuildings, shadingDirection, obstacles]
+  );
+
+  const toggleObstacle = (id: RoofObstacleId) => {
+    setObstacles((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const handleUseBrowserGps = useCallback(() => {
     if (!navigator.geolocation) {
@@ -426,19 +725,22 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
     setStatusNote(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        setPinPos({ lat, lng });
+        const nextPt = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        };
+        setPinPos(nextPt);
+        triggerPan(nextPt, 19);
         setLocatingGps(false);
-        setStatusNote('تم التقاط موقعك الجغرافي الحالي بنجاح.');
+        setStatusNote('تم التقاط موقعك الجغرافي وتكبير الخريطة لمعاينة السطح.');
       },
       () => {
         setLocatingGps(false);
-        setStatusNote('تعذر الوصول إلى GPS؛ يمكنك البحث عن اسم الحي أو النقر مباشرة على الخريطة.');
+        setStatusNote('تعذر الوصول إلى GPS؛ ابحث عن اسم الحي أو انقر مباشرة فوق سطح منزلك.');
       },
       { enableHighAccuracy: true, timeout: 9000 }
     );
-  }, []);
+  }, [triggerPan]);
 
   const handleSearchAddress = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -454,7 +756,9 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
         };
         const first = data.results?.[0];
         if (first && Number.isFinite(first.lat) && Number.isFinite(first.lng)) {
-          setPinPos({ lat: first.lat, lng: first.lng });
+          const nextPt = { lat: first.lat, lng: first.lng };
+          setPinPos(nextPt);
+          triggerPan(nextPt, 19);
           setStatusNote(first.formattedAddress || `تم تحديد: ${q}`);
           return;
         }
@@ -467,181 +771,724 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
     }
   };
 
+  const handleCompletePolygon = useCallback((path: LatLngPoint[]) => {
+    if (path.length < 3) return;
+    const zone = buildZoneFromPolygon('user_roof', 'سطح المنزل المحدد', path);
+    setRoofZones([zone]);
+    setActiveZoneId('user_roof');
+    setDraftPath([]);
+    setHasUserDrawnPolygon(true);
+    setRoofAreaM2(Math.round(zone.grossAreaM2));
+    setRoofAzimuthDeg(zone.suggestedAzimuthDeg);
+    setInteractionMode('pin');
+    setStatusNote(
+      `تم قياس سطح المنزل: ~${Math.round(zone.grossAreaM2)} م² · الاتجاه المقترح ${formatAzimuthDirectionAr(
+        zone.suggestedAzimuthDeg
+      )}`
+    );
+  }, []);
+
+  const handleUpdateZonePath = useCallback((zoneId: string, nextPath: LatLngPoint[]) => {
+    const updated = buildZoneFromPolygon(zoneId, 'سطح المنزل المحدد', nextPath);
+    setRoofZones([updated]);
+    setHasUserDrawnPolygon(true);
+    setRoofAreaM2(Math.round(updated.grossAreaM2));
+    setRoofAzimuthDeg(updated.suggestedAzimuthDeg);
+  }, []);
+
+  const handleClearRoofSelection = () => {
+    setDraftPath([]);
+    setRoofZones([]);
+    setActiveZoneId(null);
+    setBearingLine(null);
+    setHasUserDrawnPolygon(false);
+    setRoofAreaM2(null);
+    setStatusNote('تم مسح حدود السطح. يمكنك إعادة الرسم أو إدخال المساحة يدوياً.');
+  };
+
+  const handleApplyDetectedBuilding = () => {
+    const detectedArea =
+      siteSnapshot?.buildingAreaM2 ?? siteSnapshot?.solarPotential?.wholeRoofAreaM2 ?? null;
+    if (detectedArea && detectedArea > 15) {
+      setRoofAreaM2(Math.round(detectedArea));
+    }
+    const firstSeg = siteSnapshot?.solarPotential?.roofSegments?.[0];
+    if (firstSeg && Number.isFinite(firstSeg.azimuthDegrees)) {
+      setRoofAzimuthDeg(Math.round(firstSeg.azimuthDegrees));
+    } else if (activeZone) {
+      setRoofAzimuthDeg(activeZone.suggestedAzimuthDeg);
+    }
+    setStatusNote('تم تطبيق مساحة واتجاه المبنى المكتشف تلقائياً.');
+  };
+
   if (!isOpen) return null;
+
+  const detectedAreaAvailable =
+    siteSnapshot?.buildingAreaM2 ?? siteSnapshot?.solarPotential?.wholeRoofAreaM2 ?? null;
+  const siteAddressResolved =
+    siteSnapshot?.formattedAddress ||
+    `${previewResolved.governorateNameAr} - ${previewResolved.municipalityAr}`;
 
   return (
     <div
       dir="rtl"
-      className="fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="تحديد موقع المنزل على الخريطة"
+      aria-label="تحديد موقع المنزل ومعاينة السطح والظل على خرائط جوجل"
     >
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-6xl overflow-hidden flex flex-col max-h-[94vh]">
+        {/* Header */}
+        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base sm:text-lg font-extrabold text-slate-900">
-              تحديد موقع المنزل لتعيين شركة التوزيع وزاوية الميل
+              تحديد موقع المنزل ومعاينة السطح، العوائق، والظل
             </h2>
             <p className="text-xs text-slate-600">
-              انقر فوق سطح منزلك أو استخدم GPS لاستخراج الإحداثيات تلقائياً
+              بدّل بين القمر الصناعي والخرائط والتضاريس، حدّد حدود السطح، وسجّل الخزانات والارتفاع والمباني المجاورة
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق الخريطة"
-            className="w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 cursor-pointer"
+            className="w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <form onSubmit={handleSearchAddress} className="flex-1 flex gap-2">
-              <div className="relative flex-1">
-                <Search
-                  className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="ابحث عن المنطقة أو الحي (مثلاً: خلدا، عمّان)"
-                  className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={searching}
-                className="px-4 py-2 text-xs font-extrabold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
-              >
-                {searching ? 'بحث...' : 'بحث'}
-              </button>
-            </form>
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+            {/* Right / Main Column: Interactive Google Map */}
+            <div className="lg:col-span-7 space-y-3">
+              {/* Search & GPS Bar */}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <form onSubmit={handleSearchAddress} className="flex-1 flex gap-2">
+                  <div className="relative flex-1">
+                    <Search
+                      className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="ابحث عن الحي أو الشارع (مثلاً: خلدا، عمّان)"
+                      className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={searching}
+                    className="px-3.5 py-2 text-xs font-extrabold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl cursor-pointer whitespace-nowrap"
+                  >
+                    {searching ? 'بحث...' : 'بحث'}
+                  </button>
+                </form>
 
-            <button
-              type="button"
-              onClick={handleUseBrowserGps}
-              disabled={locatingGps}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl cursor-pointer whitespace-nowrap"
-            >
-              {locatingGps ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Crosshair className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span>موقعي الحالي (GPS)</span>
-            </button>
-          </div>
-
-          <div className="h-72 sm:h-80 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-            {isResolving ? (
-              <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-600">
-                جاري تحميل خرائط الأقمار الصناعية...
-              </div>
-            ) : apiKey && !mapLoadFailed ? (
-              <APIProvider apiKey={apiKey} onError={() => setMapLoadFailed(true)}>
-                <Map
-                  center={pinPos}
-                  defaultZoom={16}
-                  mapTypeId="hybrid"
-                  mapId="shamsuna_visitor_pin_map"
-                  gestureHandling="greedy"
-                  onClick={(ev: MapMouseEvent) => {
-                    const ll = ev.detail.latLng;
-                    if (ll) {
-                      setPinPos({
-                        lat: Number(ll.lat.toFixed(6)),
-                        lng: Number(ll.lng.toFixed(6)),
-                      });
-                    }
-                  }}
+                <button
+                  type="button"
+                  onClick={handleUseBrowserGps}
+                  disabled={locatingGps}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl cursor-pointer whitespace-nowrap"
                 >
-                  <AdvancedMarker position={pinPos}>
-                    <Pin background="#f59e0b" borderColor="#0f172a" glyphColor="#0f172a" />
-                  </AdvancedMarker>
-                </Map>
-              </APIProvider>
-            ) : (
-              <div className="h-full p-4 flex flex-col justify-center items-center text-center space-y-3">
-                <MapPin className="w-8 h-8 text-amber-700" aria-hidden="true" />
-                <p className="text-xs font-bold text-slate-700">
-                  اختر موقعاً تقريبياً من مراكز المحافظات التالية أو استخدم GPS أعلاه:
-                </p>
-                <div className="flex flex-wrap justify-center gap-1.5 max-w-lg">
-                  {JORDAN_GOVERNORATES.map((g) => (
+                  {locatingGps ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Crosshair className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>موقعي (GPS)</span>
+                </button>
+              </div>
+
+              {/* Map Layers & Tools Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+                {/* 4 Map Type Layers */}
+                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="طبقات خرائط جوجل">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 px-1.5">
+                    <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>العرض:</span>
+                  </span>
+                  {MAP_LAYER_OPTIONS.map((layer) => (
                     <button
-                      key={g.id}
+                      key={layer.id}
                       type="button"
-                      onClick={() => setPinPos({ lat: g.lat, lng: g.lng })}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                        previewResolved.governorateId === g.id
+                      title={layer.hintAr}
+                      onClick={() => setMapType(layer.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-colors cursor-pointer ${
+                        mapType === layer.id
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-700 border-slate-200 hover:border-amber-500'
                       }`}
                     >
-                      {g.nameAr}
+                      {layer.labelAr}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setTilt45((v) => !v)}
+                    title="تبديل المنظور المائل 45° لرؤية الارتفاعات والمباني المجاورة"
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      tilt45
+                        ? 'bg-amber-400 text-slate-950 border-amber-500'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    منظور 45°
+                  </button>
+                </div>
+
+                {/* Zoom Presets */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => triggerPan(pinPos, 16)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-700 hover:border-slate-400 cursor-pointer"
+                  >
+                    الحي المحيط
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerPan(pinPos, 19)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-700 hover:border-slate-400 cursor-pointer"
+                  >
+                    تقريب السطح
+                  </button>
+                </div>
+              </div>
+
+              {/* Interaction Modes Bar (Pin / Draw Roof / Measure Direction) */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="أدوات التحديد على الخريطة">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInteractionMode('pin');
+                      setDraftPath([]);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer ${
+                      interactionMode === 'pin'
+                        ? 'bg-amber-50 text-amber-950 border-amber-500'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>تثبيت الموقع</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInteractionMode('draw_area');
+                      setDraftPath([]);
+                      setStatusNote('انقر على زوايا سطح منزلك ثم أغلق المضلع بالنقر على النقطة الخضراء الأولى.');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer ${
+                      interactionMode === 'draw_area'
+                        ? 'bg-emerald-50 text-emerald-950 border-emerald-500'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>تحديد حدود السطح</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInteractionMode('measure_azimuth');
+                      setDraftPath([]);
+                      setStatusNote('انقر نقطتين على حافة السطح أو السور لقياس الاتجاه الشمسي الأمثل.');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer ${
+                      interactionMode === 'measure_azimuth'
+                        ? 'bg-sky-50 text-sky-950 border-sky-500'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>قياس الاتجاه</span>
+                  </button>
+                </div>
+
+                {(draftPath.length > 0 || roofZones.length > 0 || bearingLine) && (
+                  <div className="flex items-center gap-1.5">
+                    {interactionMode === 'draw_area' && draftPath.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDraftPath((prev) => prev.slice(0, -1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                      >
+                        <Undo2 className="w-3 h-3" aria-hidden="true" />
+                        <span>تراجع</span>
+                      </button>
+                    )}
+                    {interactionMode === 'draw_area' && draftPath.length >= 3 && (
+                      <button
+                        type="button"
+                        onClick={() => handleCompletePolygon(draftPath)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                        <span>إنهاء المضلع</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleClearRoofSelection}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" aria-hidden="true" />
+                      <span>مسح التحديد</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Google Map Container */}
+              <div className="h-80 sm:h-[420px] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative">
+                {isResolving ? (
+                  <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-600">
+                    جاري تحميل خرائط جوجل والأقمار الصناعية...
+                  </div>
+                ) : apiKey && !mapLoadFailed ? (
+                  <APIProvider apiKey={apiKey} onError={() => setMapLoadFailed(true)}>
+                    <Map
+                      defaultCenter={pinPos}
+                      defaultZoom={18}
+                      mapTypeId={mapType}
+                      mapId="shamsuna_visitor_pin_map"
+                      gestureHandling="greedy"
+                      mapTypeControl={false}
+                      zoomControl={true}
+                      rotateControl={true}
+                      streetViewControl={true}
+                      fullscreenControl={true}
+                      internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+                      onClick={(ev: MapMouseEvent) => {
+                        if (interactionMode !== 'pin') return;
+                        const ll = ev.detail.latLng;
+                        if (ll) {
+                          setPinPos({
+                            lat: Number(ll.lat.toFixed(6)),
+                            lng: Number(ll.lng.toFixed(6)),
+                          });
+                        }
+                      }}
+                    >
+                      <MapViewportSync
+                        targetCenter={panTarget}
+                        targetZoom={panZoom}
+                        panTrigger={panTrigger}
+                        mapType={mapType}
+                        tilt45={tilt45}
+                      />
+
+                      <AdvancedMarker position={pinPos} title="موقع المنزل">
+                        <Pin background="#f59e0b" borderColor="#0f172a" glyphColor="#0f172a" />
+                      </AdvancedMarker>
+
+                      <RoofAreaMeasureLayer
+                        mode={interactionMode}
+                        zones={roofZones}
+                        activeZoneId={activeZoneId}
+                        draftPath={draftPath}
+                        bearingLine={bearingLine}
+                        onDraftPathChange={setDraftPath}
+                        onCompletePolygon={handleCompletePolygon}
+                        onSelectZone={setActiveZoneId}
+                        onUpdateZonePath={handleUpdateZonePath}
+                        onMeasuredBearingChange={(bearing) => {
+                          setBearingLine(bearing);
+                          if (bearing) {
+                            setRoofAzimuthDeg(bearing.suggestedAzimuthDeg);
+                            setStatusNote(
+                              `طول الحافة ${formatNumber(bearing.lengthM, 1)} م · الاتجاه المقترح للألواح ${formatAzimuthDirectionAr(
+                                bearing.suggestedAzimuthDeg
+                              )}`
+                            );
+                          }
+                        }}
+                        onCancelDraft={() => {
+                          setDraftPath([]);
+                          setInteractionMode('pin');
+                        }}
+                      />
+                    </Map>
+                  </APIProvider>
+                ) : (
+                  <div className="h-full p-4 flex flex-col justify-center items-center text-center space-y-3">
+                    <MapPin className="w-8 h-8 text-amber-700" aria-hidden="true" />
+                    <p className="text-xs font-bold text-slate-700">
+                      الخريطة غير متاحة حالياً؛ اختر موقعاً تقريبياً من مراكز المحافظات وأكمل تفاصيل السطح والظل في اللوحة المجاورة:
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-1.5 max-w-lg">
+                      {JORDAN_GOVERNORATES.map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setPinPos({ lat: g.lat, lng: g.lng })}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                            previewResolved.governorateId === g.id
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-amber-500'
+                          }`}
+                        >
+                          {g.nameAr}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {analyzingSite && (
+                  <div className="absolute bottom-3 right-3 bg-white/95 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" aria-hidden="true" />
+                    <span>جاري تحليل المبنى والبيانات الشمسية...</span>
+                  </div>
+                )}
+              </div>
+
+              {statusNote && (
+                <p className="text-xs font-semibold text-emerald-700">{statusNote}</p>
+              )}
+
+              {/* Auto-Detected Building / Solar API Hint */}
+              {(detectedAreaAvailable || siteSnapshot?.solarCoverage === 'available') && (
+                <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-start gap-2 text-sky-950">
+                    <Sparkles className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <span className="font-extrabold">بيانات المبنى المكتشفة: </span>
+                      {detectedAreaAvailable ? (
+                        <span className="font-mono-num font-bold tabular-nums">
+                          مساحة تقريبية {Math.round(detectedAreaAvailable)} م²
+                        </span>
+                      ) : null}
+                      {siteSnapshot?.solarPotential?.maxArrayPanelsCount ? (
+                        <span>
+                          {' '}· سعة مرصودة حتى {siteSnapshot.solarPotential.maxArrayPanelsCount} لوحاً
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleApplyDetectedBuilding}
+                    className="px-3 py-1.5 rounded-lg text-[11px] font-extrabold text-sky-950 bg-white border border-sky-300 hover:bg-sky-100 cursor-pointer"
+                  >
+                    اعتماد القيم المكتشفة
+                  </button>
+                </div>
+              )}
+
+              {/* Location Telemetry Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                <div>
+                  <div className="text-slate-500">المحافظة</div>
+                  <div className="font-bold text-slate-900 mt-0.5">
+                    {previewResolved.governorateNameAr}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">شركة التوزيع</div>
+                  <div className="font-mono-num font-extrabold text-amber-800 mt-0.5">
+                    {previewResolved.utilityId}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">الميل الأمثل</div>
+                  <div className="font-mono-num font-extrabold text-emerald-700 mt-0.5 tabular-nums">
+                    {previewResolved.optimalTiltDeg}° جنوباً
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">الإحداثيات</div>
+                  <div dir="ltr" className="font-mono-num font-bold text-slate-800 mt-0.5 tabular-nums">
+                    {formatNumber(pinPos.lat, 4)}, {formatNumber(pinPos.lng, 4)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Left Column: Roof Details, Obstacles, Height & Neighboring Shading */}
+            <div className="lg:col-span-5 space-y-3.5">
+              {/* 1. Area & Azimuth Direction */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                  <Compass className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                  <span>1. مساحة السطح واتجاه الألواح</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      مساحة السطح الصافية (م²)
+                    </span>
+                    <input
+                      type="number"
+                      min={10}
+                      max={5000}
+                      placeholder="مثال: 120"
+                      value={roofAreaM2 ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setRoofAreaM2(raw === '' ? null : Math.max(10, Number(raw) || 0));
+                      }}
+                      className="w-full px-3 py-2 font-mono-num text-xs font-extrabold text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      زاوية الاتجاه (Azimuth°)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={359}
+                      value={roofAzimuthDeg}
+                      onChange={(e) =>
+                        setRoofAzimuthDeg(Math.max(0, Math.min(359, Number(e.target.value) || 180)))
+                      }
+                      className="w-full px-3 py-2 font-mono-num text-xs font-extrabold text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {AZIMUTH_PRESETS.map((preset) => (
+                    <button
+                      key={preset.deg}
+                      type="button"
+                      onClick={() => setRoofAzimuthDeg(preset.deg)}
+                      className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                        Math.abs(roofAzimuthDeg - preset.deg) <= 10
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-amber-500'
+                      }`}
+                    >
+                      {preset.labelAr}
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
 
-          {statusNote && (
-            <p className="text-xs font-semibold text-emerald-700">{statusNote}</p>
-          )}
+                {roofCapacityPreview && (
+                  <div className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 font-semibold">
+                    المساحة المتاحة تتسع لنحو{' '}
+                    <span className="font-mono-num font-extrabold tabular-nums">
+                      {roofCapacityPreview.maxPanelsCount}
+                    </span>{' '}
+                    لوحاً (~
+                    <span className="font-mono-num font-extrabold tabular-nums">
+                      {formatNumber(roofCapacityPreview.maxCapacityKwp, 1)} kWp
+                    </span>
+                    ) بمسافة صفوف{' '}
+                    <span className="font-mono-num font-bold tabular-nums">
+                      {roofCapacityPreview.rowPitchM} م
+                    </span>
+                  </div>
+                )}
+              </div>
 
-          {/* Extracted Telemetry Preview */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
-            <div>
-              <div className="text-slate-500">المحافظة / المنطقة</div>
-              <div className="font-bold text-slate-900 mt-0.5">
-                {previewResolved.governorateNameAr}
+              {/* 2. Building Height / Floors */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                    <Building2 className="w-4 h-4 text-slate-700" aria-hidden="true" />
+                    <span>2. ارتفاع المبنى</span>
+                  </div>
+                  <span className="font-mono-num text-[11px] font-bold text-slate-600 tabular-nums">
+                    ~{formatNumber(buildingHeightM, 1)} متر
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-700">عدد الطوابق</span>
+                    <select
+                      value={buildingFloors}
+                      onChange={(e) => {
+                        const fl = Number(e.target.value) || 2;
+                        setBuildingFloors(fl);
+                        setBuildingHeightM(Number((fl * 3.3).toFixed(1)));
+                      }}
+                      className="w-full px-2.5 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                        <option key={n} value={n}>
+                          {n === 1 ? 'طابق واحد' : n === 2 ? 'طابقان' : `${n} طوابق`} (~{(n * 3.3).toFixed(1)} م)
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-700">ارتفاع السطح (م)</span>
+                    <input
+                      type="number"
+                      min={2.5}
+                      max={40}
+                      step={0.5}
+                      value={buildingHeightM}
+                      onChange={(e) =>
+                        setBuildingHeightM(Math.max(2.5, Math.min(40, Number(e.target.value) || 6.6)))
+                      }
+                      className="w-full px-2.5 py-2 font-mono-num text-xs font-extrabold text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 tabular-nums"
+                    />
+                  </label>
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="text-slate-500">شركة التوزيع</div>
-              <div className="font-mono-num font-extrabold text-amber-800 mt-0.5">
-                {previewResolved.utilityId}
+
+              {/* 3. Rooftop Obstacles (Water Tanks, Solar Heater, Parapet, HVAC) */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+                <div className="text-xs font-extrabold text-slate-900">
+                  3. ما الموجود على السطح؟ (خزانات، سخان، سور...)
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {ROOF_OBSTACLE_OPTIONS.map((opt) => {
+                    const selected = obstacles.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => toggleObstacle(opt.id)}
+                        className={`text-right p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-amber-50 border-amber-500 text-slate-950'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="text-[11px] font-extrabold">{opt.labelAr}</div>
+                        <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                          {opt.hintAr}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="text-slate-500">زاوية الميل المثلى</div>
-              <div className="font-mono-num font-extrabold text-emerald-700 mt-0.5 tabular-nums">
-                {previewResolved.optimalTiltDeg}° جنوباً
-              </div>
-            </div>
-            <div>
-              <div className="text-slate-500">الإحداثيات</div>
-              <div dir="ltr" className="font-mono-num font-bold text-slate-800 mt-0.5 tabular-nums">
-                {formatNumber(pinPos.lat, 4)}, {formatNumber(pinPos.lng, 4)}
+
+              {/* 4. Surrounding Buildings & Shadow Assessment */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                    <Sun className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                    <span>4. المباني المجاورة وتقدير الظل</span>
+                  </div>
+                  <span
+                    className={`font-mono-num text-[11px] font-extrabold tabular-nums ${
+                      estimatedShadingLossPct >= 10
+                        ? 'text-rose-700'
+                        : estimatedShadingLossPct >= 4
+                          ? 'text-amber-800'
+                          : 'text-emerald-700'
+                    }`}
+                  >
+                    فاقد ظل: {estimatedShadingLossPct}%
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {SURROUNDING_BUILDING_OPTIONS.map((opt) => {
+                    const active = surroundingBuildings === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setSurroundingBuildings(opt.id);
+                          if (opt.id === 'none') {
+                            setShadingDirection('none');
+                          } else if (shadingDirection === 'none') {
+                            setShadingDirection('south');
+                          }
+                        }}
+                        className={`w-full text-right px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-amber-50 border-amber-500 text-slate-950'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="text-[11px] font-extrabold">{opt.labelAr}</div>
+                        <div className="text-[10px] text-slate-500">{opt.descAr}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {surroundingBuildings !== 'none' && (
+                  <label className="block space-y-1 pt-1">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      من أي جهة تقع المباني القريبة أو الظل؟
+                    </span>
+                    <select
+                      value={shadingDirection === 'none' ? 'south' : shadingDirection}
+                      onChange={(e) => setShadingDirection(e.target.value as ShadingDirectionId)}
+                      className="w-full px-2.5 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      {SHADING_DIRECTION_OPTIONS.map((dir) => (
+                        <option key={dir.id} value={dir.id}>
+                          {dir.labelAr}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                {estimatedShadingLossPct >= 10 && (
+                  <p className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                    يُنصح بدراسة موضع الألواح أو رفع الهيكل المعدني (أو استخدام Optimizers) لتقليل فاقد الظل من المباني المجاورة.
+                  </p>
+                )}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-slate-200 flex items-center justify-end gap-2.5 bg-slate-50">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 cursor-pointer"
-          >
-            إلغاء
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onConfirmLocation(previewResolved);
-              onClose();
-            }}
-            className="px-5 py-2 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl cursor-pointer"
-          >
-            اعتماد الموقع وتطبيق الإحداثيات
-          </button>
+        {/* Footer */}
+        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 bg-slate-50">
+          <div className="text-[11px] text-slate-600">
+            يُحتسب تأثير المساحة، الاتجاه، العوائق، ونسبة الظل تلقائياً في نتائج الحاسبة.
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const confirmedPolygon = hasUserDrawnPolygon
+                  ? activeZone?.path ?? []
+                  : [];
+                onConfirmLocation({
+                  resolved: previewResolved,
+                  siteAddressAr: siteAddressResolved,
+                  roofAreaM2:
+                    roofAreaM2 ??
+                    (detectedAreaAvailable ? Math.round(detectedAreaAvailable) : null),
+                  roofAzimuthDeg,
+                  buildingFloors,
+                  buildingHeightM,
+                  obstacles,
+                  surroundingBuildings,
+                  shadingDirection:
+                    surroundingBuildings === 'none' ? 'none' : shadingDirection,
+                  shadingLossPct: estimatedShadingLossPct,
+                  roofPolygon: confirmedPolygon,
+                  preferredMapType: mapType,
+                });
+                onClose();
+              }}
+              className="px-5 py-2 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl cursor-pointer"
+            >
+              اعتماد الموقع وتفاصيل السطح
+            </button>
+          </div>
         </div>
       </div>
     </div>
