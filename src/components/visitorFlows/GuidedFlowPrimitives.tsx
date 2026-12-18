@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Compass,
   Crosshair,
+  ExternalLink,
   Layers,
   Loader2,
   MapPin,
@@ -53,6 +54,7 @@ import {
   RoofAreaMeasureLayer,
   type RoofMapInteractionMode,
 } from '../RoofAreaMeasureLayer';
+import { InteractiveSatelliteFallbackMap } from '../InteractiveSatelliteFallbackMap';
 
 interface GuidedFlowHeaderProgressProps {
   sectorTitleAr: string;
@@ -540,7 +542,10 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
   const [searching, setSearching] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [mapLoadFailed, setMapLoadFailed] = useState(false);
+  const [mapLoadFailed, setMapLoadFailed] = useState<boolean>(() =>
+    Boolean((window as unknown as Record<string, unknown>).__gmpAuthFailed)
+  );
+  const [googleRetryKey, setGoogleRetryKey] = useState(0);
 
   // Roof geometry drawing & measurements
   const [draftPath, setDraftPath] = useState<LatLngPoint[]>([]);
@@ -581,7 +586,7 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
     setTilt45(false);
     setInteractionMode('pin');
     setStatusNote(null);
-    setMapLoadFailed(false);
+    setMapLoadFailed(Boolean((window as unknown as Record<string, unknown>).__gmpAuthFailed));
     setDraftPath([]);
     setBearingLine(null);
     setSiteSnapshot(null);
@@ -839,7 +844,7 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
     >
       <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-6xl overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base sm:text-lg font-extrabold text-slate-900">
               تحديد موقع المنزل ومعاينة السطح، العوائق، والظل
@@ -861,8 +866,8 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-            {/* Right / Main Column: Interactive Google Map */}
-            <div className="lg:col-span-7 space-y-3">
+            {/* Right / Main Column: Interactive Map (sticky on desktop so roof stays visible) */}
+            <div className="lg:col-span-7 lg:sticky lg:top-0 space-y-2.5">
               {/* Search & GPS Bar */}
               <div className="flex flex-col sm:flex-row gap-2">
                 <form onSubmit={handleSearchAddress} className="flex-1 flex gap-2">
@@ -1045,19 +1050,26 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
                 )}
               </div>
 
-              {/* Google Map Container */}
-              <div className="h-80 sm:h-[420px] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative">
+              {/* Interactive Satellite / Google Map Container */}
+              <div className="h-80 sm:h-[400px] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative">
                 {isResolving ? (
                   <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-600">
-                    جاري تحميل خرائط جوجل والأقمار الصناعية...
+                    جاري تحميل صور الأقمار الصناعية والخريطة...
                   </div>
                 ) : apiKey && !mapLoadFailed ? (
-                  <APIProvider apiKey={apiKey} onError={() => setMapLoadFailed(true)}>
+                  <APIProvider
+                    key={`visitor-gmp-${googleRetryKey}`}
+                    apiKey={apiKey}
+                    language="ar"
+                    region="JO"
+                    libraries={['places', 'marker', 'geometry']}
+                    onError={() => setMapLoadFailed(true)}
+                  >
                     <Map
                       defaultCenter={pinPos}
                       defaultZoom={18}
                       mapTypeId={mapType}
-                      mapId="shamsuna_visitor_pin_map"
+                      mapId="DEMO_MAP_ID"
                       gestureHandling="greedy"
                       mapTypeControl={false}
                       zoomControl={true}
@@ -1117,37 +1129,117 @@ export const SimplifiedGpsMapModal: React.FC<SimplifiedGpsMapModalProps> = ({
                     </Map>
                   </APIProvider>
                 ) : (
-                  <div className="h-full p-4 flex flex-col justify-center items-center text-center space-y-3">
-                    <MapPin className="w-8 h-8 text-amber-700" aria-hidden="true" />
-                    <p className="text-xs font-bold text-slate-700">
-                      الخريطة غير متاحة حالياً؛ اختر موقعاً تقريبياً من مراكز المحافظات وأكمل تفاصيل السطح والظل في اللوحة المجاورة:
-                    </p>
-                    <div className="flex flex-wrap justify-center gap-1.5 max-w-lg">
-                      {JORDAN_GOVERNORATES.map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          onClick={() => setPinPos({ lat: g.lat, lng: g.lng })}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                            previewResolved.governorateId === g.id
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-white text-slate-700 border-slate-200 hover:border-amber-500'
-                          }`}
-                        >
-                          {g.nameAr}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <InteractiveSatelliteFallbackMap
+                    pinPos={pinPos}
+                    panTarget={panTarget}
+                    panZoom={panZoom}
+                    panTrigger={panTrigger}
+                    mapType={mapType}
+                    mode={interactionMode}
+                    zones={roofZones}
+                    activeZoneId={activeZoneId}
+                    draftPath={draftPath}
+                    bearingLine={bearingLine}
+                    onPinChange={(pt) => setPinPos(pt)}
+                    onDraftPathChange={setDraftPath}
+                    onCompletePolygon={handleCompletePolygon}
+                    onSelectZone={setActiveZoneId}
+                    onMeasuredBearingChange={(bearing) => {
+                      setBearingLine(bearing);
+                      if (bearing) {
+                        setRoofAzimuthDeg(bearing.suggestedAzimuthDeg);
+                        setStatusNote(
+                          `طول الحافة ${formatNumber(bearing.lengthM, 1)} م · الاتجاه المقترح للألواح ${formatAzimuthDirectionAr(
+                            bearing.suggestedAzimuthDeg
+                          )}`
+                        );
+                      }
+                    }}
+                  />
                 )}
 
                 {analyzingSite && (
-                  <div className="absolute bottom-3 right-3 bg-white/95 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <div className="absolute bottom-3 right-3 z-[400] bg-white/95 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" aria-hidden="true" />
                     <span>جاري تحليل المبنى والبيانات الشمسية...</span>
                   </div>
                 )}
               </div>
+
+              {/* Compact Quick Governorate Bar + Google Maps External Satellite Link */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-slate-500 font-bold ml-1">انتقال سريع:</span>
+                  {JORDAN_GOVERNORATES.slice(0, 6).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        const pt = { lat: g.lat, lng: g.lng };
+                        setPinPos(pt);
+                        triggerPan(pt, 15);
+                      }}
+                      className={`px-2 py-0.5 rounded-md font-bold border cursor-pointer ${
+                        previewResolved.governorateId === g.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-amber-500'
+                      }`}
+                    >
+                      {g.nameAr}
+                    </button>
+                  ))}
+                  <select
+                    aria-label="المزيد من المحافظات"
+                    value={previewResolved.governorateId}
+                    onChange={(e) => {
+                      const g = JORDAN_GOVERNORATES.find((item) => item.id === e.target.value);
+                      if (g) {
+                        const pt = { lat: g.lat, lng: g.lng };
+                        setPinPos(pt);
+                        triggerPan(pt, 15);
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white border border-slate-200 text-slate-700 cursor-pointer"
+                  >
+                    {JORDAN_GOVERNORATES.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.nameAr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  {mapLoadFailed && apiKey && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        (window as unknown as Record<string, unknown>).__gmpAuthFailed = false;
+                        setMapLoadFailed(false);
+                        setGoogleRetryKey((k) => k + 1);
+                      }}
+                      className="text-slate-600 hover:text-slate-900 font-bold underline underline-offset-2 cursor-pointer"
+                    >
+                      إعادة تجربة طبقة Google
+                    </button>
+                  )}
+                  <a
+                    href={`https://www.google.com/maps/@${pinPos.lat},${pinPos.lng},19z/data=!3m1!1e3`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-extrabold text-sky-800 hover:text-sky-950"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>فتح في خرائط جوجل</span>
+                  </a>
+                </div>
+              </div>
+
+              {mapLoadFailed && (
+                <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                  تم تفعيل صور الأقمار الصناعية التفاعلية البديلة تلقائياً (Esri / OpenStreetMap) بسبب تقييد مفتاح Google Maps JS في هذا النطاق، وتعمل جميع أدوات التحديد والقياس ومسح السطح بالكامل.
+                </p>
+              )}
 
               {statusNote && (
                 <p className="text-xs font-semibold text-emerald-700">{statusNote}</p>
