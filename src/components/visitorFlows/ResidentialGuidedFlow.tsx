@@ -175,19 +175,23 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
     onSyncMainInput,
   ]);
 
+  const utilityInfo = JORDAN_UTILITIES[draft.utilityId];
+  const singlePhaseMaxAcKw = utilityInfo.technicalConstraints.singlePhaseMaxAcKw;
+  const meterUpgradeFeeJod =
+    feasibilityResult.threePhaseUpgradeCostJod > 0
+      ? feasibilityResult.threePhaseUpgradeCostJod
+      : utilityInfo.meteringRequirements.meterUpgradeFee1PTo3PJod;
+
+  // Authoritative Jordan utility rule: 1-phase meters support AC inverters up to 5.0 kW AC (JEPCO/IDECO/EDCO).
   const needsThreePhaseUpgrade =
     draft.phase === '1_phase' &&
-    (feasibilityResult.isThreePhaseSystem ||
-      feasibilityResult.inverterCapacityKw > 4.6 ||
-      feasibilityResult.monthlyKwh >= 550);
+    feasibilityResult.inverterCapacityKw > singlePhaseMaxAcKw;
 
   const annualPreSolarBillJod = Math.round(feasibilityResult.monthlyBillJod * 12);
   const annualRemainingGridBillJod = Math.max(
     0,
     Math.round(annualPreSolarBillJod - feasibilityResult.annualSavingsJod)
   );
-
-  const utilityInfo = JORDAN_UTILITIES[draft.utilityId];
 
   const handleGovernorateChange = (govId: string) => {
     const nextCtx = resolveGovernorateSolarContext(govId);
@@ -448,7 +452,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                 >
                   <div className="text-sm font-extrabold">أحادي الطور (1 فاز)</div>
                   <div className="text-xs text-slate-600 mt-1">
-                    العداد المنزلي التقليدي — يدعم حتى ~3.6 – 4.6 kW بدون ترقية
+                    العداد المنزلي التقليدي — يدعم عاكس حتى {singlePhaseMaxAcKw} kW AC بدون ترقية
                   </div>
                 </button>
 
@@ -672,18 +676,27 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
               </div>
             </div>
 
-            {needsThreePhaseUpgrade && (
+            {needsThreePhaseUpgrade ? (
               <div className="bg-amber-50 border border-amber-400 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
                 <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <div className="font-extrabold">
-                    تنبيه ذكي: استهلاكك يتطلب ترقية إلى 3 فاز بتكلفة تقديرية 320 د.أ
+                    تنبيه ذكي: استهلاكك يتطلب ترقية إلى 3 فاز بتكلفة تقديرية {meterUpgradeFeeJod} د.أ
                   </div>
                   <p className="text-xs text-amber-900 mt-0.5">
-                    السعة المقدرة لنظامك تتجاوز حد الربط أحادي الطور لدى {draft.utilityId}، وسيتم احتساب متطلب 3 فاز ضمن التقرير.
+                    العاكس المقترح ({feasibilityResult.inverterCapacityKw} kW) يتجاوز سقف الربط أحادي الطور لدى {draft.utilityId} ({singlePhaseMaxAcKw} kW AC)، وسيتم احتساب متطلب 3 فاز ضمن التقرير.
                   </p>
                 </div>
               </div>
+            ) : (
+              draft.phase === '1_phase' && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    النظام المقترح (عاكس {feasibilityResult.inverterCapacityKw} kW AC) متوافق تماماً مع عدادك الحالي 1 فاز لدى {draft.utilityId} (الحد الأقصى {singlePhaseMaxAcKw} kW AC) ولا يحتاج ترقية إلى 3 فاز.
+                  </span>
+                </div>
+              )
             )}
 
             <div className="flex items-center justify-between pt-4 border-t border-slate-200">
@@ -730,18 +743,27 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                 </button>
               </div>
 
-              {needsThreePhaseUpgrade && (
+              {needsThreePhaseUpgrade ? (
                 <div className="bg-amber-50 border border-amber-400 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
                   <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
                     <div className="font-extrabold">
-                      استهلاكك يتطلب ترقية إلى 3 فاز بتكلفة تقديرية 320 د.أ
+                      استهلاكك يتطلب ترقية إلى 3 فاز بتكلفة تقديرية {meterUpgradeFeeJod} د.أ
                     </div>
                     <p className="text-xs text-amber-900 mt-0.5">
-                      العاكس المقترح ({feasibilityResult.inverterCapacityKw} kW) يتجاوز سقف 1 فاز لدى {draft.utilityId}.
+                      العاكس المقترح ({feasibilityResult.inverterCapacityKw} kW) يتجاوز سقف 1 فاز لدى {draft.utilityId} ({singlePhaseMaxAcKw} kW AC).
                     </p>
                   </div>
                 </div>
+              ) : (
+                draft.phase === '1_phase' && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2.5 text-xs font-semibold text-emerald-900">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                    <span>
+                      متوافق مع اشتراك 1 فاز الحالي لدى {draft.utilityId} (عاكس {feasibilityResult.inverterCapacityKw} kW ≤ {singlePhaseMaxAcKw} kW AC) — بدون رسوم ترقية عداد.
+                    </span>
+                  </div>
+                )
               )}
 
               {/* Primary KPI Cards */}

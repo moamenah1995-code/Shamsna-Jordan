@@ -57,7 +57,7 @@ export function buildQuoteSpecsSnapshot(
   const contractualPhase =
     input?.contractualPhase ??
     result.contractualPhase ??
-    (result.systemSizeKwp > 4.6 ? '3_phase' : '1_phase');
+    (result.isThreePhaseSystem ? '3_phase' : '1_phase');
   const panelWattage = Number(input?.panelWattage ?? result.panelWattage ?? 610);
   const batteryCapacityKwh =
     systemArchitecture === 'on_grid'
