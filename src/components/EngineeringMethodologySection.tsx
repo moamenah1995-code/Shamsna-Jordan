@@ -103,52 +103,60 @@ export const EngineeringMethodologySection: React.FC<EngineeringMethodologySecti
           </ul>
         </div>
 
-        {/* 2. Annual Yield Equation & PR */}
+        {/* 2. Annual Yield Summary (Plain Arabic) + Collapsible Technical Equations */}
         <div className="space-y-3">
           <h3 className="font-display text-lg sm:text-xl font-bold text-emerald-900 flex items-center gap-2">
             <Calculator className="w-5 h-5 text-emerald-700 shrink-0" aria-hidden="true" />
-            <span>ثانياً: معادلة حساب الإنتاج السنوي ومعامل الأداء (PR)</span>
+            <span>ثانياً: كيف نحسب الإنتاج السنوي وكفاءة النظام الفعلية؟</span>
           </h3>
           <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed">
-            تستخدم المنصة المعادلة الفيزيائية القياسية لحساب الطاقة المنتجة سنوياً:
+            نحسب الطاقة المتوقعة بضرب <strong>قدرة الألواح</strong> في <strong>الإشعاع الشمسي الساقط على سطحك</strong> ثم خصم <strong>الفواقد الواقعية</strong> (حرارة الصيف، الغبار، الكوابل، وكفاءة العاكس). في المناخ الأردني تتراوح{' '}
+            <strong>كفاءة النظام الفعلية بعد خصم الفواقد بين 76% و82%</strong> (بمتوسط ~79% في عمّان و~76% في العقبة الحارة).
           </p>
-          <div
-            role="math"
-            aria-label="معادلة الإنتاج السنوي: الطاقة السنوية تساوي القدرة المركبة ضرب الإشعاع على مستوى الألواح ضرب معامل الأداء الصافي"
-            className="formula-box bg-white border border-slate-300 rounded-xl px-5 py-4 text-center"
-          >
-            <code className="font-mono-num text-base sm:text-lg font-bold text-slate-950" dir="ltr">
-              E_annual = P_peak × H_POA × PR_pure
-            </code>
-          </div>
-          <ul className="space-y-1.5 text-sm sm:text-[15px] text-slate-700 pr-5 list-disc marker:text-emerald-600">
-            <li>
-              <strong className="font-mono-num text-slate-900" dir="ltr">E_annual:</strong> الطاقة السنوية المنتجة (كيلوواط/ساعة).
-            </li>
-            <li>
-              <strong className="font-mono-num text-slate-900" dir="ltr">P_peak:</strong> السعة الإجمالية للألواح (كيلوواط ذروة - kWp).
-            </li>
-            <li>
-              <strong className="font-mono-num text-slate-900" dir="ltr">H_POA:</strong> الإشعاع الساقط على مستوى الألواح (كيلوواط/ساعة/م²/سنة)، ويُحسب ديناميكياً بناءً على زاوية الميل والاتجاه (Azimuth).
-            </li>
-            <li>
-              <strong className="font-mono-num text-slate-900" dir="ltr">PR_pure:</strong> معامل الأداء الصافي، ويُحسب بطرح الفواقد السبعة الرئيسية وفق معيار <strong className="text-slate-900">IEC 61724</strong>:
-            </li>
-          </ul>
-          <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs sm:text-sm text-slate-700 list-decimal list-inside">
-            {SEVEN_IEC_LOSSES.map((loss) => (
-              <li
-                key={loss.label}
-                className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 leading-relaxed"
+
+          <details className="group bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <summary className="px-4 py-3 cursor-pointer list-none flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-50/60 transition-colors">
+              <span>عرض التفاصيل والمعادلات الهندسية للمختصين</span>
+              <span className="text-slate-400 text-xs group-open:hidden">عرض ←</span>
+              <span className="text-slate-400 text-xs hidden group-open:inline">إخفاء</span>
+            </summary>
+            <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-3">
+              <div
+                role="math"
+                aria-label="معادلة الإنتاج السنوي: الطاقة السنوية تساوي القدرة المركبة ضرب الإشعاع على مستوى الألواح ضرب معامل الأداء الصافي"
+                className="formula-box bg-slate-50 border border-slate-200 rounded-xl px-5 py-4 text-center"
               >
-                <strong className="text-slate-900">{loss.label}:</strong>{' '}
-                <span className="font-mono-num text-emerald-900 font-semibold">{loss.value}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-sm text-slate-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 leading-relaxed">
-            <strong>القيمة المعتمدة لـ PR في حساباتنا: 0.76 – 0.82</strong> (بمتوسط ~0.79 في عمّان و~0.76 في العقبة الحارة)، وهي قيم واقعية للمناخ الأردني بعد خصم جميع الفواقد الحرارية والغبارية والكهربائية.
-          </p>
+                <code className="font-mono-num text-base sm:text-lg font-bold text-slate-950" dir="ltr">
+                  E_annual = P_peak × H_POA × PR_pure
+                </code>
+              </div>
+              <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700 pr-5 list-disc marker:text-emerald-600">
+                <li>
+                  <strong className="font-mono-num text-slate-900" dir="ltr">E_annual:</strong> الطاقة السنوية المنتجة (كيلوواط/ساعة).
+                </li>
+                <li>
+                  <strong className="font-mono-num text-slate-900" dir="ltr">P_peak:</strong> السعة الإجمالية للألواح (كيلوواط ذروة - kWp).
+                </li>
+                <li>
+                  <strong className="font-mono-num text-slate-900" dir="ltr">H_POA:</strong> الإشعاع الساقط على مستوى الألواح (كيلوواط/ساعة/م²/سنة)، ويُحسب ديناميكياً بناءً على زاوية الميل والاتجاه (Azimuth).
+                </li>
+                <li>
+                  <strong className="font-mono-num text-slate-900" dir="ltr">PR_pure:</strong> معامل الأداء الصافي بعد طرح الفواقد السبعة وفق معيار <strong className="text-slate-900">IEC 61724</strong>:
+                </li>
+              </ul>
+              <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs sm:text-sm text-slate-700 list-decimal list-inside">
+                {SEVEN_IEC_LOSSES.map((loss) => (
+                  <li
+                    key={loss.label}
+                    className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 leading-relaxed"
+                  >
+                    <strong className="text-slate-900">{loss.label}:</strong>{' '}
+                    <span className="font-mono-num text-emerald-900 font-semibold">{loss.value}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </details>
         </div>
 
         {/* 3. Jordan Distribution Utilities */}
@@ -169,8 +177,9 @@ export const EngineeringMethodologySection: React.FC<EngineeringMethodologySecti
             </li>
             <li>
               <strong className="text-slate-900">عداد 3 فاز:</strong> إلزامي للأنظمة التي تتجاوز{' '}
-              <span className="font-mono-num font-semibold">5.0 kW AC</span>، ويتطلب ترقية الاشتراك (مخصص تقريبي{' '}
-              <span className="font-mono-num font-semibold">320</span> دينار أردني لدى JEPCO).
+              <span className="font-mono-num font-semibold">5.0 kW AC</span>. تبدأ رسوم ترقية العداد والمعاملات الرسمية من{' '}
+              <span className="font-mono-num font-semibold">320</span> د.أ وقد تصل إلى{' '}
+              <span className="font-mono-num font-semibold">550</span> د.أ شاملة الدراسة والعداد ثنائي الاتجاه وأعمال التمديد حسب حالة الشبكة ومتطلبات شركة التوزيع.
             </li>
             <li>
               <strong className="text-slate-900">نسبة التحميل (DC/AC Ratio):</strong> تتراوح عادةً بين{' '}
@@ -181,6 +190,12 @@ export const EngineeringMethodologySection: React.FC<EngineeringMethodologySecti
               <strong className="text-slate-900">نظام صافي الفوترة (Net Billing):</strong> تُسوّى الطاقة الفائضة المصدّرة وفق تعرفة التصدير المعتمدة من EMRC ({' '}
               <span className="font-mono-num font-semibold">45</span> فلس/ك.و.س للقطاع المنزلي و
               <span className="font-mono-num font-semibold">55</span> فلس/ك.و.س للقطاع التجاري والصناعي)، ولا تُرحّل كرصيد نقدي قابل للسحب.
+            </li>
+            <li>
+              <strong className="text-slate-900">المشاريع التجارية والصناعية (&gt; 30 kW):</strong> يُشترط فحص معامل القدرة (<span className="font-mono-num">Power Factor</span>) وتركيب بنوك المكثفات (<span className="font-mono-num">PFC</span>) عند الحاجة لتجنب غرامات شركات التوزيع (JEPCO/EDCO/IDECO) على الطاقة غير الفعالة (<span className="font-mono-num">kVARh</span>)، والتحقق من حماية الشبكة الداخلية.
+            </li>
+            <li>
+              <strong className="text-slate-900">الأنظمة الهجينة (Hybrid):</strong> يخضع تصدير الطاقة من الأنظمة الهجينة لموافقات فنية إضافية من شركات التوزيع لضمان عدم ضخ الطاقة المخزنة في الشبكة أثناء انقطاعها (<span className="font-mono-num">Anti-Islanding</span>) وفق تعليمات الربط الحديثة.
             </li>
           </ul>
         </div>
@@ -248,7 +263,7 @@ export const EngineeringMethodologySection: React.FC<EngineeringMethodologySecti
               <span>تنويه هام:</span>
             </div>
             <p>
-              جميع الأرقام والنتائج الصادرة عن حاسبات «شمسنا الأردن» هي <strong>تقديرات جدوى أولية</strong> لأغراض التخطيط والمقارنة فقط، ولا تُشكّل تصميماً تنفيذياً نهائياً (Final Design)، ولا عرض سعر تعاقدياً أو التزاماً مالياً، ولا بديلاً عن الدراسة الميدانية المعتمدة.
+              <strong>هذا التقرير والحسابات الصادرة هي دراسة جدوى أولية (Pre-Feasibility Study) ولا تغني عن الكشف الميداني المعتمد من مهندس مسجل في نقابة المهندسين الأردنيين، ولا تعتبر عرضاً مالياً ملزماً.</strong> يتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي.
             </p>
           </div>
 

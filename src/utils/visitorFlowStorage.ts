@@ -22,7 +22,25 @@ export type CommercialActivityId =
   | 'hotel'
   | 'mall_retail'
   | 'school_university'
-  | 'offices';
+  | 'offices'
+  | 'restaurant_cafe'
+  | 'gym_fitness'
+  | 'supermarket'
+  | 'other';
+
+export type IndustrialActivityId =
+  | 'food_processing'
+  | 'plastic_rubber'
+  | 'metal_fabrication'
+  | 'chemical_plant'
+  | 'pharmaceutical'
+  | 'textile_garment'
+  | 'small_workshop'
+  | 'water_pumping'
+  | 'cement_materials'
+  | 'paper_packaging'
+  | 'industrial_zone'
+  | 'other';
 
 export type CommercialTariffTierId =
   | 'commercial_standard'
@@ -35,6 +53,62 @@ export type IndustrialSpaceTypeId =
   | 'open_land';
 
 export type IndustrialShiftCurveId = 'shifts_24h' | 'daytime_only';
+
+export type EnterpriseViewMode = 'visitor' | 'engineer';
+
+export type EnterpriseShiftPatternId =
+  | 'single_day'
+  | 'two_shifts'
+  | 'continuous_24_7'
+  | 'seasonal'
+  | 'intermittent';
+
+export type EnterpriseRoofTypeId =
+  | 'sandwich_panel'
+  | 'flat_concrete'
+  | 'tile_roof'
+  | 'metal_sheet'
+  | 'parking_canopy'
+  | 'open_land';
+
+export type EnterpriseAzimuthPresetId =
+  | 'south'
+  | 'south_east_west'
+  | 'east_west'
+  | 'north';
+
+export type EnterpriseShadingLevelId = 'none' | 'partial' | 'heavy';
+
+export type EnterpriseBandLevelId = 'low' | 'medium' | 'high';
+
+export type CommercialMeterTypeId = '1_phase' | '3_phase_lv' | '3_phase_50plus';
+
+export type IndustrialMeterTypeId = '3_phase_lv_400v' | '3_phase_mv_11_33kv';
+
+export type ExistingCapBankId = 'auto' | 'manual' | 'none';
+
+export type EnterpriseFinancingPrefId = 'capex' | 'ppa' | 'bank' | 'leasing' | 'compare';
+
+export type EnterpriseSystemPrefId = 'on_grid' | 'hybrid' | 'off_grid' | 'compare';
+
+export type EnterpriseQualityTierId = 'standard' | 'premium_eu' | 'economy';
+
+export type CoolingShareBandId = 'lt_30' | 'b_30_60' | 'gt_60';
+
+export type RoofOwnershipId = 'owned' | 'shared';
+
+export type BuildingOwnershipId = 'owned' | 'leased';
+
+export type CommercialMountingPrefId = 'rooftop' | 'carport' | 'bipv_facade';
+
+export interface HourlyCsvSummary {
+  fileName: string;
+  rowCount: number;
+  estimatedMonthlyKwh: number;
+  peakKw: number;
+  daytimeSharePct: number | null;
+  importedAtIso: string;
+}
 
 export const ROOF_OBSTACLE_OPTIONS: Array<{
   id: RoofObstacleId;
@@ -173,30 +247,84 @@ export interface ResidentialFlowDraft {
 
 export interface CommercialFlowDraft {
   step: 1 | 2 | 3;
+  viewMode?: EnterpriseViewMode;
+  facilityName?: string;
   activityType: CommercialActivityId;
+  customActivityAr?: string;
   governorateId: string;
   commercialZoneAr: string;
   availableRoofAreaM2: number;
+  roofType?: EnterpriseRoofTypeId;
+  azimuthPreset?: EnterpriseAzimuthPresetId;
+  shadingLevel?: EnterpriseShadingLevelId;
   inputMode: 'bill' | 'kwh';
   monthlyBillJod: number;
   monthlyKwh: number;
+  shiftPattern?: EnterpriseShiftPatternId;
+  daytimeConsumptionBand?: EnterpriseBandLevelId;
   hasCentralDaytimeCooling: boolean;
   commercialTariffTier: CommercialTariffTierId;
+  meterType?: CommercialMeterTypeId;
+  hasMultiBranchWheeling?: boolean;
+  transformerKva?: number;
+  powerFactor?: number;
+  hasVfdOrInductionLoads?: boolean;
+  budgetJod?: number | null;
+  financingPref?: EnterpriseFinancingPrefId;
+  discountRatePct?: number;
+  hourlyCsvSummary?: HourlyCsvSummary | null;
+  buildingAreaM2?: number;
+  coolingShareBand?: CoolingShareBandId;
+  roofOwnership?: RoofOwnershipId;
+  hasGlassFacade?: boolean;
+  buildingOwnership?: BuildingOwnershipId;
+  remainingLeaseYears?: number;
+  commercialMountingPref?: CommercialMountingPrefId;
   updatedAt?: string;
 }
 
 export interface IndustrialFlowDraft {
   step: 1 | 2 | 3;
+  viewMode?: EnterpriseViewMode;
+  facilityName?: string;
+  industryType?: IndustrialActivityId;
+  customIndustryAr?: string;
   governorateId: string;
   industrialZoneAr: string;
   spaceType: IndustrialSpaceTypeId;
+  roofType?: EnterpriseRoofTypeId;
+  azimuthPreset?: EnterpriseAzimuthPresetId;
+  shadingLevel?: EnterpriseShadingLevelId;
+  availableRoofAreaM2?: number;
   hasWheeling: boolean;
+  hasMultiBranchWheeling?: boolean;
+  meterType?: IndustrialMeterTypeId;
   peakDemandKw: number;
   demandChargeJodPerKwMonth: number;
   monthlyKwh: number;
   shiftCurve: IndustrialShiftCurveId;
+  shiftPattern?: EnterpriseShiftPatternId;
+  inductiveLoadBand?: EnterpriseBandLevelId;
   hasBackupDiesel: boolean;
   dieselHoursPerMonth: number;
+  transformerKva?: number;
+  transformerCount?: number;
+  powerFactor?: number;
+  existingCapBank?: ExistingCapBankId;
+  hasVfdOrInductionLoads?: boolean;
+  coverageTargetPct?: 50 | 75 | 100 | 115;
+  systemPref?: EnterpriseSystemPrefId;
+  qualityTier?: EnterpriseQualityTierId;
+  budgetJod?: number | null;
+  financingPref?: EnterpriseFinancingPrefId;
+  discountRatePct?: number;
+  hourlyCsvSummary?: HourlyCsvSummary | null;
+  minDaytimeLoadKw?: number;
+  minNighttimeBaseLoadKw?: number;
+  gridThdPct?: number;
+  isHarshDustyEnv?: boolean;
+  hasLithiumBatteries?: boolean;
+  hasSoilBearingTestPlanned?: boolean;
   updatedAt?: string;
 }
 
@@ -226,38 +354,91 @@ export const COMMERCIAL_ACTIVITIES: Array<{
   id: CommercialActivityId;
   labelAr: string;
   defaultDaytimePct: number;
+  peakWindowAr: string;
   carbonBadgeNoteAr: string;
 }> = [
   {
-    id: 'clinic_hospital',
-    labelAr: 'مستشفى / عيادة طبية',
-    defaultDaytimePct: 68,
-    carbonBadgeNoteAr: 'الأحمال الطبية الحرجة تستفيد من الهجين وتخفيض الفاتورة النهارية',
+    id: 'mall_retail',
+    labelAr: 'محل تجاري / مراكز تسوق (Retail)',
+    defaultDaytimePct: 72,
+    peakWindowAr: '10 صباحاً – 10 مساءً',
+    carbonBadgeNoteAr: 'توافق ممتاز مع ساعات الإنتاج الشمسي وخفض تكلفة التكييف والإضاءة',
+  },
+  {
+    id: 'offices',
+    labelAr: 'مكتب / مجمع شركات وبنوك (Offices)',
+    defaultDaytimePct: 78,
+    peakWindowAr: '8 صباحاً – 5 مساءً',
+    carbonBadgeNoteAr: 'أعلى تطابق مباشر نهاراً يحقق أسرع فترة استرداد ممكنة',
+  },
+  {
+    id: 'restaurant_cafe',
+    labelAr: 'مطعم / مقهى (Restaurant/Café)',
+    defaultDaytimePct: 48,
+    peakWindowAr: 'ذروة مزدوجة: 12–3 ظهراً و 7–11 مساءً',
+    carbonBadgeNoteAr: 'ذروة مزدوجة تتطلب تحليلاً دقيقاً لملف الاستهلاك والتبريد',
   },
   {
     id: 'hotel',
-    labelAr: 'فندق / منتجع سياحي',
+    labelAr: 'فندق / شقق مفروشة (Hotel)',
     defaultDaytimePct: 58,
+    peakWindowAr: 'تشغيل مستمر مع ذروة تكييف نهارية ومسائية',
     carbonBadgeNoteAr: 'خفض البصمة الكربونية يعزز تصنيف الفنادق البيئي (Green Key)',
   },
   {
-    id: 'mall_retail',
-    labelAr: 'مول تجاري / أسواق ومراكز تسوق',
-    defaultDaytimePct: 72,
-    carbonBadgeNoteAr: 'ذروة التسوق والتكييف والإضاءة تتطابق مع ساعات الإشعاع الشمسي',
+    id: 'clinic_hospital',
+    labelAr: 'مستشفى / عيادة طبية (Hospital/Clinic)',
+    defaultDaytimePct: 68,
+    peakWindowAr: 'أحمال طبية مستمرة وحرجة على مدار الساعة',
+    carbonBadgeNoteAr: 'الأحمال الطبية الحرجة تستفيد من النظام الهجين وتخفيض الفاتورة النهارية',
   },
   {
     id: 'school_university',
     labelAr: 'مدرسة / جامعة / مركز تدريبي',
     defaultDaytimePct: 82,
-    carbonBadgeNoteAr: 'أعلى تطابق نهاري (8 ص – 3 م) يحقق أسرع فترة استرداد ممكنة',
+    peakWindowAr: '8 صباحاً – 3 مساءً',
+    carbonBadgeNoteAr: 'تطابق نهاري مثالي يقلص فترة الاسترداد إلى 3–4 سنوات غالباً',
   },
   {
-    id: 'offices',
-    labelAr: 'مجمع مكاتب / شركات وبنوك',
-    defaultDaytimePct: 76,
-    carbonBadgeNoteAr: 'عمل المكيفات والحواسيب نهاراً يرفع التوفير المباشر إلى 100% من التعرفة',
+    id: 'gym_fitness',
+    labelAr: 'صالة رياضية / مركز لياقة (Gym)',
+    defaultDaytimePct: 52,
+    peakWindowAr: 'صباحاً ومغرباً مع تكييف وتسخين مياه',
+    carbonBadgeNoteAr: 'خفض تكاليف التكييف وتسخين المياه والإضاءة على مدار العام',
   },
+  {
+    id: 'supermarket',
+    labelAr: 'سوبرماركت / أسواق تموين وتبريد',
+    defaultDaytimePct: 66,
+    peakWindowAr: 'أحمال تبريد متواصلة 24/7',
+    carbonBadgeNoteAr: 'أحمال الثلاجات والمبردات الثابتة تضمن استهلاكاً ذاتياً مرتفعاً',
+  },
+  {
+    id: 'other',
+    labelAr: 'نشاط تجاري آخر (تحديد مخصص)',
+    defaultDaytimePct: 60,
+    peakWindowAr: 'حسب ساعات دوام المنشأة',
+    carbonBadgeNoteAr: 'يتم ضبط معامل الاستهلاك الذاتي بناءً على نمط الورديات المختار',
+  },
+];
+
+export const INDUSTRIAL_ACTIVITIES: Array<{
+  id: IndustrialActivityId;
+  labelAr: string;
+  defaultInductiveBand: EnterpriseBandLevelId;
+}> = [
+  { id: 'food_processing', labelAr: 'مصنع مواد غذائية (Food Processing)', defaultInductiveBand: 'medium' },
+  { id: 'plastic_rubber', labelAr: 'مصنع بلاستيك ومطاط (Plastic & Rubber)', defaultInductiveBand: 'high' },
+  { id: 'metal_fabrication', labelAr: 'مصنع معادن وحديد (Metal Fabrication)', defaultInductiveBand: 'high' },
+  { id: 'chemical_plant', labelAr: 'مصنع كيماويات وأسمدة (Chemical Plant)', defaultInductiveBand: 'high' },
+  { id: 'pharmaceutical', labelAr: 'مصنع أدوية ومستحضرات (Pharmaceutical)', defaultInductiveBand: 'medium' },
+  { id: 'textile_garment', labelAr: 'مصنع نسيج وملابس (Textile & Garment)', defaultInductiveBand: 'medium' },
+  { id: 'small_workshop', labelAr: 'ورشة صناعية صغيرة (Small Workshop)', defaultInductiveBand: 'medium' },
+  { id: 'water_pumping', labelAr: 'محطة ضخ مياه (Water Pumping Station)', defaultInductiveBand: 'high' },
+  { id: 'cement_materials', labelAr: 'مصنع أسمنت ومواد بناء', defaultInductiveBand: 'high' },
+  { id: 'paper_packaging', labelAr: 'مصنع ورق وتعبئة (Paper & Packaging)', defaultInductiveBand: 'medium' },
+  { id: 'industrial_zone', labelAr: 'منطقة صناعية / مجمّع لوجستي', defaultInductiveBand: 'medium' },
+  { id: 'other', labelAr: 'نشاط صناعي آخر (تحديد مخصص)', defaultInductiveBand: 'medium' },
 ];
 
 export const COMMERCIAL_TARIFF_TIERS: Array<{
@@ -382,29 +563,83 @@ export const DEFAULT_RESIDENTIAL_DRAFT: ResidentialFlowDraft = {
 
 export const DEFAULT_COMMERCIAL_DRAFT: CommercialFlowDraft = {
   step: 1,
+  viewMode: 'visitor',
+  facilityName: '',
   activityType: 'clinic_hospital',
+  customActivityAr: '',
   governorateId: 'amman',
   commercialZoneAr: 'أمانة عمّان الكبرى',
   availableRoofAreaM2: 180,
+  roofType: 'flat_concrete',
+  azimuthPreset: 'south',
+  shadingLevel: 'none',
   inputMode: 'bill',
   monthlyBillJod: 650,
   monthlyKwh: 4200,
+  shiftPattern: 'single_day',
+  daytimeConsumptionBand: 'high',
   hasCentralDaytimeCooling: true,
   commercialTariffTier: 'commercial_large',
+  meterType: '3_phase_lv',
+  hasMultiBranchWheeling: false,
+  transformerKva: 100,
+  powerFactor: 0.93,
+  hasVfdOrInductionLoads: false,
+  budgetJod: null,
+  financingPref: 'compare',
+  discountRatePct: 9,
+  hourlyCsvSummary: null,
+  buildingAreaM2: 260,
+  coolingShareBand: 'b_30_60',
+  roofOwnership: 'owned',
+  hasGlassFacade: false,
+  buildingOwnership: 'owned',
+  remainingLeaseYears: 5,
+  commercialMountingPref: 'rooftop',
 };
 
 export const DEFAULT_INDUSTRIAL_DRAFT: IndustrialFlowDraft = {
   step: 1,
+  viewMode: 'visitor',
+  facilityName: '',
+  industryType: 'food_processing',
+  customIndustryAr: '',
   governorateId: 'amman',
   industrialZoneAr: 'مدينة الملك عبدالله الثاني الصناعية (سحاب)',
   spaceType: 'factory_roof',
+  roofType: 'sandwich_panel',
+  azimuthPreset: 'south',
+  shadingLevel: 'none',
+  availableRoofAreaM2: 1800,
   hasWheeling: false,
+  hasMultiBranchWheeling: false,
+  meterType: '3_phase_lv_400v',
   peakDemandKw: 180,
   demandChargeJodPerKwMonth: 4.8,
   monthlyKwh: 42000,
   shiftCurve: 'daytime_only',
+  shiftPattern: 'single_day',
+  inductiveLoadBand: 'medium',
   hasBackupDiesel: true,
   dieselHoursPerMonth: 28,
+  transformerKva: 400,
+  transformerCount: 1,
+  powerFactor: 0.89,
+  existingCapBank: 'manual',
+  hasVfdOrInductionLoads: true,
+  coverageTargetPct: 100,
+  systemPref: 'compare',
+  qualityTier: 'standard',
+  budgetJod: null,
+  financingPref: 'compare',
+  discountRatePct: 10,
+  hourlyCsvSummary: null,
+  minDaytimeLoadKw: 95,
+  minNighttimeBaseLoadKw: 35,
+  gridThdPct: 4.5,
+  isHarshDustyEnv: true,
+  hasLithiumBatteries: false,
+  hasSoilBearingTestPlanned: true,
 };
 
 const STORAGE_KEY = 'shams_visitor_guided_flows_v1';

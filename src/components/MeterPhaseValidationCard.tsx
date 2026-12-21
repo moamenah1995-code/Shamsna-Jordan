@@ -162,8 +162,8 @@ export const MeterPhaseValidationCard: React.FC<MeterPhaseValidationCardProps> =
                   {validation.estimatedCost} دينار أردني
                 </span>
               </div>
-              <small className="block text-[11px] text-slate-600">
-                (تشمل رسوم ترقية العداد إلى 3 فاز: {validation.upgradeFeeJod} د.أ + رسوم العداد ثنائي الاتجاه والمعاملات: {validation.meterFeeJod} د.أ — وقد تختلف فعلياً حسب حالة العداد والموقع)
+              <small className="block text-[11px] text-slate-600 leading-relaxed">
+                تبدأ رسوم ترقية العداد والمعاملات الرسمية من <strong>{validation.upgradeFeeJod} د.أ</strong> (مع رسوم العداد ثنائي الاتجاه والمعاملات: {validation.meterFeeJod} د.أ)، وقد تصل التكلفة الإجمالية إلى <strong>450 – 550 د.أ</strong> (أو 600 د.أ في بعض المواقع) شاملة دراسة الجدوى وأعمال التمديد من قِبل المقاول وحسب حالة الشبكة ومتطلبات شركة التوزيع.
               </small>
             </div>
           )}

@@ -1469,11 +1469,11 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     <span>بطاريات LiFePO4: {result.marketPriceIndex.batteryBenchmarkJodPerKwh} د.أ/kWh</span>
                   </div>
 
-                  {priceFetchError && (
-                    <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                      {priceFetchError}
-                    </div>
-                  )}
+                  <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                    {priceFetchError
+                      ? 'يتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي.'
+                      : 'يتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي.'}
+                  </div>
 
                   {showPriceBreakdown && (
                     <div className="pt-2.5 border-t border-slate-200 space-y-3">

@@ -57,21 +57,19 @@ async function fetchAndUpdatePrices(forceFresh: boolean): Promise<void> {
         signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) {
-        throw new Error('تعذر جلب الأسعار من الخادم');
+        throw new Error('prices_api_unavailable');
       }
       const parsed = (await response.json()) as PriceData;
       if (!parsed || typeof parsed !== 'object' || !parsed.prices_jod) {
-        throw new Error('صيغة بيانات الأسعار غير مكتملة');
+        throw new Error('prices_payload_invalid');
       }
       store.lastError = null;
       store.fetchedOnce = true;
       applyPriceDataToMarketIndex(parsed, 'live_api');
-    } catch (err) {
+    } catch {
+      // Silently stay on local reference prices without surfacing a technical error banner to visitors.
+      store.lastError = null;
       store.fetchedOnce = true;
-      store.lastError =
-        err instanceof Error
-          ? `${err.message} — تم استخدام الأسعار المرجعية الافتراضية.`
-          : 'تعذر تحديث الأسعار — تم استخدام الأسعار المرجعية الافتراضية.';
       applyPriceDataToMarketIndex(store.data, store.source);
     } finally {
       inflightPromise = null;

@@ -53,7 +53,7 @@ const UTILITY_DIFFERENCES = [
     connectionFeesAr: '~50–100 د.أ رسوم طلب/دراسة (+ عداد ثنائي الاتجاه عند التركيب)',
     studyDurationAr: '15–20 يوم عمل (4–6 أسابيع حتى الربط)',
     smartMeterAr: 'مطلوب (عداد ذكي ثنائي الاتجاه)',
-    extraNotesAr: 'براءة ذمة + ترقية 3 فاز (~320 د.أ) إذا تجاوز 5 kW',
+    extraNotesAr: 'براءة ذمة + ترقية 3 فاز (تبدأ من 320 د.أ وقد تصل إلى 550 د.أ) إذا تجاوز 5 kW',
   },
   {
     id: 'IDECO' as UtilityCompanyId,

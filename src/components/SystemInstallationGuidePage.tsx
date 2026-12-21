@@ -1206,7 +1206,7 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                       <div className="mt-2 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-950">
                         <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <span>
-                          حجم النظام ({result.systemSizeKwp} kWp) يتجاوز حد 1 فاز لدى {result.utility.shortName}؛ يتطلب معاملة ترقية العداد إلى 3 فاز (+320 د.أ تقريباً).
+                          حجم النظام ({result.systemSizeKwp} kWp) يتجاوز حد 1 فاز لدى {result.utility.shortName}؛ يتطلب معاملة ترقية العداد إلى 3 فاز (تبدأ الرسوم الرسمية من 320 د.أ وقد تصل التكلفة الإجمالية إلى 550 د.أ حسب حالة الشبكة ومتطلبات شركة التوزيع).
                         </span>
                       </div>
                     )}

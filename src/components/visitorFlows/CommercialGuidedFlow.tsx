@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   Compass,
   FileText,
   Leaf,
+  Printer,
   TrendingUp,
 } from 'lucide-react';
 import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
@@ -18,6 +19,19 @@ import {
   formatNumber,
 } from '../../utils/calculatorEngine';
 import {
+  analyzeCommercialDeepDive,
+  analyzeEmrcCompliance,
+  analyzePowerQuality,
+  analyzeRoofAndWind,
+  analyzeTransformerLimit,
+  computeEnterpriseSensitivity,
+  evaluateScf,
+  getRoofTypeMeta,
+  getShiftPatternMeta,
+  resolveAzimuthDeg,
+  resolveShadingLossPct,
+} from '../../utils/enterpriseSolarAnalysis';
+import {
   COMMERCIAL_ACTIVITIES,
   COMMERCIAL_TARIFF_TIERS,
   DEFAULT_COMMERCIAL_DRAFT,
@@ -25,10 +39,34 @@ import {
   loadAllVisitorDrafts,
   resolveGovernorateSolarContext,
   saveVisitorDraft,
+  type BuildingOwnershipId,
   type CommercialActivityId,
   type CommercialFlowDraft,
+  type CommercialMeterTypeId,
   type CommercialTariffTierId,
+  type CoolingShareBandId,
+  type EnterpriseBandLevelId,
+  type EnterpriseFinancingPrefId,
+  type RoofOwnershipId,
 } from '../../utils/visitorFlowStorage';
+import {
+  EnterpriseAzimuthAndShadingBar,
+  EnterpriseEngineeringInputsBar,
+  EnterpriseEngineeringReferenceAccordion,
+  EnterpriseRoofTypeSelector,
+  EnterpriseSensitivityPanel,
+  EnterpriseShiftPatternSelector,
+  EnterpriseTechnicalAuditCard,
+  EnterpriseViewModeToggle,
+  HourlyCsvUploadBox,
+} from './EnterpriseAssessmentPanels';
+import {
+  CommercialDecisionReportModal,
+  EnterpriseMarketCredibilityStrip,
+  EnterpriseOperationalSimulator,
+} from './EnterpriseDecisionModules';
+import { EnterprisePrecisionAuditPanel } from './EnterprisePrecisionAuditPanel';
+import { EnterpriseRiskAndOmModule } from './EnterpriseRiskAndOmModule';
 import {
   BillOcrUploadBox,
   GuidedFlowHeaderProgress,
@@ -45,9 +83,28 @@ interface CommercialGuidedFlowProps {
 }
 
 const STEP_LABELS = [
-  'بيانات المنشأة التجارية',
-  'ملف الاستهلاك والتبريد النهاري',
-  'الجدوى والتمويل والبصمة الكربونية',
+  'بيانات المنشأة التجارية والسطح',
+  'ملف الاستهلاك والورديات والعداد',
+  'الجدوى والتمويل والتدقيق الهندسي',
+];
+
+const MONTHS_AR = [
+  'كانون2',
+  'شباط',
+  'آذار',
+  'نيسان',
+  'أيار',
+  'حزيران',
+  'تموز',
+  'آب',
+  'أيلول',
+  'تشرين1',
+  'تشرين2',
+  'كانون1',
+];
+
+const JORDAN_SEASONAL_WEIGHTS = [
+  0.052, 0.059, 0.079, 0.091, 0.106, 0.114, 0.116, 0.110, 0.094, 0.075, 0.056, 0.048,
 ];
 
 export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
@@ -59,10 +116,32 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
   onOpenEngineerWithSpecs,
 }) => {
   const { versionTick: priceVersionTick } = usePrices();
-  const [draft, setDraft] = React.useState<CommercialFlowDraft>(() => {
+  const [draft, setDraft] = useState<CommercialFlowDraft>(() => {
     const saved = loadAllVisitorDrafts().commercial;
     return saved ? { ...DEFAULT_COMMERCIAL_DRAFT, ...saved } : DEFAULT_COMMERCIAL_DRAFT;
   });
+  const [showExecutiveSummary, setShowExecutiveSummary] = useState(false);
+
+  const viewMode = draft.viewMode ?? 'visitor';
+  const shiftPattern = draft.shiftPattern ?? 'single_day';
+  const roofType = draft.roofType ?? 'flat_concrete';
+  const azimuthPreset = draft.azimuthPreset ?? 'south';
+  const shadingLevel = draft.shadingLevel ?? 'none';
+  const daytimeConsumptionBand = draft.daytimeConsumptionBand ?? 'high';
+  const meterType = draft.meterType ?? '3_phase_lv';
+  const transformerKva = draft.transformerKva ?? 100;
+  const powerFactor = draft.powerFactor ?? 0.93;
+  const hasVfdOrInductionLoads = draft.hasVfdOrInductionLoads ?? false;
+  const hasMultiBranchWheeling = draft.hasMultiBranchWheeling ?? false;
+  const financingPref = draft.financingPref ?? 'compare';
+  const discountRatePct = draft.discountRatePct ?? 9;
+  const buildingAreaM2 = draft.buildingAreaM2 ?? 260;
+  const coolingShareBand: CoolingShareBandId = draft.coolingShareBand ?? 'b_30_60';
+  const roofOwnership: RoofOwnershipId = draft.roofOwnership ?? 'owned';
+  const hasGlassFacade = draft.hasGlassFacade ?? false;
+  const buildingOwnership: BuildingOwnershipId = draft.buildingOwnership ?? 'owned';
+  const remainingLeaseYears = draft.remainingLeaseYears ?? 5;
+  const commercialMountingPref = draft.commercialMountingPref ?? 'rooftop';
 
   useEffect(() => {
     saveVisitorDraft('commercial', draft);
@@ -75,15 +154,47 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
     [draft.activityType]
   );
 
+  const activityDisplayLabel =
+    draft.activityType === 'other' && draft.customActivityAr?.trim()
+      ? draft.customActivityAr.trim()
+      : activityMeta.labelAr;
+
   const govContext = useMemo(
     () => resolveGovernorateSolarContext(draft.governorateId),
     [draft.governorateId]
   );
 
+  const shiftMeta = useMemo(() => getShiftPatternMeta(shiftPattern, false), [shiftPattern]);
+  const roofMeta = useMemo(() => getRoofTypeMeta(roofType), [roofType]);
+  const azimuthDeg = useMemo(() => resolveAzimuthDeg(azimuthPreset), [azimuthPreset]);
+  const shadingLossPct = useMemo(() => resolveShadingLossPct(shadingLevel), [shadingLevel]);
+
   const effectiveSelfConsumptionPct = useMemo(() => {
-    const base = activityMeta.defaultDaytimePct;
-    return draft.hasCentralDaytimeCooling ? Math.min(88, base + 14) : Math.max(35, base - 8);
-  }, [activityMeta.defaultDaytimePct, draft.hasCentralDaytimeCooling]);
+    const bandPct =
+      daytimeConsumptionBand === 'low' ? 28 : daytimeConsumptionBand === 'medium' ? 50 : 74;
+    const blend = Math.round(
+      activityMeta.defaultDaytimePct * 0.35 +
+        shiftMeta.commercialSelfConsumptionPct * 0.35 +
+        bandPct * 0.3
+    );
+    const withCooling = draft.hasCentralDaytimeCooling ? blend + 8 : blend - 4;
+    if (
+      draft.hourlyCsvSummary?.daytimeSharePct !== null &&
+      draft.hourlyCsvSummary?.daytimeSharePct !== undefined
+    ) {
+      return Math.min(
+        92,
+        Math.max(25, Math.round((withCooling + draft.hourlyCsvSummary.daytimeSharePct) / 2))
+      );
+    }
+    return Math.min(90, Math.max(25, withCooling));
+  }, [
+    daytimeConsumptionBand,
+    activityMeta.defaultDaytimePct,
+    shiftMeta.commercialSelfConsumptionPct,
+    draft.hasCentralDaytimeCooling,
+    draft.hourlyCsvSummary,
+  ]);
 
   const feasibilityResult = useMemo(() => {
     return calculateSolarFeasibility({
@@ -100,12 +211,145 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
       selfConsumptionRatioPct: effectiveSelfConsumptionPct,
       coverageTargetPct: 100,
       systemArchitecture: 'on_grid',
-      contractualPhase: '3_phase',
+      contractualPhase: meterType === '1_phase' ? '1_phase' : '3_phase',
       availableRoofAreaM2: draft.availableRoofAreaM2,
       tiltDeg: govContext.optimalTiltDeg,
-      azimuthDeg: 180,
+      azimuthDeg,
+      shadingLossPct,
     });
-  }, [draft, effectiveSelfConsumptionPct, govContext.optimalTiltDeg, priceVersionTick]);
+  }, [
+    draft,
+    meterType,
+    effectiveSelfConsumptionPct,
+    govContext.optimalTiltDeg,
+    azimuthDeg,
+    shadingLossPct,
+    priceVersionTick,
+  ]);
+
+  const needsMeterUpgrade = meterType === '1_phase' && feasibilityResult.systemSizeKwp > 5;
+  const meterUpgradeCostJod = needsMeterUpgrade ? 475 : 0; // midpoint of 400-550 JOD
+
+  const enterpriseAudit = useMemo(() => {
+    const scf = evaluateScf(effectiveSelfConsumptionPct);
+    const transformer = analyzeTransformerLimit(
+      feasibilityResult.inverterCapacityKw,
+      transformerKva,
+      powerFactor,
+      1
+    );
+    const avgLoadKw =
+      feasibilityResult.monthlyKwh / Math.max(1, shiftMeta.estimatedDailyHours * 30);
+    const powerQuality = analyzePowerQuality(
+      powerFactor,
+      hasVfdOrInductionLoads,
+      feasibilityResult.inverterCapacityKw,
+      'commercial',
+      avgLoadKw
+    );
+    const roofAndWind = analyzeRoofAndWind(
+      roofType,
+      feasibilityResult.systemSizeKwp,
+      draft.availableRoofAreaM2,
+      govContext.governorate.designWindKmh,
+      govContext.governorate.nameAr,
+      'commercial'
+    );
+    const emrc = analyzeEmrcCompliance(
+      feasibilityResult.systemSizeKwp,
+      hasMultiBranchWheeling,
+      govContext.utilityId,
+      'commercial'
+    );
+
+    const capBankAdder =
+      powerQuality.requiredCapBankKvar > 0 && feasibilityResult.systemSizeKwp > 50
+        ? Math.round(
+            (powerQuality.estimatedCapBankCostMinJod + powerQuality.estimatedCapBankCostMaxJod) / 2
+          )
+        : 0;
+    const carportSurchargeJod =
+      roofOwnership === 'shared' || commercialMountingPref === 'carport'
+        ? Math.round(feasibilityResult.estimatedCostAvgJod * 0.18)
+        : 0;
+
+    const totalAdjustedCapexJod =
+      feasibilityResult.estimatedCostAvgJod +
+      carportSurchargeJod +
+      meterUpgradeCostJod +
+      capBankAdder +
+      emrc.estimatedStudiesCostAvgJod;
+
+    const sensitivity = computeEnterpriseSensitivity(
+      feasibilityResult.cashFlow25Years,
+      totalAdjustedCapexJod,
+      discountRatePct,
+      0
+    );
+
+    const deepDive = analyzeCommercialDeepDive({
+      activityType: draft.activityType,
+      monthlyKwh: feasibilityResult.monthlyKwh,
+      buildingAreaM2,
+      availableRoofAreaM2: draft.availableRoofAreaM2,
+      systemSizeKwp: feasibilityResult.systemSizeKwp,
+      capacityByAreaKwp: roofAndWind.capacityByAreaKwp,
+      coolingShareBand,
+      roofOwnership,
+      hasGlassFacade,
+      buildingOwnership,
+      remainingLeaseYears,
+      paybackYears: sensitivity.baseline.paybackYears,
+      estimatedCapexJod: totalAdjustedCapexJod,
+      commercialMountingPref,
+    });
+
+    const monthlyProductionKwh = MONTHS_AR.map((monthAr, idx) => ({
+      monthAr,
+      kwh: Math.round(feasibilityResult.annualGenerationKwh * JORDAN_SEASONAL_WEIGHTS[idx]),
+    }));
+
+    return {
+      scf,
+      transformer,
+      powerQuality,
+      roofAndWind,
+      emrc,
+      capBankAdder,
+      totalAdjustedCapexJod,
+      sensitivity,
+      deepDive,
+      monthlyProductionKwh,
+    };
+  }, [
+    effectiveSelfConsumptionPct,
+    feasibilityResult,
+    transformerKva,
+    powerFactor,
+    shiftMeta.estimatedDailyHours,
+    hasVfdOrInductionLoads,
+    roofType,
+    draft.activityType,
+    draft.availableRoofAreaM2,
+    govContext.governorate.designWindKmh,
+    govContext.governorate.nameAr,
+    govContext.utilityId,
+    hasMultiBranchWheeling,
+    meterUpgradeCostJod,
+    discountRatePct,
+    buildingAreaM2,
+    coolingShareBand,
+    roofOwnership,
+    hasGlassFacade,
+    buildingOwnership,
+    remainingLeaseYears,
+    commercialMountingPref,
+  ]);
+
+  const wheelingLossFactor = hasMultiBranchWheeling ? 0.94 : 1;
+  const effectiveAnnualSavingsJod = Math.round(
+    feasibilityResult.annualSavingsJod * wheelingLossFactor
+  );
 
   useEffect(() => {
     onSyncMainInput({
@@ -115,29 +359,32 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
       governorateId: draft.governorateId,
       municipalityAr: draft.commercialZoneAr,
       sector: 'commercial',
-      contractualPhase: '3_phase',
+      contractualPhase: meterType === '1_phase' ? '1_phase' : '3_phase',
       availableRoofAreaM2: draft.availableRoofAreaM2,
       selfConsumptionRatioPct: effectiveSelfConsumptionPct,
       tiltDeg: govContext.optimalTiltDeg,
+      azimuthDeg,
+      shadingLossPct,
     });
   }, [
     draft,
+    meterType,
     effectiveSelfConsumptionPct,
     feasibilityResult.monthlyKwh,
     govContext.optimalTiltDeg,
+    azimuthDeg,
+    shadingLossPct,
     onSyncMainInput,
   ]);
 
-  const maxRoofCapacityKwp = Number((Math.max(20, draft.availableRoofAreaM2) / 6.2).toFixed(1));
+  const maxRoofCapacityKwp = enterpriseAudit.roofAndWind.capacityByAreaKwp;
   const annualPreSolarBillJod = Math.round(feasibilityResult.monthlyBillJod * 12);
   const annualRemainingGridBillJod = Math.max(
     0,
-    Math.round(annualPreSolarBillJod - feasibilityResult.annualSavingsJod)
+    Math.round(annualPreSolarBillJod - effectiveAnnualSavingsJod)
   );
-
-  // Roof Leasing / OPEX Zero-Capex illustration
   const annualCo2Tons = Number(feasibilityResult.co2SavedTonsPerYear.toFixed(1));
-  const roofLeaseAnnualIncomeJod = Math.round(feasibilityResult.annualSavingsJod * 0.22);
+  const ppaAnnualSavingsJod = Math.round(effectiveAnnualSavingsJod * 0.35);
 
   const setStep = (step: 1 | 2 | 3) => {
     setDraft((prev) => ({ ...prev, step }));
@@ -158,10 +405,28 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
     }));
   };
 
+  const handleFeasibilityRequest = () => {
+    const msg =
+      `مرحباً م. مؤمنة، أطلب دراسة جدوى هندسية ومالية شاملة لمنشأة تجارية:\n` +
+      (draft.facilityName?.trim() ? `• اسم المنشأة: ${draft.facilityName.trim()}\n` : '') +
+      `• النشاط: ${activityDisplayLabel}\n` +
+      `• الموقع: ${govContext.governorate.nameAr} - ${draft.commercialZoneAr} (${govContext.utilityId})\n` +
+      `• السعة المقدرة: ${formatNumber(feasibilityResult.systemSizeKwp, 1)} kWp | السطح: ${roofMeta.shortLabelAr} (${draft.availableRoofAreaM2} م²)\n` +
+      `• نمط التشغيل: ${shiftMeta.shortLabelAr} | SCF: ${effectiveSelfConsumptionPct}% | ترحيل عدة فروع: ${hasMultiBranchWheeling ? 'نعم' : 'لا'}\n` +
+      (viewMode === 'engineer'
+        ? `• فحص كهربائي: محول ${transformerKva} kVA | PF ${powerFactor.toFixed(2)} (متوقع ${enterpriseAudit.powerQuality.postSolarPf.toFixed(2)}) | خصم ${discountRatePct}%\n`
+        : '');
+    const link = document.createElement('a');
+    link.href = `https://wa.me/962770795947?text=${encodeURIComponent(msg)}`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.click();
+  };
+
   const handleHybridConsultation = () => {
     const msg =
       `مرحباً م. مؤمنة، أطلب استشارة لتصميم نظام هجين (Hybrid) للأحمال الحيوية لمنشأة تجارية:\n` +
-      `• النشاط: ${activityMeta.labelAr}\n` +
+      `• النشاط: ${activityDisplayLabel}\n` +
       `• الموقع: ${govContext.governorate.nameAr} - ${draft.commercialZoneAr}\n` +
       `• السعة التقديرية: ${formatNumber(feasibilityResult.systemSizeKwp, 1)} kWp | مساحة السطح: ${draft.availableRoofAreaM2} م²`;
     const link = document.createElement('a');
@@ -173,9 +438,9 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
 
   return (
     <section dir="rtl" className="py-8 sm:py-12 bg-slate-50 min-h-[75vh]">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-5">
         <GuidedFlowHeaderProgress
-          sectorTitleAr="قطاع المنشآت التجارية"
+          sectorTitleAr="الحاسبة التجارية المستقلة"
           currentStep={draft.step}
           totalSteps={3}
           stepLabels={STEP_LABELS}
@@ -183,46 +448,75 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
           onResetDraft={handleReset}
         />
 
-        {/* Step 1: Facility Details */}
+        <EnterpriseViewModeToggle
+          sectorLabelAr="قطاع المنشآت التجارية"
+          viewMode={viewMode}
+          onChange={(mode) => setDraft((prev) => ({ ...prev, viewMode: mode }))}
+        />
+
+        {/* Step 1: Commercial Facility, Roof, Azimuth, Shading & Wheeling */}
         {draft.step === 1 && (
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5">
               <h2 className="font-display text-xl font-extrabold text-slate-900">
-                بيانات المنشأة التجارية
+                بيانات منشأتك التجارية والبنية المتاحة
               </h2>
               <p className="text-sm text-slate-600">
-                حدد طبيعة النشاط، الموقع، ومساحة السطح المتاحة لتقدير السعة القصوى الممكن تركيبها.
+                مخصصة حصرياً للمحلات التجارية، المكاتب، المطاعم، الفنادق، المستشفيات، المدارس، والصالات الرياضية.
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="text-xs font-extrabold text-slate-900">نوع النشاط التجاري</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {COMMERCIAL_ACTIVITIES.map((act) => (
-                  <button
-                    key={act.id}
-                    type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        activityType: act.id as CommercialActivityId,
-                      }))
-                    }
-                    className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer ${
-                      draft.activityType === act.id
-                        ? 'bg-amber-50/70 border-2 border-amber-500 text-slate-950 font-extrabold'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400 font-semibold'
-                    }`}
-                  >
-                    <div className="text-xs sm:text-sm">{act.labelAr}</div>
-                  </button>
-                ))}
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">اسم المنشأة (اختياري)</span>
+                <input
+                  type="text"
+                  value={draft.facilityName ?? ''}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, facilityName: e.target.value }))}
+                  placeholder="مثال: عيادات الشفاء / مطعم ..."
+                  className="w-full px-3.5 py-2.5 text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">نوع النشاط التجاري</span>
+                <select
+                  value={draft.activityType}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      activityType: e.target.value as CommercialActivityId,
+                    }))
+                  }
+                  className="w-full px-3.5 py-2.5 text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  {COMMERCIAL_ACTIVITIES.map((act) => (
+                    <option key={act.id} value={act.id}>
+                      {act.labelAr}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
+
+            {draft.activityType === 'other' && (
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">حدد نوع النشاط التجاري</span>
+                <input
+                  type="text"
+                  value={draft.customActivityAr ?? ''}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, customActivityAr: e.target.value }))
+                  }
+                  placeholder="اكتب طبيعة عمل المنشأة..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </label>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800">المحافظة</span>
+                <span className="text-xs font-bold text-slate-800">المحافظة (شركة التوزيع تلقائياً)</span>
                 <select
                   value={draft.governorateId}
                   onChange={(e) => handleGovernorateChange(e.target.value)}
@@ -237,7 +531,7 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
               </label>
 
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800">المنطقة التجارية / الصناعية</span>
+                <span className="text-xs font-bold text-slate-800">المنطقة التجارية</span>
                 <select
                   value={
                     govContext.commercialHubsAr.includes(draft.commercialZoneAr)
@@ -275,10 +569,155 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
               </label>
             </div>
 
+            <EnterpriseRoofTypeSelector
+              sector="commercial"
+              value={roofType}
+              onChange={(next) => setDraft((prev) => ({ ...prev, roofType: next }))}
+            />
+
+            <EnterpriseAzimuthAndShadingBar
+              azimuthPreset={azimuthPreset}
+              shadingLevel={shadingLevel}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            />
+
+            {/* Commercial Deep-Dive Site Inputs: Area (EII), Roof Ownership, Glass Facade, Lease */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-4">
+              <div className="text-xs font-extrabold text-slate-900">
+                تفاصيل المبنى التجاري والملكية (لكثافة الطاقة EII والجدوى القانونية)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-800">مساحة المبنى الإجمالية (م²)</span>
+                  <input
+                    type="number"
+                    min={20}
+                    max={50000}
+                    value={buildingAreaM2}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        buildingAreaM2: Math.max(20, Number(e.target.value) || 20),
+                      }))
+                    }
+                    className="w-full px-3 py-2 font-mono-num text-xs font-extrabold text-slate-900 bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-800">ملكية السطح</span>
+                  <select
+                    value={roofOwnership}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        roofOwnership: e.target.value as RoofOwnershipId,
+                        commercialMountingPref:
+                          e.target.value === 'shared' ? 'carport' : 'rooftop',
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-xl"
+                  >
+                    <option value="owned">أملك السطح بالكامل</option>
+                    <option value="shared">سطح مشترك مع جيران</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-800">ملكية المبنى</span>
+                  <select
+                    value={buildingOwnership}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        buildingOwnership: e.target.value as BuildingOwnershipId,
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-xl"
+                  >
+                    <option value="owned">مبنى مملوك</option>
+                    <option value="leased">مبنى مستأجر</option>
+                  </select>
+                </label>
+
+                {buildingOwnership === 'leased' ? (
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-bold text-slate-800">المدة المتبقية للعقد (سنوات)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={remainingLeaseYears}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          remainingLeaseYears: Math.max(1, Number(e.target.value) || 1),
+                        }))
+                      }
+                      className="w-full px-3 py-2 font-mono-num text-xs font-extrabold text-slate-900 bg-white border border-amber-300 rounded-xl"
+                    />
+                  </label>
+                ) : (
+                  <label className="flex items-center gap-2 pt-4 cursor-pointer text-[11px] font-bold text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={hasGlassFacade}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, hasGlassFacade: e.target.checked }))
+                      }
+                      className="w-4 h-4 accent-amber-500"
+                    />
+                    <span>واجهة زجاجية جنوبية (BIPV)</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-xs font-extrabold text-slate-900">
+                هل تمتلك أكثر من فرع / موقع تحت نفس السجل التجاري؟ (ترحيل الطاقة Wheeling)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, hasMultiBranchWheeling: false }))}
+                  className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                    !hasMultiBranchWheeling
+                      ? 'bg-amber-50/70 border-2 border-amber-500 text-slate-950'
+                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <div className="text-xs sm:text-sm font-extrabold">موقع واحد (صافي الفوترة)</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    تصدير الفائض بـ 55 فلس/ك.و.س في نفس العداد
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, hasMultiBranchWheeling: true }))}
+                  className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                    hasMultiBranchWheeling
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <div className="text-xs sm:text-sm font-extrabold">نعم — عدة فروع (Wheeling)</div>
+                  <div
+                    className={`text-[11px] mt-0.5 ${
+                      hasMultiBranchWheeling ? 'text-amber-300' : 'text-slate-600'
+                    }`}
+                  >
+                    رسوم نقل 15–25 فلس/ك.و.س لتوفير ~110 فلس بدلاً من 55 فلس
+                  </div>
+                </button>
+              </div>
+            </div>
+
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
               <span>
-                القدرة القصوى التي يستوعبها السطح ({draft.availableRoofAreaM2} م²):{' '}
+                القدرة القصوى للمساحة ({draft.availableRoofAreaM2} م²):{' '}
                 <strong className="font-mono-num text-slate-950">~{maxRoofCapacityKwp} kWp</strong>
+                {' · '}الذروة النموذجية: <strong>{activityMeta.peakWindowAr}</strong>
               </span>
               <span className="text-emerald-700 font-semibold">{activityMeta.carbonBadgeNoteAr}</span>
             </div>
@@ -298,22 +737,22 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                 onClick={() => setStep(2)}
                 className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 text-xs sm:text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl cursor-pointer"
               >
-                <span>التالي: الاستهلاك والتبريد</span>
+                <span>التالي: الاستهلاك والعداد</span>
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
         )}
 
-        {/* Step 2: Consumption Profile, Daytime Central Cooling & Tariff */}
+        {/* Step 2: Consumption, Shifts, Meter, Financing Pref & Engineer Electrical Inputs */}
         {draft.step === 2 && (
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5">
               <h2 className="font-display text-xl font-extrabold text-slate-900">
-                ملف الاستهلاك والتعرفة التجارية
+                ملف الاستهلاك الكهربائي، العداد، والتفضيلات المالية
               </h2>
               <p className="text-sm text-slate-600">
-                الأحمال النهارية مثل التبريد المركزي ترفع قيمة الاستهلاك الذاتي وتقلص فترة الاسترداد بشكل واضح.
+                أدخل فاتورتك أو ارفع صورتها لتقدير معامل الاستهلاك الذاتي (SCF) بدقة.
               </p>
             </div>
 
@@ -327,6 +766,21 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                 }))
               }
             />
+
+            {viewMode === 'engineer' && (
+              <HourlyCsvUploadBox
+                summary={draft.hourlyCsvSummary}
+                onParsed={(summary) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    inputMode: 'kwh',
+                    monthlyKwh: summary.estimatedMonthlyKwh,
+                    hourlyCsvSummary: summary,
+                  }))
+                }
+                onClear={() => setDraft((prev) => ({ ...prev, hourlyCsvSummary: null }))}
+              />
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
               <div className="space-y-2">
@@ -387,7 +841,7 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
               </div>
 
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800">فئة التعرفة التجارية الحالية</span>
+                <span className="text-xs font-bold text-slate-800">فئة التعرفة التجارية</span>
                 <select
                   value={draft.commercialTariffTier}
                   onChange={(e) =>
@@ -407,46 +861,97 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
               </label>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="text-xs font-extrabold text-slate-900">
-                هل يوجد أحمال تبريد مركزية (Chillers / HVAC) تعمل نهاراً؟
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDraft((prev) => ({ ...prev, hasCentralDaytimeCooling: true }))
-                  }
-                  className={`text-right p-4 rounded-xl border transition-colors cursor-pointer ${
-                    draft.hasCentralDaytimeCooling
-                      ? 'bg-emerald-50/70 border-2 border-emerald-500 text-slate-950'
-                      : 'bg-slate-50 border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <div className="text-sm font-extrabold">نعم — تبريد وتكييف نهاري مستمر</div>
-                  <div className="text-xs text-emerald-800 mt-1">
-                    يرفع الاستهلاك الذاتي إلى {Math.min(88, activityMeta.defaultDaytimePct + 14)}% ويعظم العائد
-                  </div>
-                </button>
+            <EnterpriseShiftPatternSelector
+              value={shiftPattern}
+              sector="commercial"
+              onChange={(next) => setDraft((prev) => ({ ...prev, shiftPattern: next }))}
+            />
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDraft((prev) => ({ ...prev, hasCentralDaytimeCooling: false }))
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">حصة التكييف من الفاتورة</span>
+                <select
+                  value={coolingShareBand}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      coolingShareBand: e.target.value as CoolingShareBandId,
+                      hasCentralDaytimeCooling: e.target.value !== 'lt_30',
+                    }))
                   }
-                  className={`text-right p-4 rounded-xl border transition-colors cursor-pointer ${
-                    !draft.hasCentralDaytimeCooling
-                      ? 'bg-amber-50/70 border-2 border-amber-500 text-slate-950'
-                      : 'bg-slate-50 border-slate-200 text-slate-700'
-                  }`}
+                  className="w-full px-3 py-2.5 text-xs font-bold text-slate-900 bg-amber-50/70 border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
-                  <div className="text-sm font-extrabold">لا — أحمال اعتيادية متفرقة</div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    تقدير قياسي للاستهلاك الذاتي النهاري (~{Math.max(35, activityMeta.defaultDaytimePct - 8)}%)
-                  </div>
-                </button>
-              </div>
+                  <option value="lt_30">أقل من 30%</option>
+                  <option value="b_30_60">30% – 60%</option>
+                  <option value="gt_60">أكثر من 60% (ذروة مثالية)</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">نسبة الاستهلاك النهاري المباشر</span>
+                <select
+                  value={daytimeConsumptionBand}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      daytimeConsumptionBand: e.target.value as EnterpriseBandLevelId,
+                    }))
+                  }
+                  className="w-full px-3 py-2.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="low">منخفضة (&lt; 30%)</option>
+                  <option value="medium">متوسطة (30–60%)</option>
+                  <option value="high">عالية (&gt; 60%)</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">نوع العداد الحالي</span>
+                <select
+                  value={meterType}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      meterType: e.target.value as CommercialMeterTypeId,
+                    }))
+                  }
+                  className="w-full px-3 py-2.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="1_phase">1 فاز (حتى 5 kW)</option>
+                  <option value="3_phase_lv">3 فاز (5–50 kW)</option>
+                  <option value="3_phase_50plus">3 فاز (&gt; 50 kW)</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-800">خيار التمويل المفضل</span>
+                <select
+                  value={financingPref}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      financingPref: e.target.value as EnterpriseFinancingPrefId,
+                    }))
+                  }
+                  className="w-full px-3 py-2.5 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="compare">لا أعرف (أريد مقارنة)</option>
+                  <option value="capex">شراء نقدي (CapEx)</option>
+                  <option value="ppa">اتفاقية شراء طاقة (PPA)</option>
+                  <option value="bank">تمويل بنكي (قرض أخضر)</option>
+                </select>
+              </label>
             </div>
+
+            {viewMode === 'engineer' && (
+              <EnterpriseEngineeringInputsBar
+                sector="commercial"
+                transformerKva={transformerKva}
+                powerFactor={powerFactor}
+                hasVfdOrInductionLoads={hasVfdOrInductionLoads}
+                onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+              />
+            )}
 
             <div className="flex items-center justify-between pt-4 border-t border-slate-200">
               <button
@@ -463,33 +968,46 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                 onClick={() => setStep(3)}
                 className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl cursor-pointer"
               >
-                <span>تحليل الجدوى التجارية</span>
+                <span>عرض الجدوى التجارية</span>
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
         )}
 
-        {/* Step 3: Commercial Results, ROI/NPV, Roof Leasing & Carbon Footprint */}
+        {/* Step 3: Commercial Results, Audit, Charts, Reference & CTAs */}
         {draft.step === 3 && (
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                 <div className="space-y-1">
                   <div className="text-xs font-bold text-amber-800">
-                    {activityMeta.labelAr} · {govContext.governorate.nameAr} ({draft.commercialZoneAr}) · استهلاك ذاتي {effectiveSelfConsumptionPct}%
+                    {draft.facilityName?.trim() ? `${draft.facilityName.trim()} · ` : ''}
+                    {activityDisplayLabel} · {govContext.governorate.nameAr} ({govContext.utilityId}) · SCF {effectiveSelfConsumptionPct}%
                   </div>
                   <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-                    ملخص الجدوى الاستثمارية للمنشأة
+                    {viewMode === 'engineer'
+                      ? 'التحليل الهندسي والمالي المتقدم للمنشأة التجارية'
+                      : 'ملخص خفض التكاليف التشغيلية (OPEX) لمنشأتك'}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
-                >
-                  تعديل المدخلات
-                </button>
+                <div className="flex items-center gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setShowExecutiveSummary(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>تحميل تقرير PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="font-bold text-slate-600 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
+                  >
+                    تعديل المدخلات
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -499,77 +1017,234 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                     {formatNumber(feasibilityResult.systemSizeKwp, 1)} kWp
                   </div>
                   <div className="text-[11px] text-slate-600 mt-0.5">
-                    تكلفة تقديرية: {formatJod(feasibilityResult.estimatedCostAvgJod)} د.أ
+                    {feasibilityResult.panelCount} لوح N-Type TOPCon
                   </div>
                 </div>
 
                 <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
-                  <div className="text-xs text-slate-600">العائد على الاستثمار (ROI)</div>
+                  <div className="text-xs text-slate-600">الوفر السنوي في التشغيل</div>
                   <div className="font-mono-num text-xl font-extrabold text-emerald-800 mt-1 tabular-nums">
-                    {formatNumber(feasibilityResult.annualRoiPct, 1)}% سنوياً
+                    {formatJod(effectiveAnnualSavingsJod)} د.أ
                   </div>
                   <div className="text-[11px] text-emerald-700 mt-0.5">
-                    عائد داخلي IRR: {formatNumber(feasibilityResult.irrPercent ?? 0, 1)}%
+                    استرداد: {enterpriseAudit.sensitivity.baseline.paybackYears ?? '—'} سنة
                   </div>
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                  <div className="text-xs text-slate-600">صافي القيمة الحالية (NPV)</div>
+                  <div className="text-xs text-slate-600">
+                    NPV ({discountRatePct}%) / IRR
+                  </div>
                   <div className="font-mono-num text-xl font-extrabold text-slate-900 mt-1 tabular-nums">
-                    {formatJod(feasibilityResult.npv25YearsJod ?? 0)} د.أ
+                    {formatJod(enterpriseAudit.sensitivity.baseline.npvJod)} د.أ
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    خلال 25 سنة تشغيلية
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    IRR: {enterpriseAudit.sensitivity.baseline.irrPct ?? '—'}% · التكلفة {formatJod(enterpriseAudit.totalAdjustedCapexJod)} د.أ
                   </div>
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                  <div className="text-xs text-slate-600">تخفيض البصمة الكربونية</div>
+                  <div className="text-xs text-slate-600">خفض انبعاثات CO₂</div>
                   <div className="font-mono-num text-xl font-extrabold text-emerald-700 mt-1 tabular-nums">
-                    {annualCo2Tons} طن CO₂/سنة
+                    {annualCo2Tons} طن/سنة
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    يعادل ~{feasibilityResult.treesEquivalent} شجرة سنوياً
+                    ~{feasibilityResult.treesEquivalent} شجرة سنوياً
                   </div>
                 </div>
               </div>
 
-              {feasibilityResult.roofFitsSystem === false && (
-                <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950">
-                  ملاحظة المساحة: المساحة المتاحة ({draft.availableRoofAreaM2} م²) تستوعب نحو{' '}
-                  {maxRoofCapacityKwp} kWp على أسطح قياسية؛ يمكن استخدام مظلات مواقف السيارات أو ألواح عالية الكفاءة لتغطية كامل الحمل.
+              {/* Critical / Medium Alerts */}
+              {(needsMeterUpgrade ||
+                feasibilityResult.roofFitsSystem === false ||
+                enterpriseAudit.powerQuality.hasPfPenaltyRisk ||
+                enterpriseAudit.transformer.status === 'exceeded') && (
+                <div className="space-y-2 text-xs">
+                  {needsMeterUpgrade && (
+                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-amber-950 font-semibold">
+                      ملاحظة: حجم النظام يتطلب ترقية العداد من 1 فاز إلى 3 فاز (تكلفة تقديرية: 400–550 د.أ، أُضيفت لتقدير التكلفة).
+                    </div>
+                  )}
+                  {enterpriseAudit.transformer.status === 'exceeded' && (
+                    <div className="bg-rose-50 border border-rose-300 rounded-xl p-3 text-rose-950 font-semibold">
+                      {enterpriseAudit.transformer.headlineAr} ({enterpriseAudit.transformer.requestedAcKw} / {enterpriseAudit.transformer.maxAllowedSolarKw} kW AC).
+                    </div>
+                  )}
+                  {enterpriseAudit.powerQuality.hasPfPenaltyRisk && (
+                    <div className="bg-rose-50 border border-rose-300 rounded-xl p-3 text-rose-950 font-semibold">
+                      {enterpriseAudit.powerQuality.pfStatusAr} — يجب تركيب بنك مكثفات لتجنب غرامات 15–25 فلس/kVARh.
+                    </div>
+                  )}
+                  {feasibilityResult.roofFitsSystem === false && (
+                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-amber-950">
+                      ملاحظة المساحة: المساحة المتاحة ({draft.availableRoofAreaM2} م²) تستوعب نحو {maxRoofCapacityKwp} kWp فقط؛ يمكن استخدام مظلات مواقف السيارات أو خيار الترحيل (Wheeling).
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Commercial Deep-Dive Insights: EII, Cooling Peak, Carport/BIPV, Lease Risk & VAT 0%/16% */}
+              <div className="space-y-2.5 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-slate-900">
+                      <span>مؤشر كثافة الطاقة (EII)</span>
+                      <span dir="ltr" className="font-mono-num text-amber-800">
+                        {enterpriseAudit.deepDive.eiiKwhPerM2Month} kWh/m²/شهر
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      {enterpriseAudit.deepDive.eiiBenchmarkLabelAr}: {enterpriseAudit.deepDive.eiiBenchmarkRangeAr}
+                    </p>
+                  </div>
+
+                  <div
+                    className={`rounded-xl p-3.5 border space-y-1 ${
+                      enterpriseAudit.deepDive.coolingAlignmentStatus === 'ideal'
+                        ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
+                        : 'bg-slate-50 border-slate-200 text-slate-800'
+                    }`}
+                  >
+                    <div className="font-extrabold">توافق ذروة التبريد مع الإنتاج الشمسي</div>
+                    <p className="text-[11px] leading-relaxed">
+                      {enterpriseAudit.deepDive.coolingAlignmentMessageAr}
+                    </p>
+                  </div>
+                </div>
+
+                {enterpriseAudit.deepDive.leaseRiskMessageAr && (
+                  <div className="bg-rose-50 border-2 border-rose-400 rounded-xl p-3.5 text-rose-950 font-bold">
+                    {enterpriseAudit.deepDive.leaseRiskMessageAr}
+                  </div>
+                )}
+
+                {enterpriseAudit.deepDive.eiiAlertAr && (
+                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-amber-950 font-semibold">
+                    {enterpriseAudit.deepDive.eiiAlertAr}
+                  </div>
+                )}
+
+                {enterpriseAudit.deepDive.carportRecommendationAr && (
+                  <div className="bg-amber-50/60 border border-amber-300 rounded-xl p-3 text-amber-950">
+                    {enterpriseAudit.deepDive.carportRecommendationAr}
+                  </div>
+                )}
+
+                {enterpriseAudit.deepDive.bipvFacadeRecommendationAr && (
+                  <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-sky-950">
+                    {enterpriseAudit.deepDive.bipvFacadeRecommendationAr}
+                  </div>
+                )}
+
+                <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 text-emerald-950">
+                  <strong>الضريبة والإعفاءات:</strong> {enterpriseAudit.deepDive.vatSplit.noteAr}
+                </div>
+              </div>
+
+              {viewMode === 'visitor' && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    لعرض معادلات معامل القدرة، فحص المحول (80%×kVA×PF)، ضغط الرياح، الرسوم البيانية التفاعلية ومخطط العنكبوت، انتقل إلى <strong>قسم المهندسين المختصين</strong>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, viewMode: 'engineer' }))}
+                    className="font-extrabold text-amber-800 hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    عرض التدقيق الهندسي ←
+                  </button>
                 </div>
               )}
             </div>
 
-            <VisitorPieBreakdownChart
-              annualSavingsJod={feasibilityResult.annualSavingsJod}
-              annualRemainingGridBillJod={annualRemainingGridBillJod}
+            <EnterpriseOperationalSimulator
+              sector="commercial"
+              annualSavingsJod={effectiveAnnualSavingsJod}
+              capexJod={enterpriseAudit.totalAdjustedCapexJod}
+              annualGenerationKwh={feasibilityResult.annualGenerationKwh}
+              selfConsumptionPct={effectiveSelfConsumptionPct}
             />
 
-            {/* Financing & Roof Leasing Comparison + Carbon Impact */}
+            {viewMode === 'engineer' && (
+              <>
+                <EnterpriseTechnicalAuditCard
+                  scf={enterpriseAudit.scf}
+                  transformer={enterpriseAudit.transformer}
+                  powerQuality={enterpriseAudit.powerQuality}
+                  roofAndWind={enterpriseAudit.roofAndWind}
+                  emrc={enterpriseAudit.emrc}
+                />
+
+                <EnterpriseSensitivityPanel
+                  discountRatePct={discountRatePct}
+                  onDiscountRateChange={(rate) =>
+                    setDraft((prev) => ({ ...prev, discountRatePct: rate }))
+                  }
+                  sensitivity={enterpriseAudit.sensitivity}
+                  monthlyProductionKwh={enterpriseAudit.monthlyProductionKwh}
+                />
+
+                <EnterprisePrecisionAuditPanel
+                  sector="commercial"
+                  governorateId={draft.governorateId}
+                  utilityId={govContext.utilityId}
+                  systemSizeKwp={feasibilityResult.systemSizeKwp}
+                  inverterAcKw={feasibilityResult.inverterCapacityKw}
+                  capexJod={enterpriseAudit.totalAdjustedCapexJod}
+                  roofType={roofType}
+                  tiltDeg={govContext.optimalTiltDeg}
+                  isTier1Equipment={true}
+                  transformerOk={enterpriseAudit.transformer.status !== 'exceeded'}
+                  powerFactorOk={!enterpriseAudit.powerQuality.hasPfPenaltyRisk}
+                  hasMaintenanceInFinance={true}
+                />
+
+                <EnterpriseRiskAndOmModule
+                  sector="commercial"
+                  governorateId={draft.governorateId}
+                  utilityId={govContext.utilityId}
+                  systemSizeKwp={feasibilityResult.systemSizeKwp}
+                  annualGenerationKwh={feasibilityResult.annualGenerationKwh}
+                  annualSavingsJod={effectiveAnnualSavingsJod}
+                  scfPct={effectiveSelfConsumptionPct}
+                />
+
+                <EnterpriseEngineeringReferenceAccordion />
+              </>
+            )}
+
+            <EnterpriseMarketCredibilityStrip sector="commercial" />
+
+            <VisitorPieBreakdownChart
+              annualSavingsJod={effectiveAnnualSavingsJod}
+              annualRemainingGridBillJod={annualRemainingGridBillJod}
+              titleAr="أثر المنظومة على فاتورة منشأتك السنوية (توفير الشمس مقابل الشبكة)"
+            />
+
+            {/* Financing Options + ESG */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
                 <div className="flex items-center gap-2 text-amber-800">
                   <TrendingUp className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <h3 className="font-display text-base font-extrabold text-slate-900">
-                    خيارات التمويل وتأجير الأسطح (Zero Capex)
+                    مقارنة التمويل التجاري (CapEx / PPA / البنك المركزي)
                   </h3>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  في حال رغبت المنشأة بعدم تجميد رأس المال ({formatJod(feasibilityResult.estimatedCostAvgJod)} د.أ)، تتاح بدائل تمويلية تجارية:
-                </p>
                 <div className="space-y-2 text-xs">
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
-                    <span className="font-bold text-slate-900">تأجير السطح لمستثمر طاقة</span>
-                    <span className="font-mono-num font-extrabold text-emerald-700">
-                      توفير/عائد ~{formatJod(roofLeaseAnnualIncomeJod)} د.أ/سنة
+                  <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-xl flex justify-between gap-2">
+                    <span className="font-bold text-slate-900">شراء نقدي (CapEx)</span>
+                    <span className="font-mono-num font-extrabold text-slate-950">
+                      {formatJod(enterpriseAudit.totalAdjustedCapexJod)} د.أ (IRR 20–25%)
                     </span>
                   </div>
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
-                    <span className="font-bold text-slate-900">تمويل أخضر بنكي (3–5 سنوات)</span>
-                    <span className="font-semibold text-slate-700">
-                      التوفير السنوي ({formatJod(feasibilityResult.annualSavingsJod)} د.أ) يغطي القسط
+                    <span className="font-bold text-slate-900">قرض أخضر (5–7 سنوات @ 5–7%)</span>
+                    <span className="font-semibold text-slate-700">IRR بعد التمويل 12–18%</span>
+                  </div>
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
+                    <span className="font-bold text-slate-900">اتفاقية شراء طاقة (PPA 70–90 فلس)</span>
+                    <span className="font-mono-num font-extrabold text-emerald-700">
+                      0 رأس مال · وفر ~{formatJod(ppaAnnualSavingsJod)} د.أ/سنة
                     </span>
                   </div>
                 </div>
@@ -579,11 +1254,11 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                 <div className="flex items-center gap-2 text-emerald-700">
                   <Leaf className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <h3 className="font-display text-base font-extrabold text-slate-900">
-                    الاستدامة وتقليل الانبعاثات الكربونية
+                    الاستدامة وتقليل الانبعاثات الكربونية (ESG)
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  مؤشر معتمد للفنادق والمستشفيات والعلامات التجارية لإبراز الالتزام البيئي وخفض تكاليف الطاقة التنافسية:
+                  يعزز تصنيف الفنادق والمستشفيات والمدارس والشركات البيئي ويخفض تكلفة الطاقة التنافسية:
                 </p>
                 <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1 text-xs">
                   <div className="flex justify-between font-bold text-emerald-950">
@@ -598,65 +1273,75 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
               </div>
             </div>
 
-            {/* Available Commercial Services */}
+            {/* B2B Commercial CTAs */}
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-              <h3 className="font-display text-lg font-extrabold text-slate-900">
-                الخدمات المتاحة للمنشأة التجارية
-              </h3>
+              <div className="flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-amber-700" aria-hidden="true" />
+                <h3 className="font-display text-lg font-extrabold text-slate-900">
+                  الخطوة التالية لمنشأتك التجارية
+                </h3>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-amber-50/50 border border-amber-300 rounded-xl p-4 flex flex-col justify-between gap-4">
+                <div className="bg-slate-900 text-white rounded-xl p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-amber-900 font-extrabold text-sm">
+                    <div className="flex items-center gap-2 text-amber-400 font-extrabold text-sm">
                       <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>طلب دراسة جدوى تفصيلية (A4 PDF)</span>
+                      <span>طلب دراسة جدوى هندسية ومالية شاملة</span>
                     </div>
-                    <p className="text-xs text-slate-700 leading-relaxed">
-                      استعراض التدفقات النقدية لـ 25 سنة وتحميل التقرير الرسمي أو طلب عروض أسعار متخصصة.
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      مراجعة الفواتير، تقييم المحول والسطح، وإعداد عرض فني ومالي مخصص مع م. مؤمنة أحمد العليمات.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={onOpenReportPage}
-                      className="flex-1 px-3.5 py-2 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg cursor-pointer"
+                      onClick={handleFeasibilityRequest}
+                      className="flex-1 px-3.5 py-2.5 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-lg cursor-pointer"
                     >
-                      عرض دراسة الجدوى PDF
+                      طلب الدراسة عبر واتساب
                     </button>
                     <button
                       type="button"
                       onClick={onOpenQuotePage}
-                      className="px-3.5 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded-lg cursor-pointer"
+                      className="px-3.5 py-2.5 text-xs font-bold text-white border border-slate-600 hover:border-amber-400 rounded-lg cursor-pointer"
                     >
                       طلب 3 عروض
                     </button>
                   </div>
                 </div>
 
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-slate-900 font-extrabold text-sm">
                       <BatteryCharging className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                      <span>استشارة النظام الهجين للأحمال الحيوية</span>
+                      <span>استشارة النظام الهجين للأحمال الحرجة</span>
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      ضمان استمرارية العيادات أو السيرفرات أو التبريد الحساس عند انقطاع شبكة الكهرباء.
+                      حماية العيادات أو السيرفرات أو التبريد الحساس عند انقطاع الشبكة مع التقرير الكامل.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={handleHybridConsultation}
-                      className="flex-1 px-3.5 py-2 text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
+                      className="flex-1 px-3.5 py-2.5 text-xs font-extrabold text-slate-900 bg-white border border-slate-300 hover:border-slate-900 rounded-lg cursor-pointer"
                     >
-                      استشارة هجين مع م. مؤمنة
+                      استشارة هجين
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenReportPage}
+                      className="px-3.5 py-2.5 text-xs font-bold text-amber-800 hover:underline cursor-pointer"
+                    >
+                      التقرير التفصيلي
                     </button>
                     <button
                       type="button"
                       onClick={onOpenBatteryPage}
-                      className="px-3.5 py-2 text-xs font-bold text-amber-800 hover:underline cursor-pointer"
+                      className="px-2 py-2.5 text-xs font-bold text-slate-600 hover:underline cursor-pointer"
                     >
-                      حاسبة البطاريات
+                      البطاريات
                     </button>
                   </div>
                 </div>
@@ -669,7 +1354,7 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                   className="inline-flex items-center gap-1.5 font-extrabold text-slate-800 hover:text-amber-800 cursor-pointer"
                 >
                   <Compass className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                  <span>نقل البيانات إلى لوحة تحكم المهندسين</span>
+                  <span>نقل البيانات إلى لوحة تحكم المهندسين (Pro)</span>
                 </button>
                 <button
                   type="button"
@@ -683,6 +1368,32 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
           </div>
         )}
       </div>
+
+      <CommercialDecisionReportModal
+        isOpen={showExecutiveSummary}
+        onClose={() => setShowExecutiveSummary(false)}
+        facilityNameAr={draft.facilityName?.trim() ?? ''}
+        activityLabelAr={activityDisplayLabel}
+        governorateNameAr={govContext.governorate.nameAr}
+        zoneAr={draft.commercialZoneAr}
+        utilityId={govContext.utilityId}
+        systemSizeKwp={feasibilityResult.systemSizeKwp}
+        inverterAcKw={feasibilityResult.inverterCapacityKw}
+        panelCount={feasibilityResult.panelCount}
+        annualGenKwh={feasibilityResult.annualGenerationKwh}
+        annualPreSolarBillJod={annualPreSolarBillJod}
+        annualSavingsJod={effectiveAnnualSavingsJod}
+        capexJod={enterpriseAudit.totalAdjustedCapexJod}
+        annualCo2Tons={annualCo2Tons}
+        treesEquivalent={feasibilityResult.treesEquivalent}
+        shiftLabelAr={shiftMeta.labelAr}
+        roofLabelAr={roofMeta.labelAr}
+        availableRoofAreaM2={draft.availableRoofAreaM2}
+        scf={enterpriseAudit.scf}
+        deepDive={enterpriseAudit.deepDive}
+        sensitivity={enterpriseAudit.sensitivity}
+        onRequestFeasibilityStudy={handleFeasibilityRequest}
+      />
     </section>
   );
 };

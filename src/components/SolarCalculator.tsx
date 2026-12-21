@@ -1135,14 +1135,17 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 })}
               </div>
 
-              {isIndustrial && (
+              {(isIndustrial || (input.sector === 'commercial' && result.systemSizeKwp > 30) || result.systemSizeKwp > 30) && (
                 <div className="mt-2.5 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 text-xs text-amber-950 leading-relaxed space-y-1.5">
                   <div>
-                    <strong className="text-slate-900">ملاحظة هندسية للمصانع والورش:</strong> يغطي الحساب استهلاك الطاقة الفعالة (<span className="font-mono-num">kWh</span>) والرسوم الثابتة فقط، ولا يشمل تعرفة الحمل الأقصى (<span className="font-mono-num">Maximum Demand Charge</span> — د.أ/كيلوواط شهرياً) أو غرامات معامل القدرة (<span className="font-mono-num">PF &lt; 0.90</span>).
+                    <strong className="text-slate-900">شرط إلزامي للمشاريع الصناعية والتجارية (&gt; 30 kW):</strong>{' '}
+                    ضرورة فحص معامل القدرة (<span className="font-mono-num">Power Factor</span>) وتركيب بنوك المكثفات (<span className="font-mono-num">PFC</span>) لتجنب غرامات <span className="font-mono-num">JEPCO/EDCO</span> على الطاقة غير الفعالة (<span className="font-mono-num">kVARh</span>)، وتقييم تأثير النظام الشمسي على حماية الشبكة الداخلية.
                   </div>
-                  <div className="font-semibold text-amber-900">
-                    تحذير الأحمال الحثية (مضخات، مكيفات مركزية): تتطلب هذه الأحمال تركيب بنوك مكثفات لتصحيح معامل القدرة (<span className="font-mono-num">Power Factor Correction — PFC</span>) وتجنب الغرامات.
-                  </div>
+                  {isIndustrial && (
+                    <div className="text-amber-900">
+                      ملاحظة: يغطي الحساب استهلاك الطاقة الفعالة (<span className="font-mono-num">kWh</span>) فقط ولا يشمل تعرفة الحمل الأقصى (<span className="font-mono-num">Maximum Demand Charge</span>).
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1178,11 +1181,29 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                     3 فاز (Three Phase)
                   </button>
                 </div>
-                {result.phaseMismatchAlertAr && (
-                  <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-3 py-2 text-[11px] leading-relaxed">
-                    {result.phaseMismatchAlertAr}
-                  </div>
-                )}
+                {(input.contractualPhase ?? '1_phase') === '1_phase' &&
+                  (result.inverterCapacityKw > 5 || result.systemSizeKwp > 6) &&
+                  result.systemArchitecture !== 'off_grid' && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="bg-amber-50 border border-amber-300 border-r-4 border-r-amber-500 text-amber-950 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed flex items-start gap-2"
+                    >
+                      <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        <strong>ملاحظة:</strong> هذا الحجم ({result.systemSizeKwp} kWp / عاكس {result.inverterCapacityKw} kW) يستلزم ترقية العداد لثلاثي الطور (3 فاز)، مما يضيف حوالي <strong>400–550 د.أ</strong> للتكلفة الإجمالية حسب حالة الشبكة ومتطلبات شركة التوزيع.
+                      </span>
+                    </div>
+                  )}
+                {result.phaseMismatchAlertAr &&
+                  !(
+                    (input.contractualPhase ?? '1_phase') === '1_phase' &&
+                    (result.inverterCapacityKw > 5 || result.systemSizeKwp > 6)
+                  ) && (
+                    <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-3 py-2 text-[11px] leading-relaxed">
+                      {result.phaseMismatchAlertAr}
+                    </div>
+                  )}
               </div>
             </div>
 
@@ -1708,8 +1729,36 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
             </div>
             )}
 
-            {/* 6. System Type: On-Grid vs Hybrid vs Off-Grid */}
+            {/* 6. System Type: Outage Backup Check + On-Grid vs Hybrid vs Off-Grid */}
             <div className="pt-3 border-t border-slate-100 space-y-3">
+              <label
+                htmlFor="outage-backup-toggle"
+                className="flex items-start gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 cursor-pointer hover:border-emerald-300 transition-colors"
+              >
+                <input
+                  id="outage-backup-toggle"
+                  type="checkbox"
+                  checked={result.systemArchitecture !== 'on_grid'}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      handleArchitectureChange('hybrid');
+                      if (result.batteryKwh < 5) {
+                        handleBatterySelect(Math.max(5, recommendedBatteryKwh));
+                      }
+                    } else {
+                      handleArchitectureChange('on_grid');
+                    }
+                  }}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer shrink-0"
+                />
+                <span className="text-xs text-slate-800 leading-relaxed">
+                  <strong className="text-slate-900">هل ترغب في تغطية أحمال أساسية (إنارة، ثلاجة، راوتر) أثناء انقطاع الكهرباء؟</strong>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    عند التفعيل، يقترح النظام خياراً هجيناً (مثلاً 3–5 kW + بطارية ليثيوم 5 kWh فأعلى).
+                  </span>
+                </span>
+              </label>
+
               <label className="block text-sm font-bold text-slate-900">
                 {calcMode === 'simple' && result.systemArchitecture !== 'off_grid'
                   ? '5'
@@ -1837,6 +1886,12 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                         </span>
                       </div>
                     </>
+                  )}
+
+                  {result.systemArchitecture === 'hybrid' && (
+                    <p className="text-[11px] text-amber-950 bg-white/80 border border-amber-200 rounded-lg px-3 py-2 leading-relaxed">
+                      <strong>ملاحظة تنظيمية للأنظمة الهجينة:</strong> يخضع تصدير الطاقة من الأنظمة الهجينة لموافقات فنية إضافية من شركات التوزيع لضمان عدم ضخ الطاقة المخزنة في الشبكة أثناء انقطاعها (<span className="font-mono-num">Anti-Islanding</span>) وفق تعليمات الربط الحديثة.
+                    </p>
                   )}
                 </div>
               )}
@@ -3791,7 +3846,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
 
                   <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                     <span>
-                      مؤشر الأسعار ({result.marketPriceIndex.indexCode}) · آخر تحديث:{' '}
+                      يتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي · آخر تحديث:{' '}
                       {formatJordanPriceDateAr(livePrices.last_updated)}
                     </span>
                     <button
@@ -4061,7 +4116,9 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                       <div className="font-mono-num text-xl font-extrabold text-slate-900">
                         {formatNumber(result.roi25YearsPercentage, 0)}%
                       </div>
-                      <div className="text-[11px] text-slate-400">LCOE: {result.lcoeFilsPerKwh} فلس/kWh</div>
+                      <div className="text-[11px] text-slate-400">
+                        تكلفة الكيلوواط: {result.lcoeFilsPerKwh} فلس
+                      </div>
                     </div>
                   </div>
                 ) : (

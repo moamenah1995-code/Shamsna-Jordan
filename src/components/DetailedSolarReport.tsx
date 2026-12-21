@@ -1317,22 +1317,27 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
               </table>
             </div>
 
-            <div className="mt-5 bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="ختم منصة شمسنا الأردن" />
-                <div className="space-y-0.5 text-xs">
-                  <div className="font-extrabold text-slate-900">
-                    صادر ومعتمد عبر منصة «شمسنا الأردن» للدراسات الهندسية
-                  </div>
-                  <div className="text-slate-600">
-                    الإشراف الهندسي: <strong>م. مؤمنة أحمد العليمات</strong> · مرجع{' '}
-                    <span className="font-mono-num">{personalization.referenceCode}</span>
+            <div className="mt-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="ختم منصة شمسنا الأردن" />
+                  <div className="space-y-0.5 text-xs">
+                    <div className="font-extrabold text-slate-900">
+                      صادر ومعتمد عبر منصة «شمسنا الأردن» للدراسات الهندسية
+                    </div>
+                    <div className="text-slate-600">
+                      الإشراف الهندسي: <strong>م. مؤمنة أحمد العليمات</strong> · مرجع{' '}
+                      <span className="font-mono-num">{personalization.referenceCode}</span>
+                    </div>
                   </div>
                 </div>
+                <div className="font-mono-num text-[11px] font-bold text-emerald-800 shrink-0">
+                  PVGIS 5.3 · IEC 61724
+                </div>
               </div>
-              <div className="font-mono-num text-[11px] font-bold text-emerald-800 shrink-0">
-                PVGIS 5.3 · IEC 61724
-              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed pt-2 border-t border-slate-200">
+                <strong className="text-slate-900">إخلاء مسؤولية قانونية وهندسية:</strong> هذا التقرير هو دراسة جدوى أولية (Pre-Feasibility Study) ولا يغني عن الكشف الميداني المعتمد من مهندس مسجل في نقابة المهندسين الأردنيين، ولا يعتبر عرضاً مالياً ملزماً. يتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي.
+              </p>
             </div>
           </div>
 

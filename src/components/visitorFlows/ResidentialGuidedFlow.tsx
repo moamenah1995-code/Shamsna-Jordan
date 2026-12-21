@@ -561,7 +561,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
               <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  ملاحظة ذكية: في الخطوة التالية، إذا تجاوز استهلاكك حد العداد أحادي الطور، سيُظهر النظام تنبيهاً بالترقية إلى 3 فاز بتكلفة تقديرية 320 د.أ (وخيار أنظمة الترحيل Wheeling مخفي تلقائياً لأنه غير متاح للمنازل).
+                  ملاحظة ذكية: في الخطوة التالية، إذا تجاوز استهلاكك حد العداد أحادي الطور، سيُظهر النظام تنبيهاً بالترقية إلى 3 فاز (تبدأ الرسوم الرسمية من 320 د.أ وقد تصل التكلفة الإجمالية إلى 550 د.أ حسب حالة الشبكة ومتطلبات شركة التوزيع؛ وخيار الترحيل Wheeling مخفي تلقائياً لأنه غير متاح للمنازل).
                 </span>
               </div>
             )}
