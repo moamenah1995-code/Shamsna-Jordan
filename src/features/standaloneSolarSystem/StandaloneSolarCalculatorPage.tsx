@@ -7,6 +7,16 @@ import {
   MANDATORY_ENGINEERING_DISCLAIMER_AR,
   SHADING_3D_WARNING_AR,
 } from '../../constants/engineeringDisclaimer';
+import { useLanguage } from '../../context/LanguageContext';
+import {
+  EnvironmentalDeratingQuickCards,
+  computeEnvironmentalYieldFactor,
+} from '../../components/EnvironmentalDeratingQuickCards';
+import {
+  type CleaningPresetId,
+  type SummerHeatZoneId,
+  saveProjectSnapshot,
+} from '../../utils/savedProjectsStorage';
 import {
   Area,
   AreaChart,
@@ -101,6 +111,10 @@ const formatNum = (val: number, decimals = 0) =>
 export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPageProps> = ({
   onBackHome,
 }) => {
+  const { t, dir, isEn } = useLanguage();
+  const [cleaningPreset, setCleaningPreset] = useState<CleaningPresetId>('monthly');
+  const [heatZone, setHeatZone] = useState<SummerHeatZoneId>('standard_urban');
+  const [justSavedProject, setJustSavedProject] = useState(false);
   const [input, setInput] = useState<StandaloneCalculatorInput>({
     inputMode: 'kwh',
     monthlyBillJod: 140,
@@ -401,19 +415,43 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
     }
   };
 
+  const envFactor = computeEnvironmentalYieldFactor(cleaningPreset, heatZone);
+
+  const handleSaveSnapshot = () => {
+    const adjYield = Math.round(result.annualGenerationKwh * envFactor.multiplier);
+    saveProjectSnapshot({
+      name: `${isEn ? 'Standalone' : 'مستقلة'} — ${result.governorate.nameAr} (${formatNum(result.systemSizeKwp, 1)} kWp)`,
+      sector: 'standalone',
+      governorateNameAr: result.governorate.nameAr,
+      systemSizeKwp: result.systemSizeKwp,
+      annualYieldKwh: adjYield,
+      estimatedCapexJod: Math.round(dynamicCostEstimate.totalCost),
+      paybackYears: result.breakEvenYear,
+      soilingLossPct: envFactor.soilingLossPct,
+      tempDeratingPct: envFactor.peakTempLossPct,
+      cleaningPreset,
+      heatZone,
+    });
+    setJustSavedProject(true);
+    window.setTimeout(() => setJustSavedProject(false), 2200);
+  };
+
   return (
-    <section dir="rtl" className="py-8 sm:py-12 bg-slate-50 min-h-screen">
+    <section dir={dir} className="py-8 sm:py-12 bg-slate-50 min-h-screen">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
         {/* 100% Free Engineering Transparency Badge */}
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
           <span className="flex items-center gap-2 font-bold">
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
             <span>
-              هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+              {t(
+                'هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.',
+                'This estimation tool is 100% free to promote transparency in Jordan\'s solar market. No hidden fees, no data selling.'
+              )}
             </span>
           </span>
           <span className="font-mono-num text-[11px] font-bold text-emerald-800">
-            مجانية بالكامل · 100% Free
+            {t('مجانية بالكامل · 100% Free', '100% Free Tool')}
           </span>
         </div>
 
@@ -422,13 +460,24 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-700">
               <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>القسم المستقل للحاسبة الهندسية والمالية المتقدمة — شمسنا الأردن</span>
+              <span>
+                {t(
+                  'القسم المستقل للحاسبة الهندسية والمالية المتقدمة — شمسنا الأردن',
+                  'Standalone Engineering & Financial Solar Estimator — Shamsna Jordan'
+                )}
+              </span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              المحرك الحسابي المطوّر للقطاعات الأردنية (منزلي، تجاري، وصناعي)
+              {t(
+                'المحرك الحسابي المطوّر للقطاعات الأردنية (منزلي، تجاري، وصناعي)',
+                'Jordan Multi-Sector PV Pre-Feasibility Calculator'
+              )}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-              محرك مستقل لإعداد تقديرات أولية ودراسة جدوى مبدئية لشرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار ملخص مواصفات تمهيداً للكشف الميداني والتصميم المختوم.
+              {t(
+                'محرك مستقل لإعداد تقديرات أولية ودراسة جدوى مبدئية لشرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار ملخص مواصفات تمهيداً للكشف الميداني والتصميم المختوم.',
+                'Independent pre-feasibility tool comparing Jordan tariff brackets and On-Grid, Hybrid LiFePO4, and Off-Grid architectures ahead of certified field inspection and stamped design.'
+              )}
             </p>
           </div>
 
@@ -438,7 +487,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               className="inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors whitespace-nowrap"
             >
               <BatteryCharging className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-              <span>حاسبة البطاريات المستقلة (LiFePO4)</span>
+              <span>{t('حاسبة البطاريات المستقلة (LiFePO4)', 'Battery Calculator (LiFePO4)')}</span>
             </Link>
 
             <button
@@ -449,8 +498,8 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               <FileText className="w-4 h-4" aria-hidden="true" />
               <span>
                 {showReportPreview
-                  ? 'إخفاء التقرير المفصل'
-                  : 'تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل'}
+                  ? t('إخفاء التقرير المفصل', 'Hide PDF Report')
+                  : t('تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل', 'Download Free PDF Report')}
               </span>
             </button>
 
@@ -461,11 +510,30 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                <span>العودة للرئيسية</span>
+                <span>{t('العودة للرئيسية', 'Back Home')}</span>
               </button>
             )}
           </div>
         </div>
+
+        <EnvironmentalDeratingQuickCards
+          cleaningPreset={cleaningPreset}
+          heatZone={heatZone}
+          onChangeCleaning={setCleaningPreset}
+          onChangeHeatZone={setHeatZone}
+          onSaveProject={handleSaveSnapshot}
+          justSaved={justSavedProject}
+          baselineAnnualKwh={result.annualGenerationKwh}
+          baselineAnnualSavingsJod={result.annualSavingsJod}
+          baselineCapexJod={dynamicCostEstimate.totalCost}
+          baselinePaybackYears={result.breakEvenYear}
+          rfpContext={{
+            sector: 'standalone',
+            governorateNameAr: result.governorate.nameAr,
+            systemSizeKwp: result.systemSizeKwp,
+            includesBatteryDefault: input.architecture !== 'on_grid',
+          }}
+        />
 
         {/* Main Calculator Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -474,7 +542,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
             {/* 1. Sector Selection */}
             <div className="space-y-2.5">
               <label className="block text-xs font-extrabold text-slate-900">
-                1. القطاع الكهربائي والتعرفة الأردنية
+                {t('1. القطاع الكهربائي والتعرفة الأردنية', '1. Sector & Jordan Electricity Tariff')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {STANDALONE_SECTORS.map((sec) => {
@@ -552,7 +620,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
             <div className="space-y-3 pt-4 border-t border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-extrabold text-slate-900">
-                  2. الاستهلاك أو الفاتورة الشهرية
+                  {t('2. الاستهلاك أو الفاتورة الشهرية', '2. Monthly Consumption or Bill')}
                 </label>
                 <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg cursor-pointer transition-colors">
                   {billOcrState.loading ? (
@@ -722,7 +790,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
             {/* 4. Three System Architectures */}
             <div className="space-y-3 pt-4 border-t border-slate-100">
               <label className="block text-xs font-extrabold text-slate-900">
-                4. نوع النظام المطلوب
+                {t('4. نوع النظام المطلوب', '4. System Architecture')}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {(
@@ -1134,7 +1202,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
 
               <div>
                 <label className="block text-xs font-extrabold text-slate-900 mb-1.5">
-                  5. طبيعة السطح والهيكل
+                  {t('5. طبيعة السطح والهيكل', '5. Roof & Mounting Structure')}
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(

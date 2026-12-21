@@ -10,6 +10,7 @@ import {
   Sun,
   UserCheck,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
 import { useLanguage } from '../context/LanguageContext';
 import type { VisitorSectorKey } from '../utils/visitorFlowStorage';
@@ -275,7 +276,7 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-700 pt-1 border-t border-amber-200/80">
               <span>{t('الإشراف: م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير طاقة متجددة · نقابة المهندسين الأردنيين)', 'Supervision: Eng. Moameneh Ahmad Al-Oleimat (Jordan Engineers Association)')}</span>
               <span aria-hidden="true" className="text-amber-400">·</span>
-              <span>{t('ملاحظة مصطلحية: تصنيف BNEF Tier 1 هو تصنيف ملاءة مالية للمصنّع وليس شهادة جودة فنية للّوح', 'Note: BNEF Tier 1 measures manufacturer bankability, not panel technical quality (check IEC 61215/61730)')}</span>
+              <span>{t('ملاحظة مصطلحية: تصنيف BNEF Tier 1 يخص الملاءة المالية لمصنّعي الألواح فقط وليس البطاريات أو العواكس', 'Note: BNEF Tier 1 applies strictly to PV module manufacturers—never batteries (IEC 62619/UL 1973) or inverters')}</span>
             </div>
           </div>
 
@@ -314,6 +315,30 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
               >
                 {t('حاسبة الآبار والضخ الشمسي', 'Solar Water Pumping')}
               </button>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <Link
+                to="/quote-audit"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-semibold hover:text-amber-800 hover:underline underline-offset-4"
+              >
+                {t('فحص عرض سعر المقاول', 'Audit Contractor Quote')}
+              </Link>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <Link
+                to="/saved-projects"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-semibold hover:text-amber-800 hover:underline underline-offset-4"
+              >
+                {t('المشاريع المحفوظة', 'Saved Projects')}
+              </Link>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <Link
+                to="/engineering-check"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-semibold hover:text-amber-800 hover:underline underline-offset-4"
+              >
+                {t('فحص الكوابل والقواطع والرياح', 'Cables, Breakers & Wind')}
+              </Link>
             </div>
 
             {onOpenQuotePage && (

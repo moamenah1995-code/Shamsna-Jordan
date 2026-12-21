@@ -3,6 +3,16 @@ import {
   MANDATORY_ENGINEERING_DISCLAIMER_AR,
   SHADING_3D_WARNING_AR,
 } from '../../constants/engineeringDisclaimer';
+import { useLanguage } from '../../context/LanguageContext';
+import {
+  EnvironmentalDeratingQuickCards,
+  computeEnvironmentalYieldFactor,
+} from '../EnvironmentalDeratingQuickCards';
+import {
+  type CleaningPresetId,
+  type SummerHeatZoneId,
+  saveProjectSnapshot,
+} from '../../utils/savedProjectsStorage';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -80,6 +90,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
   onOpenDistributionPage,
   onOpenEngineerWithSpecs,
 }) => {
+  const { t, dir, isEn } = useLanguage();
   const { versionTick: priceVersionTick } = usePrices();
   const [draft, setDraft] = useState<ResidentialFlowDraft>(() => {
     const saved = loadAllVisitorDrafts().residential;
@@ -89,6 +100,9 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
   const [showEquipmentPdfPreview, setShowEquipmentPdfPreview] = useState(false);
   const [showLicensingGuide, setShowLicensingGuide] = useState(false);
   const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
+  const [cleaningPreset, setCleaningPreset] = useState<CleaningPresetId>('monthly');
+  const [heatZone, setHeatZone] = useState<SummerHeatZoneId>('standard_urban');
+  const [justSavedProject, setJustSavedProject] = useState(false);
   const [customAssumptions, setCustomAssumptions] = useState<{
     assumptions: EditableEngineeringAssumptions;
     pr: number;
@@ -308,16 +322,60 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
     link.click();
   };
 
+  const envFactor = computeEnvironmentalYieldFactor(cleaningPreset, heatZone);
+  const localizedStepLabels = isEn
+    ? ['Location & Roof', 'Consumption & Bill', 'System Preference', 'Preliminary Results']
+    : STEP_LABELS;
+
+  const handleSaveSnapshot = () => {
+    const adjYield = Math.round(feasibilityResult.annualGenerationKwh * envFactor.multiplier);
+    saveProjectSnapshot({
+      name: `${isEn ? 'Residential' : 'منزلي'} — ${govContext.governorate.nameAr} (${formatNumber(feasibilityResult.systemSizeKwp, 1)} kWp)`,
+      sector: 'residential',
+      governorateNameAr: govContext.governorate.nameAr,
+      systemSizeKwp: feasibilityResult.systemSizeKwp,
+      annualYieldKwh: adjYield,
+      estimatedCapexJod: Math.round(feasibilityResult.estimatedCostAvgJod),
+      paybackYears: feasibilityResult.paybackYears,
+      soilingLossPct: envFactor.soilingLossPct,
+      tempDeratingPct: envFactor.peakTempLossPct,
+      cleaningPreset,
+      heatZone,
+    });
+    setJustSavedProject(true);
+    window.setTimeout(() => setJustSavedProject(false), 2200);
+  };
+
   return (
-    <section dir="rtl" className="py-8 sm:py-12 bg-slate-50 min-h-[75vh]">
+    <section dir={dir} className="py-8 sm:py-12 bg-slate-50 min-h-[75vh]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6">
         <GuidedFlowHeaderProgress
-          sectorTitleAr="قطاع المنازل"
+          sectorTitleAr={t('قطاع المنازل', 'Residential Sector')}
           currentStep={draft.step}
           totalSteps={4}
-          stepLabels={STEP_LABELS}
+          stepLabels={localizedStepLabels}
           onBackToPortal={onBackToPortal}
           onResetDraft={handleReset}
+        />
+
+        <EnvironmentalDeratingQuickCards
+          cleaningPreset={cleaningPreset}
+          heatZone={heatZone}
+          onChangeCleaning={setCleaningPreset}
+          onChangeHeatZone={setHeatZone}
+          onSaveProject={handleSaveSnapshot}
+          justSaved={justSavedProject}
+          baselineAnnualKwh={feasibilityResult.annualGenerationKwh}
+          baselineAnnualSavingsJod={feasibilityResult.annualSavingsJod}
+          baselineCapexJod={feasibilityResult.estimatedCostAvgJod}
+          baselinePaybackYears={feasibilityResult.paybackYears}
+          rfpContext={{
+            sector: 'residential',
+            governorateNameAr: govContext.governorate.nameAr,
+            systemSizeKwp: feasibilityResult.systemSizeKwp,
+            includesBatteryDefault: false,
+          }}
+          compact
         />
 
         {/* Step 1: Geographic Location & Grid */}
@@ -325,16 +383,19 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5">
               <h2 className="font-display text-xl font-extrabold text-slate-900">
-                أين يقع منزلك؟
+                {t('أين يقع منزلك؟', 'Where is your home located?')}
               </h2>
               <p className="text-sm text-slate-600">
-                اختر المحافظة والبلدية أو استخدم الخريطة لتعيين شركة التوزيع وزاوية الميل المثلى تلقائياً.
+                {t(
+                  'اختر المحافظة والبلدية أو استخدم الخريطة لتعيين شركة التوزيع وزاوية الميل المثلى تلقائياً.',
+                  'Pick your governorate and district or pin on the map to auto-assign utility rules and optimal tilt.'
+                )}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800">المحافظة</span>
+                <span className="text-xs font-bold text-slate-800">{t('المحافظة', 'Governorate')}</span>
                 <select
                   value={draft.governorateId}
                   onChange={(e) => handleGovernorateChange(e.target.value)}
@@ -349,7 +410,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
               </label>
 
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800">المنطقة / البلدية</span>
+                <span className="text-xs font-bold text-slate-800">{t('المنطقة / البلدية', 'District / Municipality')}</span>
                 <select
                   value={
                     govContext.governorate.municipalitiesAr.includes(draft.municipalityAr)
@@ -372,24 +433,35 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
 
             {/* Residential Roof Type Selector (باطون / شينكو / قرميد) */}
             <div className="space-y-2.5">
-              <div className="text-xs font-extrabold text-slate-900">نوع السطح المنزلي</div>
+              <div className="text-xs font-extrabold text-slate-900">
+                {t('نوع السطح المنزلي', 'Residential Roof Type')}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 {(
                   [
                     {
                       id: 'concrete',
-                      title: 'باطون مسلح (سطح مستوٍ)',
-                      hint: 'هيكل بزاوية ميل مثلى أو أثقال (Ballast) لحماية العزل المائي.',
+                      title: t('باطون مسلح (سطح مستوٍ)', 'Flat Concrete Roof'),
+                      hint: t(
+                        'هيكل بزاوية ميل مثلى أو أثقال (Ballast) لحماية العزل المائي.',
+                        'Optimal-tilt rack or ballasted frame to protect waterproofing.'
+                      ),
                     },
                     {
                       id: 'sandwich_panel',
-                      title: 'شينكو / ساندويتش بانل',
-                      hint: 'تثبيت بمشابك مخصصة دون ثقب عشوائي مع مراعاة التهوية الخلفية.',
+                      title: t('شينكو / ساندويتش بانل', 'Metal / Sandwich Panel'),
+                      hint: t(
+                        'تثبيت بمشابك مخصصة دون ثقب عشوائي مع مراعاة التهوية الخلفية.',
+                        'Dedicated clamps avoiding random drilling with rear airflow.'
+                      ),
                     },
                     {
                       id: 'tile',
-                      title: 'قرميد مائل',
-                      hint: 'خطافات فولاذية SS304 أسفل القرميد مع إحكام العزل ضد التسريب.',
+                      title: t('قرميد مائل', 'Pitched Tile Roof'),
+                      hint: t(
+                        'خطافات فولاذية SS304 أسفل القرميد مع إحكام العزل ضد التسريب.',
+                        'SS304 tile hooks underneath tiles with weatherproof sealing.'
+                      ),
                     },
                   ] as Array<{ id: ResidentialRoofTypeId; title: string; hint: string }>
                 ).map((opt) => (
@@ -397,7 +469,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                     key={opt.id}
                     type="button"
                     onClick={() => setDraft((prev) => ({ ...prev, roofType: opt.id }))}
-                    className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                    className={`${isEn ? 'text-left' : 'text-right'} p-3.5 rounded-xl border transition-colors cursor-pointer ${
                       (draft.roofType ?? 'concrete') === opt.id
                         ? 'bg-amber-50/70 border-2 border-amber-500 text-slate-950'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
@@ -415,7 +487,10 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
             <div className="bg-amber-50/60 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="text-xs font-extrabold text-amber-900">
-                  تحديد موقع المنزل ومعاينة السطح والظل عبر خرائط جوجل
+                  {t(
+                    'تحديد موقع المنزل ومعاينة السطح والظل عبر خرائط جوجل',
+                    'Pin Home Location & Inspect Roof/Shading via Google Maps'
+                  )}
                 </div>
                 <p className="text-xs text-slate-700">
                   بدّل بين القمر الصناعي والخرائط والتضاريس، حدّد حدود السطح ومساحته، وسجّل الخزانات وارتفاع المبنى والمباني المجاورة.

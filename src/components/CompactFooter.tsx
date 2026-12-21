@@ -77,6 +77,27 @@ export const CompactFooter: React.FC = () => {
               {t('معايير السلامة والفحص', 'Safety & Standards')}
             </Link>
             <Link
+              to="/quote-audit"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('فحص عرض السعر', 'Quote Audit')}
+            </Link>
+            <Link
+              to="/saved-projects"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-slate-100 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('المشاريع المحفوظة', 'Saved Projects')}
+            </Link>
+            <Link
+              to="/engineering-check"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-emerald-200 hover:text-emerald-100 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('الكوابل والقواطع والرياح', 'Cables & Wind Check')}
+            </Link>
+            <Link
               to="/admin/market-prices"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-amber-200 hover:text-amber-100 hover:bg-slate-800 underline underline-offset-4 transition-colors"

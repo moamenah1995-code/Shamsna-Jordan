@@ -12,6 +12,16 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { EditableAssumptionsModal } from '../EditableAssumptionsModal';
+import { useLanguage } from '../../context/LanguageContext';
+import {
+  EnvironmentalDeratingQuickCards,
+  computeEnvironmentalYieldFactor,
+} from '../EnvironmentalDeratingQuickCards';
+import {
+  type CleaningPresetId,
+  type SummerHeatZoneId,
+  saveProjectSnapshot,
+} from '../../utils/savedProjectsStorage';
 import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
 import { usePrices } from '../../lib/hooks/usePrices';
 import {
@@ -118,6 +128,7 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
   onOpenBatteryPage,
   onOpenEngineerWithSpecs,
 }) => {
+  const { t, dir, isEn } = useLanguage();
   const { versionTick: priceVersionTick } = usePrices();
   const [draft, setDraft] = useState<CommercialFlowDraft>(() => {
     const saved = loadAllVisitorDrafts().commercial;
@@ -125,6 +136,9 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
   });
   const [showExecutiveSummary, setShowExecutiveSummary] = useState(false);
   const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
+  const [cleaningPreset, setCleaningPreset] = useState<CleaningPresetId>('quarterly_industrial');
+  const [heatZone, setHeatZone] = useState<SummerHeatZoneId>('standard_urban');
+  const [justSavedProject, setJustSavedProject] = useState(false);
 
   const viewMode = draft.viewMode ?? 'visitor';
   const shiftPattern = draft.shiftPattern ?? 'single_day';
@@ -440,22 +454,67 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
     link.click();
   };
 
+  const envFactor = computeEnvironmentalYieldFactor(cleaningPreset, heatZone);
+  const localizedStepLabels = isEn
+    ? ['Facility & Roof', 'Load & Electrical', 'Pre-Feasibility Results']
+    : STEP_LABELS;
+
+  const handleSaveSnapshot = () => {
+    const adjYield = Math.round(feasibilityResult.annualGenerationKwh * envFactor.multiplier);
+    saveProjectSnapshot({
+      name: draft.facilityName?.trim()
+        ? draft.facilityName.trim()
+        : `${isEn ? 'Commercial' : 'تجاري'} — ${govContext.governorate.nameAr} (${formatNumber(feasibilityResult.systemSizeKwp, 1)} kWp)`,
+      sector: 'commercial',
+      governorateNameAr: govContext.governorate.nameAr,
+      systemSizeKwp: feasibilityResult.systemSizeKwp,
+      annualYieldKwh: adjYield,
+      estimatedCapexJod: Math.round(enterpriseAudit.totalAdjustedCapexJod),
+      paybackYears: enterpriseAudit.sensitivity.baseline.paybackYears,
+      soilingLossPct: envFactor.soilingLossPct,
+      tempDeratingPct: envFactor.peakTempLossPct,
+      cleaningPreset,
+      heatZone,
+    });
+    setJustSavedProject(true);
+    window.setTimeout(() => setJustSavedProject(false), 2200);
+  };
+
   return (
-    <section dir="rtl" className="py-8 sm:py-12 bg-slate-50 min-h-[75vh]">
+    <section dir={dir} className="py-8 sm:py-12 bg-slate-50 min-h-[75vh]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-5">
         <GuidedFlowHeaderProgress
-          sectorTitleAr="الحاسبة التجارية المستقلة"
+          sectorTitleAr={t('الحاسبة التجارية المستقلة', 'Commercial PV Calculator')}
           currentStep={draft.step}
           totalSteps={3}
-          stepLabels={STEP_LABELS}
+          stepLabels={localizedStepLabels}
           onBackToPortal={onBackToPortal}
           onResetDraft={handleReset}
         />
 
         <EnterpriseViewModeToggle
-          sectorLabelAr="قطاع المنشآت التجارية"
+          sectorLabelAr={t('قطاع المنشآت التجارية', 'Commercial Sector')}
           viewMode={viewMode}
           onChange={(mode) => setDraft((prev) => ({ ...prev, viewMode: mode }))}
+        />
+
+        <EnvironmentalDeratingQuickCards
+          cleaningPreset={cleaningPreset}
+          heatZone={heatZone}
+          onChangeCleaning={setCleaningPreset}
+          onChangeHeatZone={setHeatZone}
+          onSaveProject={handleSaveSnapshot}
+          justSaved={justSavedProject}
+          baselineAnnualKwh={feasibilityResult.annualGenerationKwh}
+          baselineAnnualSavingsJod={effectiveAnnualSavingsJod}
+          baselineCapexJod={enterpriseAudit.totalAdjustedCapexJod}
+          baselinePaybackYears={enterpriseAudit.sensitivity.baseline.paybackYears}
+          rfpContext={{
+            sector: 'commercial',
+            governorateNameAr: govContext.governorate.nameAr,
+            systemSizeKwp: feasibilityResult.systemSizeKwp,
+          }}
+          compact
         />
 
         {/* Step 1: Commercial Facility, Roof, Azimuth, Shading & Wheeling */}
@@ -463,10 +522,13 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-1.5">
               <h2 className="font-display text-xl font-extrabold text-slate-900">
-                بيانات منشأتك التجارية والبنية المتاحة
+                {t('بيانات منشأتك التجارية والبنية المتاحة', 'Commercial Facility & Roof Details')}
               </h2>
               <p className="text-sm text-slate-600">
-                مخصصة حصرياً للمحلات التجارية، المكاتب، المطاعم، الفنادق، المستشفيات، المدارس، والصالات الرياضية.
+                {t(
+                  'مخصصة حصرياً للمحلات التجارية، المكاتب، المطاعم، الفنادق، المستشفيات، المدارس، والصالات الرياضية.',
+                  'Tailored for retail, offices, restaurants, hotels, clinics, schools, and gyms in Jordan.'
+                )}
               </p>
             </div>
 

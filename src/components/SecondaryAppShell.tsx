@@ -102,6 +102,21 @@ const RegulatoryAndCommissioningSection = lazy(() =>
     default: m.RegulatoryAndCommissioningSection,
   }))
 );
+const QuoteAuditChecklistPage = lazy(() =>
+  import('./QuoteAuditChecklistPage').then((m) => ({
+    default: m.QuoteAuditChecklistPage,
+  }))
+);
+const SavedProjectsPage = lazy(() =>
+  import('./SavedProjectsPage').then((m) => ({
+    default: m.SavedProjectsPage,
+  }))
+);
+const QuickEngineeringCheckPage = lazy(() =>
+  import('./QuickEngineeringCheckPage').then((m) => ({
+    default: m.QuickEngineeringCheckPage,
+  }))
+);
 const MarketPricesAdminPage = lazy(() =>
   import('./MarketPricesAdminPage').then((m) => ({
     default: m.MarketPricesAdminPage,
@@ -640,6 +655,46 @@ export const SecondaryAppShell: React.FC = () => {
                     standalonePage
                     onBackHome={() => handleNavigateSeoPath('/')}
                   />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/quote-audit"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SEOHead
+                    title="فحص ومراجعة عرض سعر المقاول | شمسنا الأردن"
+                    description="قائمة تحقق تفاعلية لفحص عروض أسعار الطاقة الشمسية في الأردن وكشف النواقص الفنية والتنظيمية وتصدير تقرير PDF."
+                    canonicalPath="/quote-audit"
+                  />
+                  <QuoteAuditChecklistPage onBackHome={() => handleNavigateSeoPath('/')} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/saved-projects"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SEOHead
+                    title="المشاريع المحفوظة ومقارنة السيناريوهات | شمسنا الأردن"
+                    description="احفظ مشاريعك محلياً في المتصفح بدون حساب وقارن بين 2 أو 3 سيناريوهات للطاقة الشمسية جنباً إلى جنب."
+                    canonicalPath="/saved-projects"
+                    noIndex
+                  />
+                  <SavedProjectsPage onBackHome={() => handleNavigateSeoPath('/')} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/engineering-check"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SEOHead
+                    title="فحص الكوابل H1Z2Z2-K والقواطع B/C/D وأحمال الرياح | شمسنا الأردن"
+                    description="أداة فحص هندسي أولية لحساب هبوط الجهد لكوابل H1Z2Z2-K واختيار قواطع AC بمنحنيات B/C/D وضغط الرياح وأسطح الساندويش بانل في الأردن."
+                    canonicalPath="/engineering-check"
+                  />
+                  <QuickEngineeringCheckPage onBackHome={() => handleNavigateSeoPath('/')} />
                 </Suspense>
               }
             />

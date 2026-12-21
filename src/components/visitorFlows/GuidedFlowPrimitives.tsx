@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   APIProvider,
   AdvancedMarker,
@@ -8,6 +9,7 @@ import {
   useMap,
 } from '@vis.gl/react-google-maps';
 import {
+  ArrowLeft,
   ArrowRight,
   Building2,
   Camera,
@@ -73,6 +75,7 @@ export const GuidedFlowHeaderProgress: React.FC<GuidedFlowHeaderProgressProps> =
   onBackToPortal,
   onResetDraft,
 }) => {
+  const { t, isEn } = useLanguage();
   const progressPct = Math.round((currentStep / Math.max(1, totalSteps)) * 100);
   const currentStepTitle = stepLabels[currentStep - 1] ?? '';
 
@@ -85,8 +88,12 @@ export const GuidedFlowHeaderProgress: React.FC<GuidedFlowHeaderProgressProps> =
             onClick={onBackToPortal}
             className="inline-flex items-center gap-1.5 font-bold text-slate-900 hover:text-amber-800 cursor-pointer"
           >
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>اختيار القطاع</span>
+            {isEn ? (
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{t('اختيار القطاع', 'Select Sector')}</span>
           </button>
           <span aria-hidden="true" className="text-slate-300">
             ·
@@ -95,7 +102,9 @@ export const GuidedFlowHeaderProgress: React.FC<GuidedFlowHeaderProgressProps> =
         </div>
 
         <div className="flex items-center gap-3 text-xs">
-          <span className="text-emerald-700 font-semibold">حفظ تلقائي مفعّل</span>
+          <span className="text-emerald-700 font-semibold">
+            {t('حفظ تلقائي مفعّل', 'Auto-save active')}
+          </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
           <button
             type="button"
@@ -103,7 +112,7 @@ export const GuidedFlowHeaderProgress: React.FC<GuidedFlowHeaderProgressProps> =
             className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>البدء من جديد</span>
+            <span>{t('البدء من جديد', 'Start Over')}</span>
           </button>
         </div>
       </div>
@@ -114,7 +123,7 @@ export const GuidedFlowHeaderProgress: React.FC<GuidedFlowHeaderProgressProps> =
             {currentStepTitle}
           </h1>
           <span className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-800 whitespace-nowrap tabular-nums">
-            الخطوة {currentStep} من {totalSteps}
+            {t(`الخطوة ${currentStep} من ${totalSteps}`, `Step ${currentStep} of ${totalSteps}`)}
           </span>
         </div>
 
@@ -124,7 +133,7 @@ export const GuidedFlowHeaderProgress: React.FC<GuidedFlowHeaderProgressProps> =
           aria-valuenow={currentStep}
           aria-valuemin={1}
           aria-valuemax={totalSteps}
-          aria-label={`الخطوة ${currentStep} من ${totalSteps}`}
+          aria-label={t(`الخطوة ${currentStep} من ${totalSteps}`, `Step ${currentStep} of ${totalSteps}`)}
         >
           <div
             className="h-full bg-amber-400 transition-all duration-300 rounded-full"
