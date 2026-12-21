@@ -8,8 +8,10 @@ import {
   FileText,
   Leaf,
   Printer,
+  SlidersHorizontal,
   TrendingUp,
 } from 'lucide-react';
+import { EditableAssumptionsModal } from '../EditableAssumptionsModal';
 import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
 import { usePrices } from '../../lib/hooks/usePrices';
 import {
@@ -72,6 +74,7 @@ import {
   GuidedFlowHeaderProgress,
   VisitorPieBreakdownChart,
 } from './GuidedFlowPrimitives';
+import { Seasonal12MonthBillsPanel } from './Seasonal12MonthBillsPanel';
 
 interface CommercialGuidedFlowProps {
   onBackToPortal: () => void;
@@ -121,6 +124,7 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
     return saved ? { ...DEFAULT_COMMERCIAL_DRAFT, ...saved } : DEFAULT_COMMERCIAL_DRAFT;
   });
   const [showExecutiveSummary, setShowExecutiveSummary] = useState(false);
+  const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
 
   const viewMode = draft.viewMode ?? 'visitor';
   const shiftPattern = draft.shiftPattern ?? 'single_day';
@@ -782,6 +786,18 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
               />
             )}
 
+            <Seasonal12MonthBillsPanel
+              sector="commercial"
+              currentMonthlyKwh={draft.monthlyKwh}
+              onApplyMonthlyAverage={(avgMonthlyKwh) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  inputMode: 'kwh',
+                  monthlyKwh: avgMonthlyKwh,
+                }))
+              }
+            />
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
@@ -991,7 +1007,15 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                       : 'ملخص خفض التكاليف التشغيلية (OPEX) لمنشأتك'}
                   </h2>
                 </div>
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setShowAssumptionsModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 font-bold text-slate-800 bg-slate-50 border border-slate-300 hover:border-slate-900 rounded-lg cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                    <span>الافتراضات الهندسية</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowExecutiveSummary(true)}
@@ -1008,6 +1032,10 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
                     تعديل المدخلات
                   </button>
                 </div>
+              </div>
+
+              <div className="bg-amber-50/60 border border-amber-200 rounded-xl px-4 py-2.5 text-[11px] text-amber-950 leading-relaxed">
+                <strong>تنويه هندسي وتنظيمي (C&amp;I):</strong> التصميم النهائي للمنشآت التجارية يتطلب دراسة <strong>ملف أحمال (Load Profile)</strong> مستخرج من <strong>عداد ذكي</strong>. تعتمد الحسابات المالية على <strong>صافي الفوترة (Net Billing) الساري</strong> لدى {govContext.utilityId} وليس صافي القياس السابق.
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1393,6 +1421,15 @@ export const CommercialGuidedFlow: React.FC<CommercialGuidedFlowProps> = ({
         deepDive={enterpriseAudit.deepDive}
         sensitivity={enterpriseAudit.sensitivity}
         onRequestFeasibilityStudy={handleFeasibilityRequest}
+      />
+
+      <EditableAssumptionsModal
+        isOpen={showAssumptionsModal}
+        governorateNameAr={govContext.governorate.nameAr}
+        initialPsh={govContext.psh}
+        initialShadingLossPct={shadingLevel === 'heavy' ? 10 : shadingLevel === 'partial' ? 5 : 2}
+        systemSizeKwp={feasibilityResult.systemSizeKwp}
+        onClose={() => setShowAssumptionsModal(false)}
       />
     </section>
   );

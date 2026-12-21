@@ -839,21 +839,21 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           }}
         >
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
-            <div style={{ color: '#64748b', fontSize: '10.5px' }}>مقاطع الكوابل الشمسية (PV1-F / H1Z2Z2-K TÜV)</div>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>كابلات التيار المستمر (DC Cable — H1Z2Z2-K)</div>
             <div style={{ fontWeight: 700, marginTop: '2px' }}>
-              DC {result.electricalDesign.dcCableMm2}mm² (≥ 6mm² · فقد {result.electricalDesign.dcVoltageDropPct}% &lt; 1%) · AC {result.electricalDesign.acCableMm2}mm² (فقد {result.electricalDesign.acVoltageDropPct}% &lt; 2%)
+              H1Z2Z2-K مقاومة للأشعة UV · مقطع {result.electricalDesign.dcCableMm2}mm² (6 مم² كحد أدنى للمسافات الطويلة · فقد {result.electricalDesign.dcVoltageDropPct}% &lt; 1.5%) · AC {result.electricalDesign.acCableMm2}mm²
             </div>
           </div>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
-            <div style={{ color: '#64748b', fontSize: '10.5px' }}>حمل الرياح والثقل الخرساني والتثبيت</div>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>هياكل التركيب وأحمال الرياح (كود الأبنية الأردني)</div>
             <div style={{ fontWeight: 700, marginTop: '2px' }}>
-              {result.windStructural.steelGrade} · رياح {result.windStructural.designWindKmh} كم/س · ثقل {result.windStructural.ballastKgPerLeg} كغم/رجل · Hilti HIT-HY 200
+              {result.windStructural.steelGrade} / ألمنيوم مؤكسد AL6005-T5 · رياح 120–150 كم/س (تصميمي {result.windStructural.designWindKmh} كم/س) · ثقل {result.windStructural.ballastKgPerLeg} كغم/رجل
             </div>
           </div>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
-            <div style={{ color: '#64748b', fontSize: '10.5px' }}>الحماية الكهربائية والتأريض</div>
+            <div style={{ color: '#64748b', fontSize: '10.5px' }}>الحماية الكهربائية (SPD &amp; Breakers) والتأريض</div>
             <div style={{ fontWeight: 700, marginTop: '2px' }}>
-              2-Pole 1000V DC ({result.electricalDesign.dcBreakerAmp}A) · SPD Type 2 · أرضي &lt; 5 Ω
+              SPD Type 2 (DC &amp; AC) · قاطع DC ({result.electricalDesign.dcBreakerAmp}A) · قواطع AC منحنى B/C/D حسب الحمل · تأريض &lt; 5Ω (أو 10Ω حسب {result.utility.shortName})
             </div>
           </div>
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '8px 10px' }}>
@@ -956,6 +956,33 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           breakInside: 'avoid',
         }}
       >
+        {/* المتطلبات التنظيمية والفنية (NEPCO Grid Code) وتحذير التظليل */}
+        <div
+          style={{
+            backgroundColor: '#f8fafc',
+            border: '1px solid #cbd5e1',
+            borderRadius: '8px',
+            padding: '10px 12px',
+            marginBottom: '10px',
+            fontSize: '10.5px',
+            color: '#1e293b',
+            lineHeight: 1.65,
+          }}
+        >
+          <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+            المتطلبات التنظيمية والفنية (NEPCO Grid Code &amp; EMRC):
+          </div>
+          <div>• يجب أن يكون العاكس المقترح مدرجاً في قائمة العواكس المعتمدة حديثاً من شركة الكهرباء الوطنية (NEPCO Approved Inverters List).</div>
+          <div>• إلزامية حماية الفصل التلقائي من الجزر (Anti-Islanding) عند انقطاع الشبكة العامة.</div>
+          {result.systemSizeKwp >= 30 && (
+            <div>• للمشاريع التجارية والصناعية (&gt; 30 كيلوواط): يلزم النظام توفير قدرة على التحكم بمعامل القدرة (Power Factor / Reactive Power) ضمن النطاق المسموح به من هيئة تنظيم قطاع الطاقة والمعادن (EMRC/ERC).</div>
+          )}
+          <div>• مقاومة التأريض ≤ 5 أوم (أو 10 أوم حسب مواصفات {result.utility.shortName}) · تخضع أنظمة صافي الفوترة/القياس لرسوم استخدام الشبكة ومدة صلاحية الرصيد المرحّل وفق أحدث تعليمات EMRC.</div>
+          <div style={{ marginTop: '4px', color: '#92400e', fontWeight: 700 }}>
+            تحذير التظليل الجزئي: هذا الحساب يفترض غياب التظليل. وجود خزانات مياه، جدران مجاورة، أو أشجار يقلل الإنتاج بنسب غير خطية تتطلب تحليلاً بظلال ثلاثي الأبعاد (3D Shading Analysis).
+          </div>
+        </div>
+
         <div
           style={{
             display: 'flex',
@@ -972,7 +999,7 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <img
               src={BRAND_LOGO_SRC}
-              alt="ختم منصة شمسنا الأردن"
+              alt="شعار منصة شمسنا الأردن"
               width={44}
               height={44}
               decoding="async"
@@ -989,10 +1016,10 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             />
             <div>
               <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '11.5px' }}>
-                وثيقة صادر ومعتمدة عبر منصة «شمسنا الأردن» لهندسة الطاقة الشمسية
+                تقرير تقديري أولي صادر عبر منصة «شمسنا الأردن»
               </div>
               <div style={{ color: '#475569', fontSize: '10.5px' }}>
-                إشراف: م. مؤمنة أحمد العليمات · بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة
+                إعداد وإشراف: م. مؤمنة أحمد العليمات · بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · نقابة المهندسين الأردنيين
               </div>
             </div>
           </div>
@@ -1000,9 +1027,24 @@ export const SolarPdfReport: React.FC<SolarPdfReportProps> = ({
             PVGIS 5.3 · IEC 61724
           </div>
         </div>
-        <strong style={{ color: '#0f172a' }}>تنويه وإخلاء مسؤولية قانونية وهندسية:</strong> هذا التقرير هو <strong>دراسة جدوى أولية (Pre-Feasibility Study)</strong> ولا يغني عن الكشف الميداني المعتمد من مهندس مسجل في نقابة المهندسين الأردنيين، ولا يعتبر عرضاً مالياً ملزماً. تعتمد هذه الدراسة على {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode}) ومصدر بيانات الإشعاع (PVGIS 5.3 / Global Solar Atlas)، ويتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي، ومعامل أداء فعلي (PR = {Math.round(result.performanceRatio * 100)}% بعد خصم ظلال {result.shadingLossPct}%، مع فقد حرارة صيف {result.thermalPrBreakdown.cellSummerMaxTempC}°C بنحو {result.thermalPrBreakdown.summerPeakThermalLossPct}%)، وتدهور سنوي (0.5%)، وصيانة سنوية (12 د.أ/kWp)، واستبدال العاكس في السنة 12 ({result.marketPriceIndex.year12InverterReservePerKwJod} د.أ/kW ضمن هامش أمان 110–120 د.أ/kW{hasBatteries ? ` + استبدال البطاريات في السنة ${result.batteryReplacementYear} بمعدل 140 د.أ/kWh (DoD ${result.batteryLifecycle.dodPct}%)` : ''})، وسعر تصدير الفائض التقديري وفق متوسط تعرفة صافي الفوترة المعتمد من EMRC؛ بإشراف المهندسة: م. مؤمنة أحمد العليمات (هاتف/واتساب: +962 77 079 5947 · البريد الإلكتروني: moamenah1995@gmail.com).
-        <div style={{ marginTop: '6px', color: '#065f46', fontWeight: 700 }}>
-          هذه الأداة الهندسية مقدمة مجاناً 100% لتعزيز الشفافية في قطاع الطاقة الشمسية الأردني. لا توجد رسوم خفية، ولا يتم بيع بياناتك.
+        <div
+          style={{
+            backgroundColor: '#fffbeb',
+            border: '1px solid #f59e0b',
+            borderRadius: '8px',
+            padding: '10px 12px',
+            color: '#451a03',
+            fontSize: '10.5px',
+            lineHeight: 1.7,
+          }}
+        >
+          <strong style={{ color: '#0f172a', display: 'block', marginBottom: '2px' }}>
+            إخلاء مسؤولية هندسي:
+          </strong>
+          هذا التقرير هو دراسة جدوى أولية وتقديرية لأغراض الاستشارة والتوجيه فقط، بناءً على مدخلات المستخدم والبيانات المناخية العامة. لا يغني هذا التقرير عن الدراسة الهندسية التنفيذية المختومة من مهندس مختص، ولا يعتبر وثيقة تنفيذية أو عقداً. يجب التحقق ميدانياً من: قدرة تحمل السقف الإنشائية، خلو الموقع من التظليل، ومطابقة جميع المعدات المختارة مع أحدث القوائم المعتمدة من هيئة تنظيم قطاع الطاقة والمعادن (EMRC/ERC) وشركة الكهرباء الوطنية (NEPCO). منصة شمسنا الأردن لا تتحمل أي مسؤولية قانونية أو فنية عن قرارات الشراء أو التنفيذ المبنية على هذه التقديرات الأولية.
+        </div>
+        <div style={{ marginTop: '6px', color: '#475569', fontSize: '10px' }}>
+          الافتراضات المستخدمة: {result.marketPriceIndex.labelAr} ({result.marketPriceIndex.indexCode}) · PR = {Math.round(result.performanceRatio * 100)}% (فقد حرارة صيف {result.thermalPrBreakdown.cellSummerMaxTempC}°C بنحو {result.thermalPrBreakdown.summerPeakThermalLossPct}%) · تدهور 0.5%/سنة · استبدال عاكس سنة 12 ({result.marketPriceIndex.year12InverterReservePerKwJod} د.أ/kW){hasBatteries ? ` + بطارية سنة ${result.batteryReplacementYear}` : ''} · التواصل: +962 77 079 5947 · moamenah1995@gmail.com.
         </div>
       </div>
     </div>

@@ -1,11 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 import { BrandLogo } from './BrandLogo';
 
 export const CompactFooter: React.FC = () => {
+  const { t, dir, isEn } = useLanguage();
+
   return (
     <footer
-      dir="rtl"
+      dir={dir}
       className="bg-slate-900 text-slate-200 border-t border-slate-800 py-6 px-4 sm:px-6"
     >
       <div className="max-w-6xl mx-auto space-y-4">
@@ -17,15 +20,18 @@ export const CompactFooter: React.FC = () => {
                 variant="icon"
                 sizeClass="w-7 h-7"
                 loading="lazy"
-                alt="شعار شمسنا الأردن"
+                alt={t('شعار شمسنا الأردن', 'Shamsna Jordan Logo')}
               />
               <span>
-                الإشراف الهندسي: <strong className="text-white">م. مؤمنة أحمد العليمات</strong>
+                {t('الإشراف الهندسي:', 'Engineering Supervision:')}{' '}
+                <strong className="text-white">
+                  {t('م. مؤمنة أحمد العليمات', 'Eng. Moameneh Ahmad Al-Oleimat')}
+                </strong>
               </span>
             </span>
             <span className="text-slate-400 hidden sm:inline" aria-hidden="true">·</span>
             <span className="inline-flex flex-wrap items-center gap-2">
-              <span>الهاتف / واتساب:</span>
+              <span>{t('الهاتف / واتساب:', 'Phone / WhatsApp:')}</span>
               <a
                 href="tel:+962770795947"
                 dir="ltr"
@@ -39,12 +45,12 @@ export const CompactFooter: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center min-h-[44px] px-2 py-2 rounded-lg font-semibold text-emerald-300 hover:text-emerald-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
               >
-                (واتساب)
+                {t('(واتساب)', '(WhatsApp)')}
               </a>
             </span>
             <span className="text-slate-400 hidden sm:inline" aria-hidden="true">·</span>
             <span className="inline-flex flex-wrap items-center gap-2">
-              <span>البريد الإلكتروني:</span>
+              <span>{t('البريد الإلكتروني:', 'Email:')}</span>
               <a
                 href="mailto:moamenah1995@gmail.com"
                 dir="ltr"
@@ -57,64 +63,97 @@ export const CompactFooter: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 shrink-0">
             <Link
+              to="/methodology"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-slate-100 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('المنهجية والافتراضات', 'Methodology')}
+            </Link>
+            <Link
+              to="/standards"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-emerald-300 hover:text-emerald-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('معايير السلامة والفحص', 'Safety & Standards')}
+            </Link>
+            <Link
+              to="/admin/market-prices"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-amber-200 hover:text-amber-100 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('تحديث الأسعار', 'Price Manager')}
+            </Link>
+            <Link
               to="/news"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-emerald-300 hover:text-emerald-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              المعرفة والأخبار
+              {t('المعرفة والأخبار', 'Knowledge Hub')}
             </Link>
             <Link
               to="/about"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              من نحن
+              {t('من نحن', 'About')}
             </Link>
             <Link
               to="/contact"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              اتصل بنا
+              {t('اتصل بنا', 'Contact')}
             </Link>
             <Link
               to="/privacy"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2 py-2 rounded-lg font-semibold text-slate-200 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              سياسة الخصوصية
+              {t('سياسة الخصوصية', 'Privacy')}
             </Link>
             <Link
               to="/terms"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2 py-2 rounded-lg font-semibold text-slate-200 hover:text-amber-200 hover:bg-slate-800 underline underline-offset-4 transition-colors"
             >
-              شروط الاستخدام
+              {t('شروط الاستخدام', 'Terms')}
             </Link>
             <span className="text-slate-300 tabular-nums px-1">
-              © {new Date().getFullYear()} شمسنا الأردن
+              © {new Date().getFullYear()} {t('شمسنا الأردن', 'Shamsna Jordan')}
             </span>
           </div>
         </div>
 
         {/* Clear Engineering Disclaimer & Large-Project Engineer Invitation */}
-        <div className="space-y-2 text-xs text-slate-300 leading-relaxed text-center lg:text-right">
+        <div className={`space-y-2 text-xs text-slate-300 leading-relaxed text-center ${isEn ? 'lg:text-left' : 'lg:text-right'}`}>
           <p>
-            <strong className="text-white">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
-            التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.{' '}
+            <strong className="text-white">
+              {t('تنويه (إخلاء مسؤولية هندسية):', 'Engineering Disclaimer:')}
+            </strong>{' '}
+            {t(
+              'التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.',
+              'Calculations on this platform are pre-feasibility estimates based on PVGIS 5.3 / Global Solar Atlas irradiation data and standard engineering benchmarks; they do not replace a certified site inspection.'
+            )}{' '}
             <strong className="text-amber-300">
-              للمشاريع الكبيرة (&gt; 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس طاقة متجددة مختص لإعداد الدراسة الموقعية والتصميم التنفيذي.
+              {t(
+                'للمشاريع الكبيرة (> 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس طاقة متجددة مختص لإعداد الدراسة الموقعية والتصميم التنفيذي.',
+                'For projects > 10 kW (C&I and factories), consult a licensed renewable energy engineer for a smart-meter load study and detailed design.'
+              )}
             </strong>
           </p>
           <p className="text-slate-300">
-            مصادر البيانات: PVGIS 5.3 (1994–2023) · Global Solar Atlas · هيئة تنظيم قطاع الطاقة والمعادن (EMRC) · شركات التوزيع الأردنية ·{' '}
-            <strong className="text-white">تاريخ آخر تحديث: ديسمبر 2026</strong>.
+            {t(
+              'مصادر البيانات: PVGIS 5.3 (1994–2023) · Global Solar Atlas · هيئة تنظيم قطاع الطاقة والمعادن (EMRC) · شركات التوزيع الأردنية ·',
+              'Data sources: PVGIS 5.3 (1994–2023) · Global Solar Atlas · EMRC Jordan · JEPCO / IDECO / EDCO ·'
+            )}{' '}
+            <strong className="text-white">
+              {t('تاريخ آخر تحديث: ديسمبر 2026', 'Last updated: December 2026')}
+            </strong>.
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11px] text-slate-300">
-            <span>✓ الحسابات مبنية على بيانات PVGIS 5.3 / Global Solar Atlas</span>
-            <span>✓ متوافق مع اشتراطات الربط لدى JEPCO / IDECO / EDCO</span>
-            <span>✓ دعم معايير السلامة الكهربائية (SPD Type 2، التأريض &lt; 5Ω، قواطع DC/AC)</span>
-            <span>✓ منهجية حساب ديناميكية مبنية على مناخ وظروف كل موقع</span>
+            <span>{t('✓ الحسابات مبنية على بيانات PVGIS 5.3 / Global Solar Atlas', '✓ PVGIS 5.3 / Global Solar Atlas irradiance')}</span>
+            <span>{t('✓ متوافق مع اشتراطات الربط لدى JEPCO / IDECO / EDCO', '✓ Compliant with JEPCO / IDECO / EDCO rules')}</span>
+            <span>{t('✓ دعم معايير السلامة الكهربائية (SPD Type 2، التأريض < 5Ω، قواطع DC/AC)', '✓ Safety standards (SPD Type II, Earth < 5Ω, DC/AC isolators)')}</span>
           </div>
         </div>
       </div>

@@ -1393,7 +1393,7 @@ export const TRUSTED_LOCAL_BRANDS_GUIDE: BrandRecommendation[] = [
   {
     categoryAr: 'ألواح شمسية (N-Type TOPCon)',
     brandsAr: 'JinkoSolar · LONGi · JA Solar · Trina Solar',
-    noteAr: 'تصنيف Tier-1 بضمان أداء خطي 25–30 سنة وشهادات مقاومة الرياح والأملاح والغبار (IEC 61215 / 61730).',
+    noteAr: 'تصنيف BNEF Tier 1 يقيس الملاءة المالية للمصنّع (Bankability) وليس جودة اللوح الفنية؛ يُشترط التحقق من شهادات IEC 61215 / 61730 وضمان الأداء الخطي 25–30 سنة.',
   },
   {
     categoryAr: 'الحماية والربط (Protection & Switchgear)',

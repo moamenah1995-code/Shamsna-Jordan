@@ -3,20 +3,39 @@ import { setLiveMarketPriceBenchmarks } from '../../data/marketPriceIndex';
 import { DEFAULT_PRICE_DATA } from '../prices/defaultPrices';
 import type { PriceData } from '../prices/types';
 
+const ADMIN_OVERRIDE_STORAGE_KEY = 'shams_admin_price_override_v1';
+
+function loadAdminOverride(): PriceData | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(ADMIN_OVERRIDE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PriceData;
+    if (parsed && typeof parsed === 'object' && parsed.prices_jod) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 interface SharedPriceStore {
   data: PriceData;
-  source: 'live_api' | 'fallback';
+  source: 'live_api' | 'admin_local' | 'fallback';
   versionTick: number;
   lastError: string | null;
   fetchedOnce: boolean;
 }
 
+const initialOverride = loadAdminOverride();
+
 const store: SharedPriceStore = {
-  data: DEFAULT_PRICE_DATA,
-  source: 'fallback',
+  data: initialOverride ?? DEFAULT_PRICE_DATA,
+  source: initialOverride ? 'admin_local' : 'fallback',
   versionTick: 0,
   lastError: null,
-  fetchedOnce: false,
+  fetchedOnce: Boolean(initialOverride),
 };
 
 let inflightPromise: Promise<void> | null = null;
@@ -28,7 +47,10 @@ function notifyListeners() {
   }
 }
 
-function applyPriceDataToMarketIndex(next: PriceData, source: 'live_api' | 'fallback') {
+function applyPriceDataToMarketIndex(
+  next: PriceData,
+  source: 'live_api' | 'admin_local' | 'fallback'
+) {
   store.data = next;
   store.source = source;
   store.versionTick += 1;
@@ -43,7 +65,41 @@ function applyPriceDataToMarketIndex(next: PriceData, source: 'live_api' | 'fall
   });
 }
 
+if (initialOverride) {
+  applyPriceDataToMarketIndex(initialOverride, 'admin_local');
+}
+
+export function saveCustomPrices(next: PriceData): void {
+  const stamped: PriceData = {
+    ...next,
+    last_updated: new Date().toISOString(),
+  };
+  try {
+    window.localStorage.setItem(ADMIN_OVERRIDE_STORAGE_KEY, JSON.stringify(stamped));
+  } catch {
+    // Ignore quota/private mode errors
+  }
+  store.fetchedOnce = true;
+  store.lastError = null;
+  applyPriceDataToMarketIndex(stamped, 'admin_local');
+  notifyListeners();
+}
+
+export function clearCustomPrices(): void {
+  try {
+    window.localStorage.removeItem(ADMIN_OVERRIDE_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  store.fetchedOnce = false;
+  applyPriceDataToMarketIndex(DEFAULT_PRICE_DATA, 'fallback');
+  notifyListeners();
+}
+
 async function fetchAndUpdatePrices(forceFresh: boolean): Promise<void> {
+  if (store.source === 'admin_local' && !forceFresh) {
+    return;
+  }
   if (inflightPromise && !forceFresh) {
     return inflightPromise;
   }
@@ -67,7 +123,6 @@ async function fetchAndUpdatePrices(forceFresh: boolean): Promise<void> {
       store.fetchedOnce = true;
       applyPriceDataToMarketIndex(parsed, 'live_api');
     } catch {
-      // Silently stay on local reference prices without surfacing a technical error banner to visitors.
       store.lastError = null;
       store.fetchedOnce = true;
       applyPriceDataToMarketIndex(store.data, store.source);
@@ -134,5 +189,7 @@ export function usePrices() {
     isLoading,
     error: store.lastError,
     refresh,
+    saveCustomPrices,
+    clearCustomPrices,
   };
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ArrowLeft,
   Banknote,
@@ -42,6 +43,8 @@ import { EngineeringAuditReportView } from './EngineeringAuditReportView';
 import { CableSizingCalculator } from './CableSizingCalculator';
 import { VerificationProtocolLab } from './VerificationProtocolLab';
 import { DynamicScenarioProjectionSection } from './DynamicScenarioProjectionSection';
+import { RegulatoryAndCommissioningSection } from './RegulatoryAndCommissioningSection';
+import { EditableAssumptionsModal } from './EditableAssumptionsModal';
 
 type ReferenceTabId =
   | 'equations'
@@ -82,6 +85,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
   onOpenCalculator,
   onChangeInput,
 }) => {
+  const { t, dir } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get('tab') as ReferenceTabId | null;
   const initialTrackParam = searchParams.get('track');
@@ -97,6 +101,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
   };
 
   const [activeTab, setActiveTab] = useState<ReferenceTabId>(resolveInitialTab);
+  const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
   const [lastVisitorTab, setLastVisitorTab] = useState<ReferenceTabId>(() => {
     const init = resolveInitialTab();
     return isVisitorTab(init) ? init : 'clients';
@@ -159,7 +164,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
     result.estimatedCostAvgJod + annualBillWithSolar * 25;
 
   return (
-    <section dir="rtl" className="py-10 sm:py-14 bg-slate-50">
+    <section dir={dir} className="py-10 sm:py-14 bg-slate-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
         {/* Context-Aware Page Header */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -168,31 +173,30 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               {audienceMode === 'visitor' ? (
                 <>
                   <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>دليل العميل المبسط · الأسعار والمعدات والترخيص</span>
+                  <span>{t('دليل العميل المبسط · الأسعار والمعدات والترخيص', 'Simplified Guide · Pricing, Equipment & Licensing')}</span>
                 </>
               ) : (
                 <>
                   <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>المنهجية الهندسية المتقدمة · IEC 61724 &amp; PVGIS 5.3</span>
+                  <span>{t('المنهجية الهندسية المتقدمة · IEC 61724 & PVGIS 5.3', 'Engineering Methodology · IEC 61724 & PVGIS 5.3')}</span>
                 </>
               )}
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
               {audienceMode === 'visitor'
-                ? 'دليل العميل المبسط للطاقة الشمسية في الأردن'
-                : 'المرجع الهندسي المتقدم للمختصين والمهندسين'}
+                ? t('دليل العميل المبسط للطاقة الشمسية في الأردن', 'Simplified Solar PV Guide for Jordan')
+                : t('المرجع الهندسي المتقدم للمختصين والمهندسين', 'Engineering Reference & Methodology')}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
               {audienceMode === 'visitor' ? (
                 <>
-                  مؤشر الأسعار الحالي، فترة الاسترداد، وكيفية التأكد من جودة الألواح وخطوات الترخيص في محافظة{' '}
-                  <strong className="text-slate-900">{result.governorate.nameAr}</strong> بلغة بسيطة بعيداً عن التعقيد الهندسي.
+                  {t('مؤشر الأسعار الحالي، فترة الاسترداد، وكيفية التأكد من جودة الألواح وخطوات الترخيص في محافظة', 'Current market pricing, payback, panel quality indicators, and licensing steps in')}{' '}
+                  <strong className="text-slate-900">{result.governorate.nameAr}</strong>
                 </>
               ) : (
                 <>
-                  المعادلات الفيزيائية الحية، تفصيل معامل الأداء (<span dir="ltr" className="font-mono-num font-bold text-slate-800">PR</span>)، بيانات الإشعاع والحرارة{' '}
-                  <span dir="ltr" className="font-mono-num font-bold text-slate-800">PVGIS 5.3</span> لمحافظة{' '}
-                  <strong className="text-slate-900">{result.governorate.nameAr}</strong>، تحليل الحساسية، واشتراطات الربط.
+                  {t('المعادلات الفيزيائية الحية، تفصيل معامل الأداء (PR)، بيانات الإشعاع والحرارة PVGIS 5.3 لمحافظة', 'Live equations, PR loss breakdown, PVGIS 5.3 irradiance data for')}{' '}
+                  <strong className="text-slate-900">{result.governorate.nameAr}</strong>
                 </>
               )}
             </p>
@@ -205,8 +209,8 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           >
             <span>
               {audienceMode === 'visitor'
-                ? 'فتح الحاسبة المنزلية المبسطة'
-                : 'فتح الحاسبة الهندسية المتقدمة'}
+                ? t('فتح الحاسبة المنزلية المبسطة', 'Open Homeowner Calculator')
+                : t('فتح الحاسبة الهندسية المتقدمة', 'Open Engineering Calculator')}
             </span>
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -216,7 +220,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
         <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3">
           <div
             role="tablist"
-            aria-label="فصل التبويبات بين دليل العميل المبسط والمنهجية الهندسية المتقدمة"
+            aria-label={t('فصل التبويبات بين دليل العميل المبسط والمنهجية الهندسية المتقدمة', 'Switch between simplified guide and engineering methodology')}
             className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
           >
             <button
@@ -224,7 +228,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               role="tab"
               aria-selected={audienceMode === 'visitor'}
               onClick={() => handleSelectAudience('visitor')}
-              className={`flex items-start gap-3 text-right px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
+              className={`flex items-start gap-3 ${dir === 'ltr' ? 'text-left' : 'text-right'} px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
                 audienceMode === 'visitor'
                   ? 'bg-amber-400 border-amber-500 text-slate-950'
                   : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -233,14 +237,14 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               <Home className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 space-y-0.5">
                 <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
-                  دليل الزوار وأصحاب المنازل
+                  {t('دليل الزوار وأصحاب المنازل', 'Homeowner & Visitor Guide')}
                 </div>
                 <div
                   className={`text-[11px] leading-snug ${
                     audienceMode === 'visitor' ? 'text-slate-900/80' : 'text-slate-500'
                   }`}
                 >
-                  تقدير التكلفة، جودة الألواح، وخطوات الترخيص بلغة مبسطة
+                  {t('تقدير التكلفة، جودة الألواح، وخطوات الترخيص بلغة مبسطة', 'Simplified pricing, equipment quality, and licensing guide')}
                 </div>
               </div>
             </button>
@@ -250,7 +254,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               role="tab"
               aria-selected={audienceMode === 'engineer'}
               onClick={() => handleSelectAudience('engineer')}
-              className={`flex items-start gap-3 text-right px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
+              className={`flex items-start gap-3 ${dir === 'ltr' ? 'text-left' : 'text-right'} px-4 py-3.5 rounded-xl border transition-colors cursor-pointer ${
                 audienceMode === 'engineer'
                   ? 'bg-slate-900 border-slate-900 text-white'
                   : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -264,14 +268,14 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               />
               <div className="min-w-0 space-y-0.5">
                 <div className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
-                  المنهجية المتقدمة للمهندسين والمختصين
+                  {t('المنهجية المتقدمة للمهندسين والمختصين', 'Advanced Engineering Methodology')}
                 </div>
                 <div
                   className={`text-[11px] leading-snug ${
                     audienceMode === 'engineer' ? 'text-slate-300' : 'text-slate-500'
                   }`}
                 >
-                  معادلات IEC 61724، بيانات PVGIS 5.3، تحليل الحساسية، وقيود الشبكة
+                  {t('معادلات IEC 61724، بيانات PVGIS 5.3، تحليل الحساسية، وقيود الشبكة', 'IEC 61724 equations, PVGIS 5.3 data, sensitivity & grid limits')}
                 </div>
               </div>
             </button>
@@ -281,11 +285,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 text-xs text-slate-500">
             {audienceMode === 'visitor' ? (
               <span>
-                المسار النشط: <strong className="text-slate-800">دليل العميل المبسط</strong> — محتوى واضح خالٍ من التعقيد الهندسي
+                {t('المسار النشط:', 'Active Track:')}{' '}
+                <strong className="text-slate-800">{t('دليل العميل المبسط', 'Simplified Guide')}</strong>
               </span>
             ) : (
               <span>
-                المسار النشط: <strong className="text-slate-800">المرجع الهندسي</strong> — نماذج فيزيائية ومعايير تصميمية كاملة
+                {t('المسار النشط:', 'Active Track:')}{' '}
+                <strong className="text-slate-800">{t('المرجع الهندسي', 'Engineering Reference')}</strong>
               </span>
             )}
             <button
@@ -294,8 +300,8 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               className="font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
             >
               {audienceMode === 'visitor'
-                ? 'التبديل إلى المنهجية المتقدمة للمهندسين ←'
-                : 'التبديل إلى دليل الزوار المبسط ←'}
+                ? t('التبديل إلى المنهجية المتقدمة للمهندسين ←', 'Switch to Engineering Methodology →')
+                : t('التبديل إلى دليل الزوار المبسط ←', 'Switch to Simplified Guide →')}
             </button>
           </div>
 
@@ -777,6 +783,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
             >
               <JordanLicensingProcedureSection selectedUtilityId={result.utility.id} />
             </AccordionCard>
+            <RegulatoryAndCommissioningSection compact />
           </div>
         )}
 
@@ -875,6 +882,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               audienceMode="visitor"
               defaultOpenFirst={false}
             />
+            <RegulatoryAndCommissioningSection compact />
           </div>
         )}
 
@@ -900,6 +908,20 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAssumptionsModal(true)}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-900 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <span>{t('تعديل افتراضات وضع الخبير', 'Edit Expert Assumptions')}</span>
+            </button>
+            <Link
+              to="/admin/market-prices"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 bg-slate-100 border border-slate-300 hover:border-slate-900 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <span>{t('تحديث الأسعار الشهرية', 'Monthly Price Manager')}</span>
+            </Link>
             <a
               href="tel:+962770795947"
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap"
@@ -920,6 +942,15 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
           </div>
         </div>
       </div>
+
+      <EditableAssumptionsModal
+        isOpen={showAssumptionsModal}
+        governorateNameAr={result.governorate.nameAr}
+        initialPsh={result.governorate.psh}
+        initialShadingLossPct={result.shadingLossPct}
+        systemSizeKwp={result.systemSizeKwp}
+        onClose={() => setShowAssumptionsModal(false)}
+      />
     </section>
   );
 };

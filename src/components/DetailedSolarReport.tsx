@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  MANDATORY_ENGINEERING_DISCLAIMER_AR,
+  SHADING_3D_WARNING_AR,
+} from '../constants/engineeringDisclaimer';
 import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import {
@@ -1318,12 +1322,23 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
             </div>
 
             <div className="mt-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-[11px] text-slate-700 leading-relaxed space-y-1">
+                <div className="font-extrabold text-slate-900">
+                  المتطلبات التنظيمية والفنية (NEPCO Grid Code &amp; EMRC):
+                </div>
+                <div>• يجب أن يكون العاكس المقترح مدرجاً في قائمة العواكس المعتمدة حديثاً من شركة الكهرباء الوطنية (NEPCO Approved Inverters List).</div>
+                <div>• إلزامية الحماية من الجزر (Anti-Islanding) · للمشاريع فوق 30 kW يلزم التحكم بمعامل القدرة (Reactive Power) حسب تعليمات EMRC/ERC.</div>
+                <div>• مقاومة التأريض ≤ 5 أوم (أو 10 أوم حسب الشركة الموزعة) · أحمال رياح 120–150 كم/ساعة وفق كود الأبنية الأردني.</div>
+                <div className="text-amber-900 font-bold pt-1">
+                  تحذير التظليل الجزئي: {SHADING_3D_WARNING_AR}
+                </div>
+              </div>
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="ختم منصة شمسنا الأردن" />
+                  <BrandLogo variant="seal" sizeClass="w-14 h-14" alt="شعار منصة شمسنا الأردن" />
                   <div className="space-y-0.5 text-xs">
                     <div className="font-extrabold text-slate-900">
-                      صادر ومعتمد عبر منصة «شمسنا الأردن» للدراسات الهندسية
+                      تقرير تقديري أولي صادر عبر منصة «شمسنا الأردن»
                     </div>
                     <div className="text-slate-600">
                       الإشراف الهندسي: <strong>م. مؤمنة أحمد العليمات</strong> · مرجع{' '}
@@ -1335,9 +1350,10 @@ export const DetailedSolarReport: React.FC<DetailedSolarReportProps> = ({
                   PVGIS 5.3 · IEC 61724
                 </div>
               </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed pt-2 border-t border-slate-200">
-                <strong className="text-slate-900">إخلاء مسؤولية قانونية وهندسية:</strong> هذا التقرير هو دراسة جدوى أولية (Pre-Feasibility Study) ولا يغني عن الكشف الميداني المعتمد من مهندس مسجل في نقابة المهندسين الأردنيين، ولا يعتبر عرضاً مالياً ملزماً. يتم تعديل الأسعار أسبوعياً تبعاً لتغير التكلفة والبيع في السوق المحلي.
-              </p>
+              <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 text-[10.5px] text-amber-950 leading-relaxed">
+                <strong className="text-slate-900 block mb-0.5">إخلاء مسؤولية هندسي:</strong>
+                {MANDATORY_ENGINEERING_DISCLAIMER_AR}
+              </div>
             </div>
           </div>
 

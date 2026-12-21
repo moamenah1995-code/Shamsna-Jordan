@@ -7,8 +7,10 @@ import {
   FileSpreadsheet,
   Printer,
   ShieldAlert,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { EditableAssumptionsModal } from '../EditableAssumptionsModal';
 import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
 import { usePrices } from '../../lib/hooks/usePrices';
 import {
@@ -70,6 +72,7 @@ import {
   GuidedFlowHeaderProgress,
   VisitorPieBreakdownChart,
 } from './GuidedFlowPrimitives';
+import { Seasonal12MonthBillsPanel } from './Seasonal12MonthBillsPanel';
 
 interface IndustrialGuidedFlowProps {
   onBackToPortal: () => void;
@@ -122,6 +125,7 @@ export const IndustrialGuidedFlow: React.FC<IndustrialGuidedFlowProps> = ({
   });
   const [showRfpModal, setShowRfpModal] = useState(false);
   const [showExecutiveSummary, setShowExecutiveSummary] = useState(false);
+  const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
 
   const viewMode = draft.viewMode ?? 'visitor';
   const industryType = draft.industryType ?? 'food_processing';
@@ -803,6 +807,17 @@ export const IndustrialGuidedFlow: React.FC<IndustrialGuidedFlowProps> = ({
               />
             )}
 
+            <Seasonal12MonthBillsPanel
+              sector="industrial"
+              currentMonthlyKwh={draft.monthlyKwh}
+              onApplyMonthlyAverage={(avgMonthlyKwh) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  monthlyKwh: avgMonthlyKwh,
+                }))
+              }
+            />
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="block space-y-1.5">
                 <span className="text-xs font-bold text-slate-800">ذروة الطلب (Peak Demand kW)</span>
@@ -1101,7 +1116,15 @@ export const IndustrialGuidedFlow: React.FC<IndustrialGuidedFlowProps> = ({
                       : 'ملخص خفض تكاليف الطاقة والطلب (Peak Shaving) لمصنعك'}
                   </h2>
                 </div>
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setShowAssumptionsModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 font-bold text-slate-800 bg-slate-50 border border-slate-300 hover:border-slate-900 rounded-lg cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                    <span>الافتراضات الهندسية</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowExecutiveSummary(true)}
@@ -1118,6 +1141,10 @@ export const IndustrialGuidedFlow: React.FC<IndustrialGuidedFlowProps> = ({
                     تعديل المدخلات
                   </button>
                 </div>
+              </div>
+
+              <div className="bg-amber-50/60 border border-amber-200 rounded-xl px-4 py-2.5 text-[11px] text-amber-950 leading-relaxed">
+                <strong>تنويه هندسي وتنظيمي (C&amp;I):</strong> التصميم النهائي للمنشآت الصناعية يتطلب دراسة <strong>ملف أحمال (Load Profile)</strong> مستخرج من <strong>عداد ذكي</strong> مع دراسات الشبكة (Load Flow / Short Circuit فوق 500 kW). تعتمد الحسابات المالية على <strong>صافي الفوترة (Net Billing) الساري</strong> لدى {govContext.utilityId} وليس صافي القياس السابق.
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1634,6 +1661,15 @@ export const IndustrialGuidedFlow: React.FC<IndustrialGuidedFlowProps> = ({
           </div>
         </div>
       )}
+
+      <EditableAssumptionsModal
+        isOpen={showAssumptionsModal}
+        governorateNameAr={govContext.governorate.nameAr}
+        initialPsh={govContext.psh}
+        initialShadingLossPct={shadingLevel === 'heavy' ? 10 : shadingLevel === 'partial' ? 5 : 2}
+        systemSizeKwp={industrialAnalysis.base.systemSizeKwp}
+        onClose={() => setShowAssumptionsModal(false)}
+      />
     </section>
   );
 };

@@ -4,6 +4,10 @@ import { toJpeg } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import { BrandLogo } from '../../components/BrandLogo';
 import {
+  MANDATORY_ENGINEERING_DISCLAIMER_AR,
+  SHADING_3D_WARNING_AR,
+} from '../../constants/engineeringDisclaimer';
+import {
   Area,
   AreaChart,
   CartesianGrid,
@@ -424,7 +428,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
               المحرك الحسابي المطوّر للقطاعات الأردنية (منزلي، تجاري، وصناعي)
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-              محرك مستقل لإعداد تقديرات هندسية عالية الدقة لشرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار بطاقة المواصفات الهندسية تمهيداً للكشف الميداني.
+              محرك مستقل لإعداد تقديرات أولية ودراسة جدوى مبدئية لشرائح التعرفة الأردنية الأربعة، مقارنة أنظمة التشغيل الثلاثة (On-Grid، هجين LiFePO4، و Off-Grid)، وإصدار ملخص مواصفات تمهيداً للكشف الميداني والتصميم المختوم.
             </p>
           </div>
 
@@ -2029,7 +2033,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                     <tr>
                       <td className="py-2.5 px-3 font-bold text-slate-900">الألواح الشمسية</td>
                       <td className="py-2.5 px-3 text-slate-700">
-                        N-Type TOPCon ثنائية الوجه (Tier-1: Jinko / LONGi / Trina / Canadian Solar / Philadelphia Solar)
+                        N-Type TOPCon ثنائية الوجه (IEC 61215/61730 — Jinko / LONGi / Trina / Canadian Solar / Philadelphia Solar)
                       </td>
                       <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
                         {result.panelCount} × {input.panelWattage}W
@@ -2039,8 +2043,8 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       <td className="py-2.5 px-3 font-bold text-slate-900">العاكس (Inverter)</td>
                       <td className="py-2.5 px-3 text-slate-700">
                         {result.architecture === 'on_grid'
-                          ? `Huawei SUN2000 / SMA / Sungrow (${result.systemSizeKwp > 5 ? '3 فاز' : '1 فاز'})`
-                          : `Deye / SolaX ${result.architecture === 'off_grid' ? 'Off-Grid' : 'Hybrid <10ms'} (${result.systemSizeKwp > 5 ? '3 فاز' : '1 فاز'})`}
+                          ? `علامة عالمية معتمدة (مدرج في NEPCO Approved Inverters List · Anti-Islanding${result.systemSizeKwp >= 30 ? ' · تحكم Reactive Power' : ''}) — Huawei SUN2000 / SMA / Sungrow (${result.systemSizeKwp > 5 ? '3 فاز' : '1 فاز'})`
+                          : `علامة عالمية معتمدة (Hybrid/Off-Grid · Anti-Islanding) — Deye / SolaX (${result.systemSizeKwp > 5 ? '3 فاز' : '1 فاز'})`}
                       </td>
                       <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
                         {result.inverterKw} kW
@@ -2050,7 +2054,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       <tr className="bg-amber-50/50">
                         <td className="py-2.5 px-3 font-bold text-slate-900">بطاريات التخزين</td>
                         <td className="py-2.5 px-3 text-slate-700">
-                          LiFePO4 (DoD 90% · كفاءة 95%) · صافي مستفاد {result.batteryUsableKwh} kWh (~{result.backupAutonomyHours} ساعة احتياطي)
+                          LiFePO4 — شهادات سلامة IEC 62619 / UL 1973 (DoD 90% · كفاءة 95%) · صافي مستفاد {result.batteryUsableKwh} kWh (~{result.backupAutonomyHours} ساعة احتياطي)
                         </td>
                         <td className="py-2.5 px-3 font-mono-num font-bold text-amber-800 whitespace-nowrap">
                           {result.batteryKwh} kWh
@@ -2058,11 +2062,11 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       </tr>
                     )}
                     <tr>
-                      <td className="py-2.5 px-3 font-bold text-slate-900">الهيكل المعدني</td>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">الهيكل المعدني وأحمال الرياح</td>
                       <td className="py-2.5 px-3 text-slate-700">
                         {input.mountingType === 'industrial_hangar' || input.sector === 'industrial'
-                          ? 'سكك ألمنيوم قصيرة (Mini Rails 6005-T5) + عزل EPDM للهناجر الصناعية'
-                          : 'حديد مجلفن على الساخن (HDG بسماكة جلفنة ≥ 85 ميكرون ومقاطع 2.5 ملم)'}
+                          ? 'سكك ألمنيوم مؤكسد (Mini Rails AL6005-T5) + عزل EPDM للهناجر (الساندويش بانل) — مصممة لأحمال رياح 120–150 كم/ساعة حسب كود الأبنية الأردني'
+                          : 'حديد مجلفن على الساخن (HDG ≥ 85µm) أو ألمنيوم مؤكسد / مطلي إيبوكسي — مصمم لأحمال رياح 120–150 كم/ساعة حسب كود الأبنية الأردني'}
                       </td>
                       <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
                         {result.requiredAreaM2} م²
@@ -2080,12 +2084,12 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 px-3 font-bold text-slate-900">لوحات الحماية والتأريض (BOS)</td>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">الكابلات والحماية والتأريض (BOS)</td>
                       <td className="py-2.5 px-3 text-slate-700">
-                        يشمل العرض لوحات حماية DC و AC مزودة بمانعات صواعق (SPD Type 2) وقواطع تيار تسربي (RCCB) وهو شرط إلزامي لموافقة شركات التوزيع (JEPCO/IDECO/EDCO)، مع كابلات {result.systemSizeKwp <= 6 ? '4 أو 6' : '6'} ملم² XLPO وبئر تأريض
+                        كابلات DC من نوع H1Z2Z2-K مقطع 6 مم² مقاومة للأشعة UV والحرارة · مانع زيادة جهد SPD Type 2 (لجانبي DC و AC) · قواطع AC ذات منحنيات فصل B/C/D حسب الحمل · قاطع تسربي RCCB · نظام تأريض
                       </td>
                       <td className="py-2.5 px-3 font-mono-num font-bold whitespace-nowrap">
-                        &lt; 5 Ω
+                        ≤ 5–10 Ω
                       </td>
                     </tr>
                   </tbody>
@@ -2157,20 +2161,21 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
                 </table>
               </div>
 
-              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-[11px] text-slate-700 leading-relaxed space-y-2">
+              <div className="bg-amber-50/70 border border-amber-300 rounded-xl p-3.5 text-[11px] text-amber-950 leading-relaxed space-y-2">
                 <div>
-                  <strong className="text-slate-900">تنويه (إخلاء مسؤولية هندسية):</strong>{' '}
-                  التقديرات والحسابات المقدمة عبر هذه المنصة هي دراسات جدوى أولية وأرقام تقريبية تعتمد على بيانات الإشعاع الشمسي (PVGIS 5.3 / Global Solar Atlas) والمعايير الهندسية القياسية، ولا تغني عن الزيارة الميدانية.{' '}
-                  <strong className="text-amber-900">
-                    للمشاريع الكبيرة (&gt; 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس مختص قبل التنفيذ.
-                  </strong>
+                  <strong className="text-slate-900">تحذير التظليل الجزئي:</strong>{' '}
+                  {SHADING_3D_WARNING_AR}
+                </div>
+                <div className="pt-2 border-t border-amber-200">
+                  <strong className="text-slate-900 block mb-0.5">إخلاء مسؤولية هندسي:</strong>
+                  {MANDATORY_ENGINEERING_DISCLAIMER_AR}
                 </div>
                 <div className="pt-2 border-t border-amber-200/80 text-slate-800 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <BrandLogo variant="icon" sizeClass="w-7 h-7" alt="ختم منصة شمسنا الأردن" />
+                    <BrandLogo variant="icon" sizeClass="w-7 h-7" alt="شعار منصة شمسنا الأردن" />
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                       <span>
-                        <strong>الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة)
+                        <strong>الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات (بكالوريوس هندسة صناعية · ماجستير هندسة طاقة متجددة · نقابة المهندسين الأردنيين)
                       </span>
                       <span dir="ltr" className="font-mono-num font-bold">+962 77 079 5947</span>
                       <span dir="ltr" className="font-mono-num">moamenah1995@gmail.com</span>

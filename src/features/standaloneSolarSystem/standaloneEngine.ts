@@ -330,8 +330,8 @@ function buildDynamicEngineeringSpecs(params: {
 
   const pvRecommendationAr =
     sector === 'industrial' || systemSizeKwp >= 15
-      ? 'ألواح N-Type TOPCon ثنائية الوجه (Tier-1) مثل Trina Vertex N أو Canadian Solar TOPBiHiKu (610W–700W)، أو Philadelphia Solar المصنعة محلياً في القسطل.'
-      : 'ألواح N-Type TOPCon ثنائية الوجه (Tier-1) بقدرة 580W–610W مثل Jinko Tiger Neo أو LONGi Hi-MO 7 أو Philadelphia Solar الأردنية بضمان خطي 30 سنة.';
+      ? 'ألواح N-Type TOPCon ثنائية الوجه (شهادات IEC 61215/61730، مصنّعون بملاءة مالية BNEF Tier 1) مثل Trina Vertex N أو Canadian Solar TOPBiHiKu (610W–700W)، أو Philadelphia Solar المصنعة محلياً في القسطل.'
+      : 'ألواح N-Type TOPCon ثنائية الوجه (شهادات IEC 61215/61730) بقدرة 580W–610W مثل Jinko Tiger Neo أو LONGi Hi-MO 7 أو Philadelphia Solar الأردنية بضمان خطي 30 سنة.';
 
   const inverterAndBatteryAr =
     architecture === 'on_grid'

@@ -516,7 +516,7 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
           defaultOpen={false}
           icon={<ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
           title="مقارنة الجودة والمواصفات الفنية (Datasheet Specs) قبل الشراء"
-          subtitle="صفّ المكونات حسب الفئة أو مستوى الجودة (نخب أول / قياسي / اقتصادي)"
+          subtitle="صفّ المكونات حسب الفئة (علامات عالمية معتمدة / قياسي / اقتصادي) — ملاحظة: تصنيف BNEF Tier 1 يُنطبق حصراً على مصنّعي الألواح الشمسية وليس البطاريات أو العواكس"
           meta={`${visibleDatasheetRows.length} صنف`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -549,7 +549,7 @@ export const SolarBosComponentsGuide: React.FC<SolarBosComponentsGuideProps> = (
               {(
                 [
                   { id: 'all', label: 'كل المستويات' },
-                  { id: 'tier1_premium', label: 'نخب أول (Tier 1)' },
+                  { id: 'tier1_premium', label: 'علامات عالمية معتمدة (Top-Tier)' },
                   { id: 'mid_high_value', label: 'قيمة عالية / قياسي' },
                   { id: 'economic', label: 'اقتصادي' },
                 ] as const

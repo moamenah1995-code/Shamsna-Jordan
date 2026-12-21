@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, FileText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Globe } from 'lucide-react';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { useLanguage } from '../context/LanguageContext';
 import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
@@ -27,6 +28,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeServiceId = null,
   isEngineerRoute = false,
 }) => {
+  const { t, isEn, toggleLang } = useLanguage();
   const isHomeActive = currentPath === '/';
   const isVisitorPortalActive =
     currentPath === '/visitor' || currentPath.startsWith('/visitor/');
@@ -97,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             alt="الشعار الرسمي لمنصة شمسنا الأردن"
           />
           <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
-            شمسنا الأردن
+            {t('شمسنا الأردن', 'Shamsna Jordan')}
           </span>
         </a>
 
@@ -114,7 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className={navLinkClass(isHomeActive)}
           >
-            الرئيسية
+            {t('الرئيسية', 'Home')}
           </a>
           <a
             href="/visitor"
@@ -124,7 +126,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className={navLinkClass(isVisitorPortalActive)}
           >
-            بوابة الزوار
+            {t('بوابة الزوار', 'Visitor Portal')}
           </a>
           <a
             href="/engineer"
@@ -134,7 +136,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className={navLinkClass(isEngineerPortalActive)}
           >
-            لوحة المهندسين
+            {t('لوحة المهندسين', 'Engineer Desk')}
           </a>
           <a
             href="/services"
@@ -144,7 +146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className={navLinkClass(isDirectoryActive)}
           >
-            كل الأدوات
+            {t('كل الأدوات', 'All Tools')}
           </a>
           <a
             href="/news"
@@ -154,48 +156,66 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className={navLinkClass(isKnowledgeHubActive)}
           >
-            المعرفة والأخبار
+            {t('المعرفة والأخبار', 'Knowledge Hub')}
           </a>
         </nav>
 
-        {/* Zone 3: 1 primary CTA */}
-        <div className="relative inline-flex items-center shrink-0 group/cta">
-          {!isQuoteRoute && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-1 rounded-xl bg-gradient-to-l from-amber-400/40 via-amber-500/20 to-amber-300/40 blur-md cta-halo-layer group-hover/cta:opacity-90 transition-opacity duration-200"
-            />
-          )}
+        {/* Zone 3: Language toggle + 1 primary CTA */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={handleQuoteCtaClick}
-            className={`relative inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold rounded-xl overflow-hidden whitespace-nowrap shrink-0 cursor-pointer border transition-[transform,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-              isQuoteRoute
-                ? 'bg-amber-400 text-slate-950 font-extrabold border-amber-500 shadow-[0_6px_18px_-3px_rgba(245,158,11,0.48)] hover:bg-amber-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]'
-                : 'text-white bg-slate-900 border-amber-400/45 shadow-[0_4px_14px_-3px_rgba(15,23,42,0.45),0_2px_10px_-2px_rgba(245,158,11,0.28)] hover:bg-slate-950 hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-4px_rgba(245,158,11,0.44)] active:translate-y-0 active:scale-[0.97]'
-            } ${clickBurst ? 'ring-2 ring-amber-400/75 ring-offset-2 ring-offset-white' : ''}`}
+            onClick={toggleLang}
+            aria-label={t('Switch to English', 'التبديل إلى العربية')}
+            className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-slate-900 text-xs font-bold text-slate-800 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
-            {isQuoteRoute ? (
-              <CheckCircle2
-                className="relative z-10 w-4 h-4 text-slate-950 shrink-0"
-                aria-hidden="true"
-              />
-            ) : (
-              <FileText
-                className="relative z-10 w-4 h-4 text-amber-400 shrink-0"
-                aria-hidden="true"
-              />
-            )}
-
-            <span className="relative z-10">طلب عروض أسعار</span>
-
-            {!isQuoteRoute && (
-              <ArrowLeft
-                className="relative z-10 w-3.5 h-3.5 text-amber-300 opacity-85 shrink-0 transition-transform duration-200 group-hover/cta:-translate-x-1"
-                aria-hidden="true"
-              />
-            )}
+            <Globe className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+            <span>{isEn ? 'عربي' : 'EN'}</span>
           </button>
+
+          <div className="relative inline-flex items-center shrink-0 group/cta">
+            {!isQuoteRoute && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-1 rounded-xl bg-gradient-to-l from-amber-400/40 via-amber-500/20 to-amber-300/40 blur-md cta-halo-layer group-hover/cta:opacity-90 transition-opacity duration-200"
+              />
+            )}
+            <button
+              type="button"
+              onClick={handleQuoteCtaClick}
+              className={`relative inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold rounded-xl overflow-hidden whitespace-nowrap shrink-0 cursor-pointer border transition-[transform,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                isQuoteRoute
+                  ? 'bg-amber-400 text-slate-950 font-extrabold border-amber-500 shadow-[0_6px_18px_-3px_rgba(245,158,11,0.48)] hover:bg-amber-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]'
+                  : 'text-white bg-slate-900 border-amber-400/45 shadow-[0_4px_14px_-3px_rgba(15,23,42,0.45),0_2px_10px_-2px_rgba(245,158,11,0.28)] hover:bg-slate-950 hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-4px_rgba(245,158,11,0.44)] active:translate-y-0 active:scale-[0.97]'
+              } ${clickBurst ? 'ring-2 ring-amber-400/75 ring-offset-2 ring-offset-white' : ''}`}
+            >
+              {isQuoteRoute ? (
+                <CheckCircle2
+                  className="relative z-10 w-4 h-4 text-slate-950 shrink-0"
+                  aria-hidden="true"
+                />
+              ) : (
+                <FileText
+                  className="relative z-10 w-4 h-4 text-amber-400 shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+
+              <span className="relative z-10">{t('طلب عروض أسعار', 'Request Quotes')}</span>
+
+              {!isQuoteRoute &&
+                (isEn ? (
+                  <ArrowRight
+                    className="relative z-10 w-3.5 h-3.5 text-amber-300 opacity-85 shrink-0 transition-transform duration-200 group-hover/cta:translate-x-1"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <ArrowLeft
+                    className="relative z-10 w-3.5 h-3.5 text-amber-300 opacity-85 shrink-0 transition-transform duration-200 group-hover/cta:-translate-x-1"
+                    aria-hidden="true"
+                  />
+                ))}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -212,7 +232,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className={mobileLinkClass(isHomeActive)}
         >
-          الرئيسية
+          {t('الرئيسية', 'Home')}
         </a>
         <a
           href="/visitor"
@@ -222,7 +242,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className={mobileLinkClass(isVisitorPortalActive)}
         >
-          بوابة الزوار
+          {t('بوابة الزوار', 'Visitor Portal')}
         </a>
         <a
           href="/engineer"
@@ -232,7 +252,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className={mobileLinkClass(isEngineerPortalActive)}
         >
-          لوحة المهندسين
+          {t('لوحة المهندسين', 'Engineer Desk')}
         </a>
         <a
           href="/services"
@@ -242,7 +262,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className={mobileLinkClass(isDirectoryActive)}
         >
-          كل الأدوات
+          {t('كل الأدوات', 'All Tools')}
         </a>
         <a
           href="/news"
@@ -252,7 +272,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className={mobileLinkClass(isKnowledgeHubActive)}
         >
-          المعرفة والأخبار
+          {t('المعرفة والأخبار', 'Knowledge Hub')}
         </a>
       </nav>
     </header>

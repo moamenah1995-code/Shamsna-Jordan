@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Cpu,
+  Download,
   FileSpreadsheet,
   Printer,
   ShieldAlert,
@@ -396,6 +397,27 @@ export const HourlyCsvUploadBox: React.FC<HourlyCsvUploadBoxProps> = ({
               <span>مسح</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              const rows = ['hour,load_kw'];
+              for (let h = 0; h < 24; h++) {
+                const kw = h >= 9 && h <= 16 ? 85 : h >= 7 && h <= 20 ? 50 : 22;
+                rows.push(`${String(h).padStart(2, '0')}:00,${kw}`);
+              }
+              const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'shamsna-hourly-load-template.csv';
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex items-center gap-1 min-h-[40px] px-3 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:border-slate-900 rounded-xl cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+            <span>قالب CSV</span>
+          </button>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}

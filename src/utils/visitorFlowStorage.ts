@@ -11,6 +11,8 @@ export type VisitorSectorKey = 'residential' | 'commercial' | 'industrial';
 
 export type ResidentialPeakTiming = 'daytime' | 'nighttime' | 'balanced';
 
+export type ResidentialRoofTypeId = 'concrete' | 'sandwich_panel' | 'tile';
+
 export type RoofMapTypeId = 'hybrid' | 'satellite' | 'roadmap' | 'terrain';
 
 export type SurroundingBuildingsLevel = 'none' | 'partial_low' | 'adjacent_taller';
@@ -227,6 +229,7 @@ export interface ResidentialFlowDraft {
   siteAddressAr?: string;
   roofInspected?: boolean;
   roofAreaM2?: number | null;
+  roofType?: ResidentialRoofTypeId;
   roofAzimuthDeg?: number;
   buildingFloors?: number;
   buildingHeightM?: number;
@@ -544,6 +547,7 @@ export const DEFAULT_RESIDENTIAL_DRAFT: ResidentialFlowDraft = {
   siteAddressAr: '',
   roofInspected: false,
   roofAreaM2: null,
+  roofType: 'concrete',
   roofAzimuthDeg: 180,
   buildingFloors: 2,
   buildingHeightM: 6.6,

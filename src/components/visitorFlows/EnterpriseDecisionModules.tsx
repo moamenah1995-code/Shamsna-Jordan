@@ -9,6 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo';
+import {
+  MANDATORY_ENGINEERING_DISCLAIMER_AR,
+  MINIMUM_BOQ_SPECS_AR,
+  SHADING_3D_WARNING_AR,
+} from '../../constants/engineeringDisclaimer';
 import { formatJod, formatNumber } from '../../utils/calculatorEngine';
 import {
   ENTERPRISE_BENCHMARK_CASE_STUDIES,
@@ -1004,11 +1009,21 @@ export const IndustrialDecisionReportModal: React.FC<
             <h3 className="font-display text-sm font-extrabold text-slate-900">10. الملاحق الفنية (المواصفات المرجعية المقترحة)</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                <strong>ألواح شمسية (N-Type TOPCon 580–650W):</strong> كفاءة ≥ 22.3%، معامل حرارة -0.29%/°C، شهادة IEC 61215 / 61730، ضمان أداء خطي 25–30 سنة (Jinko / LONGi / JA Solar / Trina).
+                <strong>ألواح شمسية (N-Type TOPCon 580–650W):</strong> كفاءة ≥ 22.3%، معامل حرارة -0.29%/°C، شهادة IEC 61215 / 61730، ضمان أداء خطي 25–30 سنة (مصنّعون ذوو ملاءة BNEF Tier 1 مثل Jinko / LONGi / JA Solar / Trina).
               </div>
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                <strong>عاكسات صناعية (String Inverters 50–150 kW):</strong> THD &lt; 3%، حماية IP66، SPD Type 2 مدمج، AFCI، توافق IEC 61000-3-12، اتصال Modbus/TCP (Huawei / Sungrow / SMA).
+                <strong>عاكسات صناعية (مدرجة في NEPCO Approved Inverters List):</strong> THD &lt; 3%، حماية IP66، Anti-Islanding، تحكم بالقدرة غير الفعالة (Reactive Power &gt; 30 kW)، SPD Type 2 مدمج، AFCI، اتصال Modbus/TCP.
               </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <strong>الكوابل والحماية الدنيا (BOQ):</strong> {MINIMUM_BOQ_SPECS_AR.dcCable} · {MINIMUM_BOQ_SPECS_AR.spdAndBreakers}
+              </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <strong>هياكل التركيب والتأريض:</strong> {MINIMUM_BOQ_SPECS_AR.mounting} · {MINIMUM_BOQ_SPECS_AR.earthing}
+              </div>
+            </div>
+
+            <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-950 leading-relaxed">
+              <strong>تحذير التظليل الجزئي:</strong> {SHADING_3D_WARNING_AR}
             </div>
 
             <div className="p-4 bg-slate-100 border border-slate-300 rounded-xl space-y-2 text-[11px] leading-relaxed">
@@ -1016,17 +1031,20 @@ export const IndustrialDecisionReportModal: React.FC<
                 <strong>الإشراف الهندسي:</strong> م. مؤمنة أحمد العليمات — بكالوريوس هندسة صناعية | ماجستير هندسة طاقة متجددة | نقابة المهندسين الأردنيين.
               </p>
               <div>
-                <strong>إخلاء المسؤولية:</strong> هذا التقرير هو دراسة جدوى أولية (Pre-Feasibility Study) ولا يغني عن:
+                <strong>المتطلبات التنظيمية الملزمة قبل التنفيذ ({props.utilityId} / EMRC / NEPCO):</strong>
                 <ol className="list-decimal pr-5 mt-1 space-y-0.5">
-                  <li>الكشف الميداني المعتمد من مهندس مسجل في نقابة المهندسين الأردنيين</li>
-                  <li>دراسة انسياب الأحمال (Load Flow Study) للمشاريع &gt; 500 kW</li>
-                  <li>دراسة دوائر القصر (Short Circuit Analysis) للمشاريع &gt; 500 kW</li>
-                  <li>الفحص الإنشائي للسطح / الموقع</li>
-                  <li>الموافقة الرسمية من شركة التوزيع المختصة ({props.utilityId})</li>
+                  <li>الكشف الميداني والفحص الإنشائي (خاصة لأسطح الساندويش بانل) بواسطة مهندس مسجل في نقابة المهندسين الأردنيين</li>
+                  <li>دراسة انسياب الأحمال (Load Flow) ودوائر القصر (Short Circuit) للمشاريع &gt; 500 kW</li>
+                  <li>التحقق من إدراج العواكس في قائمة NEPCO Approved Inverters List ومتطلبات معامل القدرة للمشاريع &gt; 30 kW</li>
+                  <li>مقاومة التأريض ≤ 5 أوم (أو 10 أوم حسب مواصفات {props.utilityId}) والموافقة الرسمية على الربط وصافي الفوترة</li>
                 </ol>
               </div>
+              <div className="p-3 bg-amber-50 border border-amber-400 rounded-lg text-amber-950">
+                <strong className="text-slate-900 block mb-0.5">إخلاء مسؤولية هندسي:</strong>
+                {MANDATORY_ENGINEERING_DISCLAIMER_AR}
+              </div>
               <p>
-                هذا التقرير لا يعتبر عرضاً مالياً ملزماً، وقد تختلف التكلفة النهائية بنسبة <strong>±15%</strong> حسب ظروف الموقع الفعلية.
+                قد تختلف التكلفة التقديرية النهائية بنسبة <strong>±15%</strong> حسب ظروف الموقع الفعلية وأسعار التوريد.
               </p>
             </div>
           </section>

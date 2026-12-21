@@ -97,6 +97,16 @@ const IndustrialGuidedFlow = lazy(() =>
     default: m.IndustrialGuidedFlow,
   }))
 );
+const RegulatoryAndCommissioningSection = lazy(() =>
+  import('./RegulatoryAndCommissioningSection').then((m) => ({
+    default: m.RegulatoryAndCommissioningSection,
+  }))
+);
+const MarketPricesAdminPage = lazy(() =>
+  import('./MarketPricesAdminPage').then((m) => ({
+    default: m.MarketPricesAdminPage,
+  }))
+);
 
 export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   inputMode: 'kwh',
@@ -616,6 +626,40 @@ export const SecondaryAppShell: React.FC = () => {
                   />
                 </Suspense>
               }
+            />
+            <Route
+              path="/standards"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SEOHead
+                    title="معايير السلامة والفحص والإطار التنظيمي | شمسنا الأردن"
+                    description="التمييز بين صافي الفوترة (الساري) وصافي القياس (السابق) في الأردن، ومعايير الحماية الكهربائية والهيكل واختبارات التشغيل والتسليم (Commissioning)."
+                    canonicalPath="/standards"
+                  />
+                  <RegulatoryAndCommissioningSection
+                    standalonePage
+                    onBackHome={() => handleNavigateSeoPath('/')}
+                  />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/admin/market-prices"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SEOHead
+                    title="تحديث أسعار السوق الأردني وتعليمات EMRC | شمسنا الأردن"
+                    description="لوحة إدارة شهرية لتحديث أسعار الألواح والعاكسات والبطاريات وتعرفة صافي الفوترة وشرائح الكهرباء الأردنية."
+                    canonicalPath="/admin/market-prices"
+                    noIndex
+                  />
+                  <MarketPricesAdminPage onBackHome={() => handleNavigateSeoPath('/')} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/prices-admin"
+              element={<Navigate to="/admin/market-prices" replace />}
             />
             <Route
               path="/about"

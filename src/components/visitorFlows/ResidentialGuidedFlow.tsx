@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  MANDATORY_ENGINEERING_DISCLAIMER_AR,
+  SHADING_3D_WARNING_AR,
+} from '../../constants/engineeringDisclaimer';
+import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -11,6 +15,7 @@ import {
   MapPin,
   Printer,
   ShieldCheck,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
@@ -27,6 +32,10 @@ import { inputValidator } from '../../utils/inputValidator';
 import { InputValidationMessage } from '../InputValidationMessage';
 import { MeterPhaseValidationCard } from '../MeterPhaseValidationCard';
 import {
+  EditableAssumptionsModal,
+  type EditableEngineeringAssumptions,
+} from '../EditableAssumptionsModal';
+import {
   DEFAULT_RESIDENTIAL_DRAFT,
   ROOF_OBSTACLE_OPTIONS,
   SURROUNDING_BUILDING_OPTIONS,
@@ -37,6 +46,7 @@ import {
   saveVisitorDraft,
   type ResidentialFlowDraft,
   type ResidentialPeakTiming,
+  type ResidentialRoofTypeId,
 } from '../../utils/visitorFlowStorage';
 import {
   BillOcrUploadBox,
@@ -78,6 +88,11 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [showEquipmentPdfPreview, setShowEquipmentPdfPreview] = useState(false);
   const [showLicensingGuide, setShowLicensingGuide] = useState(false);
+  const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
+  const [customAssumptions, setCustomAssumptions] = useState<{
+    assumptions: EditableEngineeringAssumptions;
+    pr: number;
+  } | null>(null);
 
   useEffect(() => {
     saveVisitorDraft('residential', draft);
@@ -126,6 +141,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
       coverageTargetPct: 100,
       systemArchitecture: 'on_grid',
       contractualPhase: draft.phase,
+      roofStructureType: draft.roofType ?? 'concrete',
       tiltDeg: draft.optimalTiltDeg,
       azimuthDeg: resolvedAzimuth,
       availableRoofAreaM2: draft.roofAreaM2 ?? null,
@@ -157,6 +173,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
       municipalityAr: draft.municipalityAr,
       sector: draft.tariffSector,
       contractualPhase: draft.phase,
+      roofStructureType: draft.roofType ?? 'concrete',
       tiltDeg: draft.optimalTiltDeg,
       azimuthDeg: resolvedAzimuth,
       availableRoofAreaM2: draft.roofAreaM2 ?? null,
@@ -351,6 +368,48 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                   ))}
                 </select>
               </label>
+            </div>
+
+            {/* Residential Roof Type Selector (باطون / شينكو / قرميد) */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-extrabold text-slate-900">نوع السطح المنزلي</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                {(
+                  [
+                    {
+                      id: 'concrete',
+                      title: 'باطون مسلح (سطح مستوٍ)',
+                      hint: 'هيكل بزاوية ميل مثلى أو أثقال (Ballast) لحماية العزل المائي.',
+                    },
+                    {
+                      id: 'sandwich_panel',
+                      title: 'شينكو / ساندويتش بانل',
+                      hint: 'تثبيت بمشابك مخصصة دون ثقب عشوائي مع مراعاة التهوية الخلفية.',
+                    },
+                    {
+                      id: 'tile',
+                      title: 'قرميد مائل',
+                      hint: 'خطافات فولاذية SS304 أسفل القرميد مع إحكام العزل ضد التسريب.',
+                    },
+                  ] as Array<{ id: ResidentialRoofTypeId; title: string; hint: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, roofType: opt.id }))}
+                    className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                      (draft.roofType ?? 'concrete') === opt.id
+                        ? 'bg-amber-50/70 border-2 border-amber-500 text-slate-950'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
+                    }`}
+                  >
+                    <div className="font-extrabold">{opt.title}</div>
+                    <div className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                      {opt.hint}
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="bg-amber-50/60 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -799,13 +858,42 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                     النظام المنزلي المقترح لمشروعك
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
-                >
-                  تعديل المدخلات
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAssumptionsModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:border-slate-900 text-xs font-bold text-slate-800 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                    <span>الافتراضات الهندسية (وضع الخبير)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
+                  >
+                    تعديل المدخلات
+                  </button>
+                </div>
+              </div>
+
+              {customAssumptions && (
+                <div className="bg-slate-900 text-slate-100 rounded-xl px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    معاينة وضع الخبير مفعّلة: <strong dir="ltr" className="font-mono-num text-amber-300">PR = {formatNumber(customAssumptions.pr * 100, 1)}%</strong> · <strong dir="ltr" className="font-mono-num text-amber-300">PSH = {formatNumber(customAssumptions.assumptions.psh, 2)}</strong> · تدهور {formatNumber(customAssumptions.assumptions.degradationPctPerYr, 2)}%/سنة (إنتاج تقديري: <strong dir="ltr" className="font-mono-num text-emerald-300">{formatNumber(feasibilityResult.systemSizeKwp * customAssumptions.assumptions.psh * customAssumptions.pr * 365, 0)} kWh/yr</strong>)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomAssumptions(null)}
+                    className="text-amber-300 underline underline-offset-2 font-bold cursor-pointer"
+                  >
+                    إلغاء المعاينة
+                  </button>
+                </div>
+              )}
+
+              <div className="bg-amber-50/60 border border-amber-200 rounded-xl px-4 py-2.5 text-[11px] text-amber-950 leading-relaxed">
+                <strong>تنويه تنظيمي:</strong> تعتمد الجدوى المالية على <strong>نظام صافي الفوترة (Net Billing) الساري</strong> لدى {draft.utilityId} (وليس صافي القياس السابق 1:1). مخرجات هذه الحاسبة دراسة جدوى أولية ولا تغني عن الكشف الميداني.
               </div>
 
               <MeterPhaseValidationCard validation={meterPhaseValidation} compact />
@@ -1102,21 +1190,27 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
 
               <div className="space-y-2.5">
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
-                  <span className="font-bold text-slate-900">الألواح الشمسية (Tier-1 N-Type)</span>
+                  <span className="font-bold text-slate-900">الألواح الشمسية (N-Type — IEC 61215/61730)</span>
                   <span className="font-mono-num font-extrabold text-slate-800">
                     {feasibilityResult.panelCount} لوح × 610W
                   </span>
                 </div>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
-                  <span className="font-bold text-slate-900">العاكس الشمسي (IP65 معتمد)</span>
+                  <span className="font-bold text-slate-900">العاكس الشمسي (IP65 · مدرج في NEPCO Approved List)</span>
                   <span className="font-mono-num font-extrabold text-slate-800">
-                    {feasibilityResult.inverterCapacityKw} kW ({draft.phase === '3_phase' ? '3 فاز' : '1 فاز'})
+                    {feasibilityResult.inverterCapacityKw} kW ({draft.phase === '3_phase' ? '3 فاز' : '1 فاز'}) · Anti-Islanding
                   </span>
                 </div>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
-                  <span className="font-bold text-slate-900">الكوابل الشمسية والحماية</span>
+                  <span className="font-bold text-slate-900">الكوابل والحماية الدنيا</span>
+                  <span className="font-semibold text-slate-800 text-left">
+                    H1Z2Z2-K 6mm² UV DC · SPD Type 2 (DC &amp; AC) · قواطع AC منحنى B/C · تأريض &lt; 5Ω (أو 10Ω)
+                  </span>
+                </div>
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
+                  <span className="font-bold text-slate-900">هياكل التركيب وأحمال الرياح</span>
                   <span className="font-semibold text-slate-800">
-                    XLPO 6mm² DC · مانع صواعق SPD Type 2 · قاطع DC &amp; AC + تأريض &lt; 5Ω
+                    ألمنيوم AL6005-T5 / حديد مجلفن (120–150 كم/ساعة — كود الأبنية الأردني)
                   </span>
                 </div>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between gap-2">
@@ -1136,6 +1230,15 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
                 )}
               </div>
 
+              <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-[11px] text-amber-950 leading-relaxed space-y-1.5">
+                <div>
+                  <strong>تحذير التظليل الجزئي:</strong> {SHADING_3D_WARNING_AR}
+                </div>
+                <div className="pt-1 border-t border-amber-200">
+                  <strong>إخلاء مسؤولية هندسي:</strong> {MANDATORY_ENGINEERING_DISCLAIMER_AR}
+                </div>
+              </div>
+
               <div className="flex items-center gap-2 text-xs text-slate-600 pt-2 border-t border-slate-200">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                 <span>
@@ -1146,6 +1249,16 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
           </div>
         </div>
       )}
+
+      <EditableAssumptionsModal
+        isOpen={showAssumptionsModal}
+        governorateNameAr={govContext.governorate.nameAr}
+        initialPsh={govContext.psh}
+        initialShadingLossPct={draft.shadingLossPct ?? 2}
+        systemSizeKwp={feasibilityResult.systemSizeKwp}
+        onClose={() => setShowAssumptionsModal(false)}
+        onApply={(assumptions, pr) => setCustomAssumptions({ assumptions, pr })}
+      />
     </section>
   );
 };
