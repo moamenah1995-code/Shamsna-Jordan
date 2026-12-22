@@ -52,38 +52,43 @@ interface ScriptOption {
   contactActions?: ChatContactActions;
 }
 
-const WELCOME_MESSAGE_TEXT = `أهلاً بك في منصة شمسنا الأردن 🌞
-أنا المساعد الذكي للمنصة، بإشراف المهندسة مؤمنة العليمات.
-كيف يمكنني مساعدتك اليوم؟ يرجى اختيار أحد الخيارات التالية:`;
+const WELCOME_MESSAGE_TEXT = `مرحباً بك في منصة شمسنا الأردن (engpvjo.com).
+أداة تقدير أولي ودراسة جدوى مبدئية بإشراف م. مؤمنة أحمد العليمات.
+اختر الموضوع المطلوب للعرض المباشر:`;
 
 const MAIN_MENU_OPTIONS: ScriptOption[] = [
   {
     id: 'how_it_works',
-    label: '1️⃣ كيف تعمل المنصة وما هي أقسامها؟',
-    reply: `المنصة تتيح لك حساب حجم وتكلفة وعائد نظامك الشمسي في دقيقة.
-🔹 أقسام الموقع: حاسبة الجدوى، بيانات الإشعاع الشمسي للمحافظات الـ 12، وزر طلب الاستشارة المباشرة.`,
+    label: '01 · مسارات الحساب (المنزلي / التجاري / الصناعي)',
+    reply: `توفر المنصة مسارات منفصلة حسب القطاع دون تحويل إجباري للمحادثة:
+- المنزلي (حتى 10 kW): فاتورة أو استهلاك، مساحة وتوجيه السطح، صافي الفوترة.
+- التجاري والصناعي (C&I): نموذج 12 شهراً / CSV، معامل القدرة، الحمل الأقصى، ومخاطر التشغيل.
+- أدوات الفحص السريع: هبوط الجهد (H1Z2Z2-K)، القواطع (B/C/D)، وأحمال الرياح.`,
   },
   {
     id: 'sources_standards',
-    label: '2️⃣ ما هي مصادر البيانات والمعايير المعتمدة؟',
-    reply: `نعتمد على أدق المصادر العالمية والمحلية لضمان دقة هندسية:
-☀️ بيانات الإشعاع: PVGIS 5.3 و Global Solar Atlas.
-⚡ المعايير: متوافقة تماماً مع تعرفة هيئة تنظيم قطاع الطاقة (EMRC) وشركات التوزيع (JEPCO, IDECO, EDCO).`,
+    label: '02 · مصادر البيانات والافتراضات المعتمدة',
+    reply: `الافتراضات المبدئية المعلنة للتقدير الأولي في الأردن:
+- الإشعاع الشمسي: PVGIS 5.3 (1994–2023) و Global Solar Atlas.
+- نسبة الأداء (PR): 76%–82% حسب المحافظة والحرارة.
+- الغبار (Soiling): 4.5%–8.5% افتراضياً (ويرتفع إلى 15%–20% عند إهمال التنظيف).
+- التدهور السنوي: 0.40% (N-Type TOPCon) إلى 0.55% (Mono-PERC).
+- التسوية المالية: صافي الفوترة الفعال (45 فلس/كيلوواط ساعة للتصدير الفائض) مقابل تعرفات EMRC.`,
   },
   {
     id: 'is_free',
-    label: '3️⃣ هل التقديرات والاستخدام مجاني فعلاً؟',
+    label: '03 · حدود الاستخدام (التقدير الأولي مقابل التصميم المختوم)',
     reply:
-      'نعم، التقديرات والحسابات الهندسية الأولية عبر المنصة مجانية بالكامل 100% لجميع محافظات المملكة.',
+      'جميع أدوات التقدير الأولي مفتوحة للاستخدام بدون تسجيل. مخرجاتها استرشادية لدراسة الجدوى المبدئية فقط ولا تغني عن الدراسة الميدانية والفحص الإنشائي والمخططات المختومة من مهندس نقابي وموافقة شركة التوزيع.',
   },
   {
     id: 'private_consultation',
-    label: '4️⃣ أريد استشارة هندسية خاصة (تواصل مع المهندسة).',
+    label: '04 · التواصل الهندسي لدراسة موقعية أو مراجعة عرض سعر',
     reply:
-      'يسعدني ذلك! للحصول على دراسة مخصصة أو الإجابة على سؤال هندسي دقيق، يمكنك التواصل مباشرة مع المهندسة مؤمنة:',
+      'لترتيب دراسة ميدانية أو مراجعة عرض سعر فني ومالي لمشروع منزلي أو منشأة C&I، يمكنك التواصل مباشرة مع م. مؤمنة أحمد العليمات:',
     contactActions: {
       whatsappUrl: 'https://wa.me/962770795947',
-      whatsappLabel: 'اضغط هنا للتحدث عبر واتساب',
+      whatsappLabel: 'مراسلة عبر واتساب',
       phoneNumber: '+962 77 079 5947',
       email: 'moamenah1995@gmail.com',
     },
@@ -448,7 +453,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({
                         className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition-colors"
                       >
                         <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>📱 واتساب: {msg.contactActions.whatsappLabel}</span>
+                        <span>واتساب: {msg.contactActions.whatsappLabel}</span>
                       </a>
 
                       <div className="flex flex-col gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
@@ -457,7 +462,7 @@ export const SolarAdvisorChat: React.FC<SolarAdvisorChatProps> = ({
                           className="inline-flex items-center gap-1.5 text-amber-800 hover:text-slate-900 font-semibold"
                         >
                           <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>📧 البريد:</span>
+                          <span>البريد:</span>
                           <span dir="ltr" className="font-mono-num underline underline-offset-2">
                             {msg.contactActions.email}
                           </span>

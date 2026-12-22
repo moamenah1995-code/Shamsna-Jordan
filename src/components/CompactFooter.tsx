@@ -98,6 +98,13 @@ export const CompactFooter: React.FC = () => {
               {t('الكوابل والقواطع والرياح', 'Cables & Wind Check')}
             </Link>
             <Link
+              to="/consumer-tools"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-bold text-amber-200 hover:text-amber-100 hover:bg-slate-800 underline underline-offset-4 transition-colors"
+            >
+              {t('التسوية وBOQ والضمان', 'Settlement, BOQ & Warranty')}
+            </Link>
+            <Link
               to="/admin/market-prices"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center min-h-[44px] px-2.5 py-2 rounded-lg font-semibold text-amber-200 hover:text-amber-100 hover:bg-slate-800 underline underline-offset-4 transition-colors"
@@ -157,8 +164,8 @@ export const CompactFooter: React.FC = () => {
             )}{' '}
             <strong className="text-amber-300">
               {t(
-                'للمشاريع الكبيرة (> 10 kW، المصانع، والمنشآت التجارية): ندعوك لاستشارة مهندس طاقة متجددة مختص لإعداد الدراسة الموقعية والتصميم التنفيذي.',
-                'For projects > 10 kW (C&I and factories), consult a licensed renewable energy engineer for a smart-meter load study and detailed design.'
+                'للمشاريع التجارية والصناعية (> 10 kW): تتوفر حاسبات تقدير أولي متخصصة للقطاعين داخل المنصة، لكن التنفيذ يتطلب دراسة موقعية لملف الأحمال وتصميماً مختوماً من مهندس نقابي مختص.',
+                'For C&I projects (> 10 kW), dedicated pre-feasibility calculators are available inside the platform; final execution requires a smart-meter load study and stamped engineering design.'
               )}
             </strong>
           </p>
@@ -172,9 +179,9 @@ export const CompactFooter: React.FC = () => {
             </strong>.
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11px] text-slate-300">
-            <span>{t('✓ الحسابات مبنية على بيانات PVGIS 5.3 / Global Solar Atlas', '✓ PVGIS 5.3 / Global Solar Atlas irradiance')}</span>
-            <span>{t('✓ متوافق مع اشتراطات الربط لدى JEPCO / IDECO / EDCO', '✓ Compliant with JEPCO / IDECO / EDCO rules')}</span>
-            <span>{t('✓ دعم معايير السلامة الكهربائية (SPD Type 2، التأريض < 5Ω، قواطع DC/AC)', '✓ Safety standards (SPD Type II, Earth < 5Ω, DC/AC isolators)')}</span>
+            <span>{t('✓ بيانات PVGIS 5.3 / Global Solar Atlas', '✓ PVGIS 5.3 / Global Solar Atlas irradiance')}</span>
+            <span>{t('✓ متوافق مع اشتراطات JEPCO / IDECO / EDCO', '✓ Compliant with JEPCO / IDECO / EDCO rules')}</span>
+            <span>{t('✓ معايير السلامة: SPD Type 2، التأريض ≤ 5–10 Ω، قواطع DC/AC، فحوصات IEC 62446-1', '✓ Safety: SPD Type 2, Earthing ≤ 5–10 Ω, DC/AC isolators, IEC 62446-1')}</span>
           </div>
         </div>
       </div>

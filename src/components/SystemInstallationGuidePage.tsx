@@ -100,7 +100,7 @@ const SYSTEM_TYPE_CARDS: Array<{
     subtitleAr: 'صافي الفوترة (JEPCO / IDECO / EDCO)',
     descAr:
       'الأكثر اقتصادية في الأردن وأسرعها استرداداً لرأس المال. يغذي الأحمال النهارية مباشرة ويصدّر الفائض كرصيد في فاتورة الكهرباء.',
-    specBadgeAr: 'بدون بطاريات · استرداد ~3–4.5 سنوات',
+    specBadgeAr: 'بدون بطاريات · استرداد تقريبي ~4–7+ سنوات*',
     image: onGridRooftopImg,
   },
   {
@@ -516,6 +516,25 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
         {/* =============================================================== */}
         {step === 1 && (
           <div className="space-y-8">
+            {/* Mandatory Red EMRC Contractor & Structural Safety Notice */}
+            <div
+              role="alert"
+              className="bg-red-50 border-2 border-red-400 rounded-2xl p-4 sm:p-5 text-xs sm:text-sm text-red-950 flex items-start gap-3"
+            >
+              <ShieldAlert className="w-5 h-5 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1.5 leading-relaxed">
+                <div className="font-extrabold text-red-900">
+                  شروط قانونية إلزامية قبل الشراء أو التركيب في الأردن
+                </div>
+                <p>
+                  <strong>1) المقاول المرخص (EMRC):</strong> أي تصميم أو حساب هنا لا يغني عن التعاقد مع مقاول مرخص من وزارة الطاقة وهيئة تنظيم قطاع الطاقة والمعادن (EMRC)؛ التركيب غير المرخص يعرضك للمساءلة القانونية وفصل الخدمة.
+                </p>
+                <p>
+                  <strong>2) شهادة السلامة الإنشائية:</strong> تطلب شركات التوزيع (JEPCO / IDECO / EDCO) شهادة سلامة إنشائية موقّعة من مهندس مدني مرخص كوثيقة إلزامية خاصة للأنظمة فوق 5 كيلوواط أو على أسطح القرميد والساندويتش بانل.
+                </p>
+              </div>
+            </div>
+
             {/* 1A. System Architecture Selection */}
             <div className="space-y-4">
               <div>
@@ -1202,11 +1221,11 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                       ))}
                     </div>
 
-                    {contractualPhase === '1_phase' && result.systemSizeKwp > 6 && arch !== 'off_grid' && (
-                      <div className="mt-2 flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-950">
+                    {contractualPhase === '1_phase' && result.systemSizeKwp > 5 && arch !== 'off_grid' && (
+                      <div className="mt-2 flex items-start gap-2 bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-xs text-amber-950">
                         <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <span>
-                          حجم النظام ({result.systemSizeKwp} kWp) يتجاوز حد 1 فاز لدى {result.utility.shortName}؛ يتطلب معاملة ترقية العداد إلى 3 فاز (تبدأ الرسوم الرسمية من 320 د.أ وقد تصل التكلفة الإجمالية إلى 550 د.أ حسب حالة الشبكة ومتطلبات شركة التوزيع).
+                          تحذير قيود الفازات: تجاوز 5 كيلوواط على عداد أحادي الفاز غالباً ما يُرفض لدى {result.utility.shortName} ويتطلب موافقة مسبقة لتحويل العداد إلى ثلاث فازات (3-Phase) مع توازن أحمال (Load Balancing) وتكلفة ترقية إضافية (تبدأ الرسوم الرسمية من ~320 د.أ حسب حالة الشبكة).
                         </span>
                       </div>
                     )}
@@ -1465,7 +1484,7 @@ export const SystemInstallationGuidePage: React.FC<SystemInstallationGuidePagePr
                     خرائط الظلال التفاعلية على شبكة السطح (ShadingMapper)
                   </h3>
                   <p className="text-xs text-slate-600">
-                    ارسم عوائق السطح (خزانات المياه، بيت الدرج، أو الأبنية المجاورة) لحساب معامل الفاقد المرجح تلقائياً.
+                    ارسم عوائق السطح (خزانات المياه، بيت الدرج، أو جدران الجارات Parapet walls). تحذير ميداني: خزانات المياه وجدران الجارات في عمّان وإربد تسبب ظلاً شتوياً حاداً للإنتاج؛ لا تعتمد على الحسابات النظرية دون زيارة ميدانية.
                   </p>
                 </div>
                 <button

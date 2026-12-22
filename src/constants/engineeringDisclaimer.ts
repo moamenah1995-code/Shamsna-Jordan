@@ -1,16 +1,36 @@
 export const MANDATORY_ENGINEERING_DISCLAIMER_AR =
-  'هذا التقرير هو دراسة جدوى أولية وتقديرية لأغراض الاستشارة والتوجيه فقط، بناءً على مدخلات المستخدم والبيانات المناخية العامة. لا يغني هذا التقرير عن الدراسة الهندسية التنفيذية المختومة من مهندس مختص، ولا يعتبر وثيقة تنفيذية أو عقداً. يجب التحقق ميدانياً من: قدرة تحمل السقف الإنشائية، خلو الموقع من التظليل، ومطابقة جميع المعدات المختارة مع أحدث القوائم المعتمدة من هيئة تنظيم قطاع الطاقة والمعادن (EMRC/ERC) وشركة الكهرباء الوطنية (NEPCO). منصة شمسنا الأردن لا تتحمل أي مسؤولية قانونية أو فنية عن قرارات الشراء أو التنفيذ المبنية على هذه التقديرات الأولية.';
+  'تقدم هذه المنصة تقديرات هندسية ومالية أولية لأغراض الاستشارة والتوجيه فقط، بناءً على مدخلات المستخدم والبيانات المناخية العامة، ولا تُعدّ وثيقة تنفيذية أو عقداً ملزماً. لا تغني المخرجات عن زيارة ميدانية أو تصميم نهائي معتمد ومختوم من مهندس نقابي ومقاول مرخص من وزارة الطاقة والثروة المعدنية وهيئة تنظيم قطاع الطاقة والمعادن (EMRC). يجب التحقق ميدانياً وقانونياً من: شهادة السلامة الإنشائية الموقّعة من مهندس مدني مرخص (خاصة فوق 5 كيلوواط أو الأسطح غير التقليدية)، خلو الموقع من التظليل، حدود الفازات وتوازن الأحمال، ضمان الوكيل المحلي المعتمد، ومطابقة المعدات لأحدث قوائم (EMRC) وشركة الكهرباء الوطنية (NEPCO). منصة شمسنا الأردن لا تتحمل أي مسؤولية قانونية أو فنية عن قرارات الشراء أو التنفيذ المبنية على هذه التقديرات الأولية.';
 
 export const MANDATORY_ENGINEERING_DISCLAIMER_EN =
-  'This report is a preliminary, indicative feasibility estimate for advisory and orientation purposes only, based on user inputs and general climate data. It does not replace a stamped executive engineering study prepared by a licensed engineer, nor does it constitute a construction document or contract. Field verification is mandatory for: roof structural load capacity, shading clearance, and compliance of all selected equipment with the latest approved lists issued by the Energy and Minerals Regulatory Commission (EMRC/ERC) and the National Electric Power Company (NEPCO). Shamsna Jordan assumes no legal or technical liability for purchasing or execution decisions based on these preliminary estimates.';
+  'This platform provides preliminary, indicative engineering and financial estimates for advisory and orientation purposes only, based on user inputs and general climate data. It does not constitute a construction document or binding contract, nor replace a field survey or final design stamped by a licensed engineer and executed by a contractor licensed by MEMR and the Energy and Minerals Regulatory Commission (EMRC). Field and legal verification is mandatory for: a civil-engineer Structural Safety Certificate (especially > 5 kWp or non-conventional roofs), shading clearance, single- vs. three-phase limits and load balancing, Authorized Local Agent warranties, and compliance with the latest EMRC and NEPCO approved lists. Shamsna Jordan assumes no legal or technical liability for purchasing or execution decisions based on these preliminary estimates.';
 
 export const SHADING_3D_WARNING_AR =
-  'هذا الحساب يفترض غياب التظليل. وجود خزانات مياه، جدران مجاورة، أو أشجار يقلل الإنتاج بنسب غير خطية تتطلب تحليلاً بظلال ثلاثي الأبعاد (3D Shading Analysis).';
+  'تحذير تظليل خاص بالأسطح الأردنية: خزانات المياه، بيت الدرج، وجدران الجارات (Parapet Walls) في عمّان وإربد وغيرها تسبب ظلاً شتوياً حاداً ومميتاً للإنتاج يخفض العائد بنسب غير خطية. لا تعتمد على الحسابات النظرية وحدها دون زيارة ميدانية وتحليل ظلال ثلاثي الأبعاد (3D Shading Analysis).';
 
 export const SHADING_3D_WARNING_EN =
-  'This calculation assumes shading-free conditions. Water tanks, adjacent walls, parapets, or trees reduce energy yield non-linearly and require a 3D shading analysis.';
+  'Jordan rooftop shading warning: water tanks, stairwells, and neighboring parapet walls in Amman and Irbid cause severe winter shading that reduces yield non-linearly. Do not rely on theoretical calculations alone without a field inspection and 3D shading analysis.';
 
 export const NEPCO_GRID_COMPLIANCE_ITEMS_AR: Array<{ titleAr: string; detailAr: string }> = [
+  {
+    titleAr: 'المقاول المرخص (وزارة الطاقة وهيئة EMRC)',
+    detailAr:
+      'يشترط قانونياً تنفيذ وربط أي نظام شمسي بشبكة التوزيع عبر مقاول مرخص ومعتمد من وزارة الطاقة والثروة المعدنية وهيئة تنظيم قطاع الطاقة والمعادن (EMRC).',
+  },
+  {
+    titleAr: 'شهادة السلامة الإنشائية (مهندس مدني مرخص)',
+    detailAr:
+      'وثيقة إلزامية موقّعة من مهندس مدني مرخص للموافقة على الربط، خصوصاً للأنظمة فوق 5 كيلوواط أو على أسطح القرميد والساندويتش بانل والهياكل المرتفعة.',
+  },
+  {
+    titleAr: 'قيد الفازات وتوازن الأحمال (أحادي vs ثلاثي)',
+    detailAr:
+      'الأنظمة أحادية الفاز مسموحة حتى حد أقصى للقدرة (عادة 5–6 كيلوواط حسب تعميم EMRC وشركة التوزيع الحالي)؛ وما يتجاوز ذلك يتطلب نظاماً ثلاثي الفازات وموافقة فنية على توازن الأحمال (Load Balancing).',
+  },
+  {
+    titleAr: 'ضمان الوكيل المحلي المعتمد في الأردن',
+    detailAr:
+      'الضمان الفعلي للألواح والعواكس والبطاريات هو الصادر عن الوكيل المحلي المعتمد للمصنّع في الأردن مع قابلية التحقق بالرقم التسلسلي، وليس تعهداً منفرداً من شركة التركيب فقط.',
+  },
   {
     titleAr: 'قائمة العواكس المعتمدة (NEPCO Approved Inverters List)',
     detailAr:
@@ -24,7 +44,7 @@ export const NEPCO_GRID_COMPLIANCE_ITEMS_AR: Array<{ titleAr: string; detailAr: 
   {
     titleAr: 'القدرة غير الفعالة (Reactive Power Control > 30 kW)',
     detailAr:
-      'للمشاريع التجارية والصناعية (فوق 30 كيلوواط)، يلزم النظام توفير قدرة على التحكم بمعامل القدرة (Power Factor) ضمن النطاق المسموح به من هيئة تنظيم قطاع الطاقة والمعادن (EMRC/ERC) لدعم استقرار الشبكة.',
+      'للمشاريع التجارية والصناعية (فوق 30 كيلوواط)، يلزم النظام توفير قدرة على التحكم بمعامل القدرة (Power Factor) ضمن النطاق المسموح به من هيئة تنظيم قطاع الطاقة والمعادن (EMRC) لدعم استقرار الشبكة.',
   },
   {
     titleAr: 'نظام التأريض (Earthing System)',
@@ -32,14 +52,14 @@ export const NEPCO_GRID_COMPLIANCE_ITEMS_AR: Array<{ titleAr: string; detailAr: 
       'يجب ألا تتجاوز مقاومة التأريض 5 أوم (أو 10 أوم حسب مواصفات الشركة الموزعة JEPCO / IDECO / EDCO).',
   },
   {
-    titleAr: 'شروط صافي الفوترة وصافي القياس (EMRC)',
+    titleAr: 'التسوية السنوية لصافي الفوترة (EMRC Net Billing)',
     detailAr:
-      'تخضع المنظومات لرسوم استخدام الشبكة وحدود القدرة المسموحة ومدة صلاحية الرصيد المرحّل (Banked Energy) وفق أحدث تعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC) ونوع عقد الربط.',
+      'في نظام صافي الفوترة الفعال، يُقيّم الفائض المصدّر إلى الشبكة وفق تعرفة التصدير المنظمة (وليس سعر البيع الكامل للمستهلك)، وتُجرى التسوية وفق أحدث تعليمات EMRC وشركة التوزيع.',
   },
   {
     titleAr: 'أحمال الرياح وكود الأبنية الأردني',
     detailAr:
-      'تصميم الهياكل والأثقال/المراسي لتحمّل سرعات رياح تصل إلى 120–150 كم/ساعة وفق كود الأبنية الأردني، مع دراسة إنشائية خاصة لأسطح الساندويش بانل في المناطق الصناعية (مثل سحاب وماركا).',
+      'تصميم الهياكل والأثقال/المراسي لتحمّل سرعات رياح تصل إلى 120–150 كم/ساعة وفق كود الأبنية الأردني، مع دراسة إنشائية خاصة لأسطح الساندويتش بانل في المناطق الصناعية (مثل سحاب وماركا).',
   },
 ];
 

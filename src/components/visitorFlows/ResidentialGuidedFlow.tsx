@@ -22,12 +22,14 @@ import {
   CheckCircle2,
   Compass,
   FileDown,
+  Info,
   MapPin,
   Printer,
   ShieldCheck,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { JORDAN_GOVERNORATES } from '../../data/jordanSolarData';
 import { JORDAN_UTILITIES } from '../../data/jordanSolarData';
 import { usePrices } from '../../lib/hooks/usePrices';
@@ -100,6 +102,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
   const [showEquipmentPdfPreview, setShowEquipmentPdfPreview] = useState(false);
   const [showLicensingGuide, setShowLicensingGuide] = useState(false);
   const [showAssumptionsModal, setShowAssumptionsModal] = useState(false);
+  const [showSubsidyInfoModal, setShowSubsidyInfoModal] = useState(false);
   const [cleaningPreset, setCleaningPreset] = useState<CleaningPresetId>('monthly');
   const [heatZone, setHeatZone] = useState<SummerHeatZoneId>('standard_urban');
   const [justSavedProject, setJustSavedProject] = useState(false);
@@ -653,7 +656,17 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
             </div>
 
             <div className="space-y-3">
-              <div className="text-xs font-extrabold text-slate-900">2. نوع التعرفة الحالية</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-slate-900">2. نوع التعرفة الحالية</div>
+                <button
+                  type="button"
+                  onClick={() => setShowSubsidyInfoModal(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 hover:underline underline-offset-4 cursor-pointer"
+                >
+                  <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>ما هي شروط الدعم والتعرفة ومنح JREEEF؟</span>
+                </button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -695,7 +708,7 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
               <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  ملاحظة ذكية: في الخطوة التالية، إذا تجاوز استهلاكك حد العداد أحادي الطور، سيُظهر النظام تنبيهاً بالترقية إلى 3 فاز (تبدأ الرسوم الرسمية من 320 د.أ وقد تصل التكلفة الإجمالية إلى 550 د.أ حسب حالة الشبكة ومتطلبات شركة التوزيع؛ وخيار الترحيل Wheeling مخفي تلقائياً لأنه غير متاح للمنازل).
+                  قيد تنظيمي إلزامي: الأنظمة أحادية الفاز مسموحة حتى حد أقصى للقدرة (عادة 5–6 كيلوواط حسب تعميم هيئة تنظيم قطاع الطاقة والمعادن EMRC وشركة التوزيع الحالي). ما يتجاوز ذلك يتطلب نظاماً ثلاثي الفازات مع موافقة فنية على توازن الأحمال (Load Balancing) وتكاليف ترقية عداد (تبدأ من نحو 320 د.أ حسب حالة الشبكة).
                 </span>
               </div>
             )}
@@ -1334,6 +1347,62 @@ export const ResidentialGuidedFlow: React.FC<ResidentialGuidedFlowProps> = ({
         onClose={() => setShowAssumptionsModal(false)}
         onApply={(assumptions, pr) => setCustomAssumptions({ assumptions, pr })}
       />
+
+      {showSubsidyInfoModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 flex items-center justify-center p-4">
+          <div
+            dir={dir}
+            className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <h3 className="font-display text-base font-extrabold text-slate-900">
+                الفرق بين «التعرفة المنزلية المدعومة» ومنح الطاقة المتجددة (JREEEF)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSubsidyInfoModal(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <div className="font-extrabold text-slate-900">1) تعرفة الكهرباء المنزلية المدعومة (EMRC)</div>
+                <p>
+                  هي تصنيف فاتورة الكهرباء للأسر المسجّلة ضمن الدعم الحكومي (شرائح 50 ثم 100 ثم 200 فلس/kWh حسب الاستهلاك الشهري). وهي تختلف كلياً عن الدعم المالي لشراء أو تركيب الألواح الشمسية.
+                </p>
+              </div>
+              <div className="bg-amber-50/75 border border-amber-200 rounded-xl p-3.5 space-y-1">
+                <div className="font-extrabold text-amber-950">2) منح/دعم تركيب الأنظمة (وزارة الطاقة وصندوق JREEEF)</div>
+                <p>
+                  يُعلن صندوق تشجيع الطاقة المتجددة وترشيد الطاقة (JREEEF) عن جولات دعم بشروط متغيرة تشمل: حدود الاستهلاك والدخل، ملكية العقار، المحافظات المستهدفة، سقف القدرة، ونسبة الدعم. تحقق دائماً من التعميم الرسمي الحالي لدى وزارة الطاقة/JREEEF قبل احتساب أي منحة في دراستك.
+                </p>
+              </div>
+              <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-red-950">
+                <strong>تنبيه التسوية السنوية (صافي الفوترة):</strong> لا يعوض التصدير الاستهلاك بنسبة 1:1 قانونياً؛ يُسعّر الفائض المصدّر بتعرفة التصدير المنظمة الأقل، مما يؤثر مباشرة على فترة الاسترداد.
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+              <Link
+                to="/consumer-tools"
+                onClick={() => setShowSubsidyInfoModal(false)}
+                className="text-xs font-extrabold text-amber-800 hover:underline underline-offset-4"
+              >
+                فتح حاسبة التسوية السنوية لصافي الفوترة ←
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowSubsidyInfoModal(false)}
+                className="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl cursor-pointer"
+              >
+                فهمت
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

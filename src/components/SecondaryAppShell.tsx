@@ -117,6 +117,11 @@ const QuickEngineeringCheckPage = lazy(() =>
     default: m.QuickEngineeringCheckPage,
   }))
 );
+const JordanConsumerToolsPage = lazy(() =>
+  import('./JordanConsumerToolsPage').then((m) => ({
+    default: m.JordanConsumerToolsPage,
+  }))
+);
 const MarketPricesAdminPage = lazy(() =>
   import('./MarketPricesAdminPage').then((m) => ({
     default: m.MarketPricesAdminPage,
@@ -695,6 +700,19 @@ export const SecondaryAppShell: React.FC = () => {
                     canonicalPath="/engineering-check"
                   />
                   <QuickEngineeringCheckPage onBackHome={() => handleNavigateSeoPath('/')} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/consumer-tools"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <SEOHead
+                    title="التسوية السنوية لصافي الفوترة · مولد BOQ · دليل الوكيل والضمان | شمسنا الأردن"
+                    description="أداة حساب التسوية السنوية لصافي الفوترة في الأردن، مولد جدول الكميات حسب مستوى الجودة، دليل التحقق من الوكيل المحلي المعتمد والضمان، وشروط الدعم وقيود الفازات."
+                    canonicalPath="/consumer-tools"
+                  />
+                  <JordanConsumerToolsPage />
                 </Suspense>
               }
             />

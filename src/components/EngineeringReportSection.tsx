@@ -143,11 +143,11 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
                 onClick={onOpenReportModal}
                 className="px-6 py-3 text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
               >
-                تحميل التقرير الهندسي والمالي المفصل (PDF) - مجاني بالكامل
+                تصدير تقرير التقدير الأولي والجدوى المبدئية (PDF)
               </button>
               <span className="text-xs text-emerald-800 font-semibold flex items-center gap-1.5">
                 <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                <span>مجاني 100% بدون رسوم أو رموز تفعيل (نظام {formatNumber(result.systemSizeKwp, 1)} kWp)</span>
+                <span>يشمل جدول الافتراضات وبنود السلامة وإخلاء المسؤولية (نظام {formatNumber(result.systemSizeKwp, 1)} kWp)</span>
               </span>
             </div>
           </div>
