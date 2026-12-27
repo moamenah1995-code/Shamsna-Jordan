@@ -16,7 +16,11 @@ export interface StaticSeoPageMeta {
   intro: string;
   highlights: string[];
   priority: string;
-  changefreq: 'daily' | 'weekly' | 'monthly';
+  changefreq: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /** Real YYYY-MM-DD last content edit date (frozen unless page content itself changes). */
+  lastmod?: string;
+  /** True when the page embeds live Jordan market pricing from data/prices.json. */
+  usesMarketPrices?: boolean;
   noIndex?: boolean;
   includeInSitemap?: boolean;
 }
@@ -38,6 +42,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '1.0',
     changefreq: 'weekly',
+    lastmod: '2026-12-26',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -55,6 +61,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '1.0',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -71,6 +79,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -87,6 +97,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -103,6 +115,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -120,6 +134,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '1.0',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -138,6 +154,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -156,6 +173,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -174,11 +192,11 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
     canonicalPath: '/about',
-    aliases: ['/contact'],
     title: 'من نحن والإشراف الهندسي والاتصال | شمسنا الأردن',
     description:
       'تعرف على الإشراف الهندسي لمنصة شمسنا الأردن بقيادة م. مؤمنة أحمد العليمات، المؤهلات العلمية في الطاقة المتجددة، وبيانات التواصل المباشر.',
@@ -192,6 +210,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -208,8 +227,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'عدم بيع أو مشاركة البيانات الشخصية مع أطراف تسويقية ثالثة',
       'قنوات تواصل مباشرة لطلبات تعديل أو حذف البيانات عبر البريد والهاتف وواتساب',
     ],
-    priority: '0.6',
-    changefreq: 'monthly',
+    priority: '0.3',
+    changefreq: 'yearly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -226,8 +246,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'حماية الملكية الفكرية لمنطق الحاسبات والمقالات الهندسية',
       'خاضعة لقوانين المملكة الأردنية الهاشمية والاختصاص الحصري لمحاكمها',
     ],
-    priority: '0.6',
-    changefreq: 'monthly',
+    priority: '0.3',
+    changefreq: 'yearly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -245,6 +266,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -262,6 +284,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -279,6 +303,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -297,6 +323,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -314,6 +342,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -332,6 +361,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'weekly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -349,6 +380,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -366,6 +398,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'weekly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -380,8 +413,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'الوصول السريع إلى الحاسبة الشمسية ونظام المهندس ودليل التركيب',
       'تصفح صفحات المحافظات الـ 12 وأدلة التكلفة لـ 3 و5 و10 كيلوواط',
     ],
-    priority: '0.7',
+    priority: '0.4',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -396,8 +430,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'مقارنة مواصفات الألواح والعواكس والضمانات قبل التعاقد',
       'خدمة مجانية بالكامل لمساعدتك في اختيار المواصفات السليمة',
     ],
-    priority: '0.8',
+    priority: '0.6',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -412,8 +447,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'تقرير متكامل من 7 صفحات A4 جاهز للطباعة والحفظ بصيغة PDF مجاناً',
       'يتضمن قوائم الفحص الهندسي قبل استلام مشاريع الطاقة الشمسية',
     ],
-    priority: '0.8',
+    priority: '0.5',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -431,6 +467,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -449,6 +486,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'weekly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   // Cost landing pages
@@ -467,6 +505,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -484,6 +524,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -501,6 +543,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   // All 12 Governorates
@@ -519,6 +563,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -536,6 +581,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -553,6 +599,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -570,6 +617,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -587,6 +635,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -604,6 +653,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -621,6 +671,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -638,6 +689,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -655,6 +707,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -672,6 +725,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -689,6 +743,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -706,6 +761,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.8',
     changefreq: 'monthly',
+    lastmod: '2026-12-13',
     includeInSitemap: true,
   },
   {
@@ -723,6 +779,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -740,6 +797,8 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.9',
     changefreq: 'monthly',
+    lastmod: '2026-12-16',
+    usesMarketPrices: true,
     includeInSitemap: true,
   },
   {
@@ -755,8 +814,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'تحجيم قواطع AC بمنحنيات B/C/D ومانعات زيادة الجهد SPD Type 2',
       'حساب ضغط الرياح (120–150 كم/س) وتحذيرات أسطح الساندويتش بانل ومقاومة الملوحة',
     ],
-    priority: '0.9',
+    priority: '0.7',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -772,8 +832,9 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
       'مراجعة كابلات H1Z2Z2-K وSPD Type 2 وقائمة NEPCO وتأريض ≤ 5–10 أوم',
       'حساب درجة الجاهزية وتصدير تقرير مراجعة PDF قابل للطباعة',
     ],
-    priority: '0.9',
+    priority: '0.7',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {
@@ -791,6 +852,7 @@ export const STATIC_SITE_PAGES: StaticSeoPageMeta[] = [
     ],
     priority: '0.7',
     changefreq: 'monthly',
+    lastmod: '2026-12-26',
     includeInSitemap: true,
   },
   {

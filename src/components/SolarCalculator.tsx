@@ -171,6 +171,7 @@ interface SolarCalculatorProps {
   initialGovernorate?: Governorate;
   isReportUnlocked?: boolean;
   reportClientName?: string;
+  asPrimaryHeading?: boolean;
 }
 
 export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
@@ -185,6 +186,7 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
   initialGovernorate,
   isReportUnlocked = true,
   reportClientName,
+  asPrimaryHeading = false,
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const modeParam = searchParams.get('mode');
@@ -698,15 +700,35 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({
                 <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>تبويبات الفصل بين الحاسبة السريعة والتحليلات المتقدمة</span>
               </p>
-              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-                {calcMode === 'simple'
-                  ? 'الخدمات السريعة للزوار: حاسبة منزلية مبسطة'
-                  : 'التحليلات المتقدمة للمهندسين: معادلات وتحقق كهربائي'}
-              </h2>
+              {asPrimaryHeading ? (
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                  {calcMode === 'simple'
+                    ? 'الحاسبة الشمسية الفورية في الأردن (من الفاتورة أو الاستهلاك)'
+                    : 'الحاسبة الشمسية الفورية — وضع التحليل الكهربائي المتقدم'}
+                </h1>
+              ) : (
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                  {calcMode === 'simple'
+                    ? 'الخدمات السريعة للزوار: حاسبة منزلية مبسطة'
+                    : 'التحليلات المتقدمة للمهندسين: معادلات وتحقق كهربائي'}
+                </h2>
+              )}
               <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                {calcMode === 'simple'
-                  ? 'نتائج مباشرة لحجم النظام والتكلفة والتوفير وعدد الألواح بدون مصطلحات هندسية معقدة.'
-                  : 'كامل الإعدادات والتحليلات المتقدمة: معامل الأداء PR، الجهد البارد Voc، نافذة MPPT، كوابل IEC 60364، وراسم الظلال.'}
+                {calcMode === 'simple' ? (
+                  'نتائج مباشرة لحجم النظام والتكلفة والتوفير وعدد الألواح بدون مصطلحات هندسية معقدة.'
+                ) : (
+                  <>
+                    كامل الإعدادات والتحليلات المتقدمة: معامل الأداء PR، الجهد البارد Voc، نافذة MPPT، كوابل IEC 60364، وراسم الظلال. للمشاريع التجارية والصناعية أو التصميم الكامل من 5 مراحل انتقل إلى{' '}
+                    <Link to="/pro-calculator" className="font-bold text-amber-800 underline underline-offset-2">
+                      الحاسبة المتطورة
+                    </Link>{' '}
+                    أو{' '}
+                    <Link to="/engineer" className="font-bold text-amber-800 underline underline-offset-2">
+                      نظام المهندس
+                    </Link>
+                    .
+                  </>
+                )}
               </p>
             </div>
 

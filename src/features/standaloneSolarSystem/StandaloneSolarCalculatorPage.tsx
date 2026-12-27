@@ -469,7 +469,7 @@ export const StandaloneSolarCalculatorPage: React.FC<StandaloneSolarCalculatorPa
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
               {t(
-                'المحرك الحسابي المطوّر للقطاعات الأردنية (منزلي، تجاري، وصناعي)',
+                'الحاسبة الهندسية والمالية المتطورة للطاقة الشمسية في الأردن',
                 'Jordan Multi-Sector PV Pre-Feasibility Calculator'
               )}
             </h1>

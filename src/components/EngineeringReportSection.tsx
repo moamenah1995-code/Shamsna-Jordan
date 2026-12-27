@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Check, Compass, FileCheck2, FileSpreadsheet, Layers } from 'lucide-react';
 import reportPreviewImg from '../assets/images/report_engineering_preview_1795740566128.webp';
 import { FullSolarFeasibilityResult, formatJod, formatNumber } from '../utils/calculatorEngine';
@@ -7,11 +8,13 @@ import { AccordionCard } from './AccordionCard';
 interface EngineeringReportSectionProps {
   result: FullSolarFeasibilityResult;
   onOpenReportModal: () => void;
+  asPrimaryHeading?: boolean;
 }
 
 export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> = ({
   result,
   onOpenReportModal,
+  asPrimaryHeading = false,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -29,12 +32,31 @@ export const EngineeringReportSection: React.FC<EngineeringReportSectionProps> =
               <p className="text-xs font-semibold text-emerald-700 mb-2">
                 الدراسة الهندسية والمالية المتقدمة (PDF)
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 text-balance">
-                احصل على الدراسة الهندسية والمالية الكاملة لسطحك
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-6">
+              {asPrimaryHeading ? (
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 text-balance">
+                  التقارير الهندسية المفصلة A4 وقوائم الجودة QA/QC
+                </h1>
+              ) : (
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 text-balance">
+                  احصل على الدراسة الهندسية والمالية الكاملة لسطحك
+                </h2>
+              )}
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-4">
                 يعتمد التقرير المفصل على تقديرات أولية ودراسة جدوى مبدئية وفق المعادلات المرجعية الأردنية لمساعدتك قبل التعاقد، ولا يغني عن الكشف الميداني والتصميم الهندسي المختوم.
               </p>
+              {asPrimaryHeading && (
+                <p className="text-xs text-slate-600 bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5 mb-5 leading-relaxed">
+                  الأرقام أدناه تعكس آخر حساب نشط (أو حالة افتراضية إن لم تبدأ بعد). لتخصيص التقرير حسب فاتورتك ابدأ من{' '}
+                  <Link to="/calculator?mode=simple" className="font-bold text-amber-900 underline underline-offset-2">
+                    الحاسبة السريعة
+                  </Link>{' '}
+                  أو{' '}
+                  <Link to="/pro-calculator" className="font-bold text-amber-900 underline underline-offset-2">
+                    الحاسبة الهندسية المتطورة
+                  </Link>
+                  .
+                </p>
+              )}
 
               {/* Dynamic Preview Metrics for current calculation */}
               <div className="grid grid-cols-3 gap-3 py-4 px-4 bg-slate-50 border border-slate-200 rounded-xl mb-5">

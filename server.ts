@@ -14,6 +14,10 @@ import {
 } from './src/data/siteSeoConfig.ts';
 import { registerQuoteRoutes } from './serverQuoteService.ts';
 import { buildInitialRouteHtml } from './serverSeoContent.ts';
+import {
+  resolveEffectiveLastmod,
+  resolvePriceDrivenLastmod,
+} from './serverPriceLastmod.ts';
 
 dotenv.config();
 
@@ -2290,13 +2294,20 @@ async function startServer() {
   };
 
   // Programmatic SEO sitemap.xml & robots.txt
+  const pricesDataPath = path.join(__dirname, 'data', 'prices.json');
+  const pricesLastmodStatePath = path.join(__dirname, 'data', 'prices-lastmod-state.json');
+  // Seed/verify content-hash state on startup without bumping dates unless prices actually changed.
+  resolvePriceDrivenLastmod(pricesDataPath, pricesLastmodStatePath);
+
   app.get('/sitemap.xml', (req, res) => {
     const baseUrl = resolveOrigin(req);
-    const today = new Date().toISOString().split('T')[0];
+    const priceLastmod = resolvePriceDrivenLastmod(pricesDataPath, pricesLastmodStatePath);
 
     const urlNodes = STATIC_SITE_PAGES.filter((p) => p.includeInSitemap !== false)
       .map((page) => {
-        return `  <url>\n    <loc>${escapeHtmlAttr(`${baseUrl}${page.canonicalPath}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n  </url>`;
+        const effectiveLastmod = resolveEffectiveLastmod(page, priceLastmod);
+        const lastmodLine = effectiveLastmod ? `\n    <lastmod>${effectiveLastmod}</lastmod>` : '';
+        return `  <url>\n    <loc>${escapeHtmlAttr(`${baseUrl}${page.canonicalPath}`)}</loc>${lastmodLine}\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n  </url>`;
       })
       .join('\n');
 

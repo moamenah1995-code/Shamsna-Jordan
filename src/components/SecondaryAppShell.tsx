@@ -373,6 +373,11 @@ export const SecondaryAppShell: React.FC = () => {
     normalizedPathname === '/visitor/residential' ||
     normalizedPathname === '/visitor/commercial' ||
     normalizedPathname === '/visitor/industrial';
+  const isStandaloneToolRoute =
+    normalizedPathname === '/standards' ||
+    normalizedPathname === '/quote-audit' ||
+    normalizedPathname === '/engineering-check' ||
+    normalizedPathname === '/consumer-tools';
   const isKnownRoute =
     isSectionsRoute ||
     isVisitorPortalRoute ||
@@ -386,6 +391,7 @@ export const SecondaryAppShell: React.FC = () => {
     isQuotesInboxRoute ||
     isAboutRoute ||
     isServicesDirectoryRoute ||
+    isStandaloneToolRoute ||
     Boolean(activeServiceId) ||
     Boolean(activeSeoPage) ||
     isCityLandingRoute ||
@@ -651,11 +657,6 @@ export const SecondaryAppShell: React.FC = () => {
               path="/standards"
               element={
                 <Suspense fallback={<RouteLoadingFallback />}>
-                  <SEOHead
-                    title="معايير السلامة والفحص والإطار التنظيمي | شمسنا الأردن"
-                    description="التمييز بين صافي الفوترة (الساري) وصافي القياس (السابق) في الأردن، ومعايير الحماية الكهربائية والهيكل واختبارات التشغيل والتسليم (Commissioning)."
-                    canonicalPath="/standards"
-                  />
                   <RegulatoryAndCommissioningSection
                     standalonePage
                     onBackHome={() => handleNavigateSeoPath('/')}
@@ -667,11 +668,6 @@ export const SecondaryAppShell: React.FC = () => {
               path="/quote-audit"
               element={
                 <Suspense fallback={<RouteLoadingFallback />}>
-                  <SEOHead
-                    title="فحص ومراجعة عرض سعر المقاول | شمسنا الأردن"
-                    description="قائمة تحقق تفاعلية لفحص عروض أسعار الطاقة الشمسية في الأردن وكشف النواقص الفنية والتنظيمية وتصدير تقرير PDF."
-                    canonicalPath="/quote-audit"
-                  />
                   <QuoteAuditChecklistPage onBackHome={() => handleNavigateSeoPath('/')} />
                 </Suspense>
               }
@@ -694,11 +690,6 @@ export const SecondaryAppShell: React.FC = () => {
               path="/engineering-check"
               element={
                 <Suspense fallback={<RouteLoadingFallback />}>
-                  <SEOHead
-                    title="فحص الكوابل H1Z2Z2-K والقواطع B/C/D وأحمال الرياح | شمسنا الأردن"
-                    description="أداة فحص هندسي أولية لحساب هبوط الجهد لكوابل H1Z2Z2-K واختيار قواطع AC بمنحنيات B/C/D وضغط الرياح وأسطح الساندويش بانل في الأردن."
-                    canonicalPath="/engineering-check"
-                  />
                   <QuickEngineeringCheckPage onBackHome={() => handleNavigateSeoPath('/')} />
                 </Suspense>
               }
@@ -707,11 +698,6 @@ export const SecondaryAppShell: React.FC = () => {
               path="/consumer-tools"
               element={
                 <Suspense fallback={<RouteLoadingFallback />}>
-                  <SEOHead
-                    title="التسوية السنوية لصافي الفوترة · مولد BOQ · دليل الوكيل والضمان | شمسنا الأردن"
-                    description="أداة حساب التسوية السنوية لصافي الفوترة في الأردن، مولد جدول الكميات حسب مستوى الجودة، دليل التحقق من الوكيل المحلي المعتمد والضمان، وشروط الدعم وقيود الفازات."
-                    canonicalPath="/consumer-tools"
-                  />
                   <JordanConsumerToolsPage />
                 </Suspense>
               }

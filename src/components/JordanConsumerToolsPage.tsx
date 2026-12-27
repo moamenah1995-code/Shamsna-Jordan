@@ -331,8 +331,8 @@ export const JordanConsumerToolsPage: React.FC = () => {
     },
     {
       id: 'boq',
-      labelAr: 'مولد BOQ ومستويات الجودة',
-      labelEn: 'Quality-Tier BOQ',
+      labelAr: 'تقدير تكلفة المستهلك حسب الجودة (BOQ)',
+      labelEn: 'Consumer Cost Tiers (BOQ)',
       icon: <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />,
     },
     {
@@ -364,7 +364,7 @@ export const JordanConsumerToolsPage: React.FC = () => {
             </Link>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
               {t(
-                'أدوات حماية المستهلك والتنظيم الأردني (صافي الفوترة · BOQ · الضمان)',
+                'أدوات حماية المستهلك والتنظيم الأردني للطاقة الشمسية',
                 'Jordan Consumer Protection & Regulatory Tools'
               )}
             </h1>

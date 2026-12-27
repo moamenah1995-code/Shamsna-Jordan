@@ -198,6 +198,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
               onOpenMethodology={() => onSelectService('methodology', 'tab=equations')}
               isReportUnlocked={isReportUnlocked}
               reportClientName={reportClientName}
+              asPrimaryHeading
             />
             <EngineeringMethodologySection />
           </>
@@ -275,7 +276,26 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
             <Suspense fallback={<SectionFallback />}>
               <StandaloneSolarCalculatorPage onBackHome={() => onBackToServices('engineer')} />
             </Suspense>
-            <EngineeringMethodologySection />
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 my-8">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="font-display text-base font-extrabold text-slate-900">
+                    المنهجية الهندسية والافتراضات المالية المعتمدة
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    للاطلاع على تفصيل الفواقد السبع (IEC 61724)، معاملات الغبار وحرارة الصيف، بيانات PVGIS 5.3، ونموذج التدفقات النقدية لـ 25 سنة راجع الصفحة المرجعية المستقلة.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectService('methodology', 'track=engineer&tab=equations')}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-900 bg-amber-400 hover:bg-amber-500 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>فتح المرجع والمعادلات الهندسية</span>
+                  <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </>
         )}
 
@@ -380,6 +400,13 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
                   >
                     زاوية الميل
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateSeoPath('/engineering-check')}
+                    className="px-3 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 cursor-pointer whitespace-nowrap"
+                  >
+                    فحص الكوابل والرياح
+                  </button>
                 </div>
               </div>
             </div>
@@ -444,6 +471,7 @@ export const ServiceSectionDetailPage: React.FC<ServiceSectionDetailPageProps> =
                 <EngineeringReportSection
                   result={result}
                   onOpenReportModal={onOpenReportModal}
+                  asPrimaryHeading
                 />
                 <EngineeringTrustSection onOpenReportModal={onOpenReportModal} />
               </>
