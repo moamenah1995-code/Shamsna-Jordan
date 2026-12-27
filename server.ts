@@ -13,6 +13,7 @@ import {
   normalizeSitePath,
 } from './src/data/siteSeoConfig.ts';
 import { registerQuoteRoutes } from './serverQuoteService.ts';
+import { buildInitialRouteHtml } from './serverSeoContent.ts';
 
 dotenv.config();
 
@@ -370,6 +371,16 @@ function injectSeoMetaIntoHtml(html: string, reqPath: string, origin = ''): stri
       `  <link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />\n  </head>`
     );
   }
+
+  // Inject genuine crawlable semantic HTML inside #root for non-JS / fast-pass crawlers (AdSense & Search)
+  if (matched && !meta.noIndex) {
+    const initialBodyHtml = buildInitialRouteHtml(cleanPath, matched);
+    out = out.replace(
+      /<div\s+id="root">[\s\S]*?<\/div>\s*(?=<script\s+type="module")/i,
+      `<div id="root">${initialBodyHtml}</div>\n    `
+    );
+  }
+
   return out;
 }
 
@@ -2311,6 +2322,16 @@ async function startServer() {
       .send(txt);
   });
 
+  app.get('/ads.txt', (_req, res) => {
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+      })
+      .send('google.com, pub-8955876956386890, DIRECT, f08c47fec0942fa0\n');
+  });
+
   // Guard: unmatched /api/* routes must return JSON instead of falling through to SPA HTML
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'نقطة النهاية المطلوبة غير متوفرة.' });
@@ -2369,7 +2390,11 @@ async function startServer() {
           const normalized = filePath.replace(/\\/g, '/');
           if (normalized.endsWith('/sw.js') || normalized.endsWith('.html')) {
             res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-          } else if (normalized.endsWith('/sitemap.xml') || normalized.endsWith('/robots.txt')) {
+          } else if (
+            normalized.endsWith('/sitemap.xml') ||
+            normalized.endsWith('/robots.txt') ||
+            normalized.endsWith('/ads.txt')
+          ) {
             res.setHeader('Cache-Control', 'public, max-age=3600');
           } else if (hashedAssetRe.test(normalized)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

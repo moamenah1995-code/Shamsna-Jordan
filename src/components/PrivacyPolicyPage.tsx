@@ -47,7 +47,7 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBackHome
         <header className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-4">
           <div className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-800">
             <ShieldCheck className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-            <span>منصة مجانية 100% · حماية البيانات والشفافية</span>
+            <span>الخصوصية وحماية البيانات · إفصاحات إعلانات Google AdSense</span>
           </div>
 
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
@@ -55,8 +55,7 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBackHome
           </h1>
 
           <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
-            تلتزم منصة <strong>«شمسنا الأردن» (engpvjo.com)</strong> بحماية خصوصية زوارها ومستخدميها. توضح هذه السياسة كيفية جمعنا للمعلومات، واستخدامها، وحمايتها عند استخدامك لموقعنا وأدواته الهندسية، مع التأكيد أن جميع الحاسبات والأدلة والتقارير في الموقع مقدمة{' '}
-            <strong className="text-emerald-800">مجاناً بالكامل (100%)</strong> بدون أي رسوم أو اشتراكات مدفوعة أو طلب لبيانات دفع مالية.
+            تلتزم منصة <strong>«شمسنا الأردن» (engpvjo.com)</strong> بحماية خصوصية زوارها ومستخدميها. توضح هذه السياسة كيفية معالجة المعلومات وملفات تعريف الارتباط والتخزين المحلي عند استخدامك للمقالات والأدوات الهندسية في الموقع.
           </p>
         </header>
 
@@ -131,23 +130,40 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBackHome
           <hr className="border-slate-100" />
 
           {/* 3 */}
-          <section className="space-y-2.5">
+          <section className="space-y-3">
             <h2 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
               <span className="font-mono-num text-amber-700">3.</span>
               <span>ملفات تعريف الارتباط وإعلانات جوجل (Google AdSense)</span>
             </h2>
             <p>
-              تستعين شبكة إعلانات جوجل وشركاؤها بملفات تعريف الارتباط (Cookies) لعرض إعلانات ملاءمة بناءً على زياراتك السابقة لموقعنا أو مواقع أخرى على الإنترنت. يمكنك إدارة تفضيلات الإعلانات المخصصة أو تعطيل استخدام ملفات تعريف الارتباط للإعلانات المخصصة عبر{' '}
+              يستخدم هذا الموقع خدمة <strong>Google AdSense</strong> لعرض الإعلانات. تستعين Google وموردو الطرف الثالث وشبكات الإعلانات بملفات تعريف الارتباط (Cookies)، بما في ذلك ملف تعريف الارتباط الخاص بـ <strong>DoubleClick</strong>، لعرض إعلانات مخصصة للمستخدمين استناداً إلى زياراتهم السابقة لهذا الموقع أو لمواقع أخرى على شبكة الإنترنت.
+            </p>
+            <p>
+              يمكنك تعطيل استخدام ملفات تعريف الارتباط للإعلانات المخصصة عبر{' '}
               <a
                 href="https://adssettings.google.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4"
               >
-                <span>إعدادات إعلانات جوجل</span>
+                <span>إعدادات إعلانات Google</span>
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>{' '}
-              أو من خلال إعدادات الخصوصية في متصفحك.
+              أو تعطيل ملفات ارتباط بعض موردي الطرف الثالث عبر{' '}
+              <a
+                href="https://www.aboutads.info/choices/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-slate-900 underline underline-offset-4"
+              >
+                <span>aboutads.info</span>
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>{' '}
+              كما تخضع الإعلانات والخدمات التحليلية لسياسة خصوصية Google.
+            </p>
+            <p>
+              <strong className="text-slate-900">التخزين المحلي في المتصفح (localStorage): </strong>
+              تُحفظ المشاريع المقارَنة وقوائم فحص عروض الأسعار وتفضيلات اللغة محلياً داخل متصفحك فقط دون إنشاء حساب أو إرسالها إلى خوادم خارجية ما لم تختر إرسال طلب تواصل أو عرض سعر طوعاً.
             </p>
           </section>
 

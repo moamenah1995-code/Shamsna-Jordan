@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Building2,
+  Calculator,
   CheckCircle2,
   Compass,
   Factory,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { AudienceTrack, SiteServiceId } from '../data/siteServices';
+import { SOLAR_SCIENTIFIC_ARTICLES } from '../data/solarScientificArticles';
 import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_PRICE_DATA } from '../lib/prices/defaultPrices';
 import type { VisitorSectorKey } from '../utils/visitorFlowStorage';
@@ -575,6 +578,146 @@ export const HomeOverviewPage: React.FC<HomeOverviewPageProps> = ({
               <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
             </Link>
           </div>
+
+          {/* Worked Jordan Net Billing Numerical Example */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800">
+                  <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('مثال عددي توضيحي — صافي الفوترة في الأردن', 'Worked Numerical Example — Jordan Net Billing')}</span>
+                </div>
+                <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-950">
+                  {t(
+                    'لماذا تختلف فترة الاسترداد الفعلية عن حساب المقاصة التقليدية (1:1)؟',
+                    'Why real payback differs from naive 1:1 Net Metering'
+                  )}
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
+                  {t(
+                    'حالة مرجعية: منزل في عمّان باستهلاك 850 kWh/شهرياً (10,200 kWh/سنة) ومنظومة 5.5 kWp بإنتاج صافٍ بعد خسائر الغبار وحرارة الصيف ≈ 8,580 kWh/سنة (معامل نوعي ≈ 1,560 kWh/kWp·yr).',
+                    'Reference case: Amman household consuming 850 kWh/month (10,200 kWh/yr) with a 5.5 kWp array yielding ≈ 8,580 kWh/yr after dust & summer heat derating (≈ 1,560 kWh/kWp·yr).'
+                  )}
+                </p>
+              </div>
+              <Link
+                to="/consumer-tools"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 hover:text-amber-950 whitespace-nowrap shrink-0"
+              >
+                <span>{t('جرّب بأرقام فاتورتك', 'Try with your own bill')}</span>
+                <ArrowIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3 text-xs">
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <div className="font-bold text-slate-900">
+                  {t('1. استهلاك نهاري مباشر (50%)', '1. Daytime self-consumption (50%)')}
+                </div>
+                <div className="font-display text-lg font-extrabold text-emerald-700" dir="ltr">4,290 kWh</div>
+                <p className="text-slate-600 leading-relaxed">
+                  {t(
+                    'يوفر كامل سعر الشريحة المتفاداة (مثلاً 120–160 فلس/kWh ≈ 515–686 د.أ/سنة).',
+                    'Avoids the full retail tariff slab (e.g. 120–160 fils/kWh ≈ 515–686 JOD/yr).'
+                  )}
+                </p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <div className="font-bold text-slate-900">
+                  {t('2. فائض مصدّر للشبكة (50%)', '2. Grid-exported surplus (50%)')}
+                </div>
+                <div className="font-display text-lg font-extrabold text-amber-700" dir="ltr">4,290 kWh</div>
+                <p className="text-slate-600 leading-relaxed">
+                  {t(
+                    'تُسوّى القيمة الفائضة بسعر تعرفة التصدير المنظمة (مرجعياً 45 فلس/kWh ≈ 193 د.أ/سنة فقط).',
+                    'Credited at the lower regulated export tariff (45 fils/kWh ref ≈ 193 JOD/yr only).'
+                  )}
+                </p>
+              </div>
+              <div className="bg-white border border-amber-200 rounded-xl p-3.5 space-y-1">
+                <div className="font-bold text-slate-900">
+                  {t('3. الفجوة السنوية وأثرها على الاسترداد', '3. Net value & payback impact')}
+                </div>
+                <div className="font-display text-lg font-extrabold text-slate-950" dir="ltr">≈ 708 – 879 JOD/yr</div>
+                <p className="text-slate-600 leading-relaxed">
+                  {t(
+                    'تحويل جزء من الأحمال (غسالة/سخان) للنهار يرفع الاستهلاك الذاتي ويُقصّر مدة الاسترداد فعلياً دون تكلفة إضافية.',
+                    'Shifting daytime loads boosts self-consumption and shortens payback without extra hardware.'
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Featured Original Engineering & Scientific Studies */}
+          <section aria-labelledby="featured-studies-heading" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800">
+                  <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('مكتبة الأبحاث الهندسية الأصلية', 'Original Engineering Research Library')}</span>
+                </div>
+                <h2 id="featured-studies-heading" className="font-display text-xl sm:text-2xl font-extrabold text-slate-950">
+                  {t(
+                    'أبرز الدراسات الهندسية المنشورة في شمسنا الأردن',
+                    'Featured Engineering Studies Published on Shamsuna Jordan'
+                  )}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
+                  {t(
+                    'دراسات مرجعية مكتوبة هندسياً باللغة العربية استناداً إلى بيانات PVGIS 5.3 ومعايير IEC وتعليمات هيئة تنظيم قطاع الطاقة والمعادن (EMRC).',
+                    'In-depth Arabic engineering studies grounded in PVGIS 5.3 climate series, IEC standards, and Jordan EMRC regulations.'
+                  )}
+                </p>
+              </div>
+              <Link
+                to="/news"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:border-amber-400 hover:bg-amber-50 text-xs sm:text-sm font-bold text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>
+                  {t(
+                    `تصفح جميع الدراسات (${SOLAR_SCIENTIFIC_ARTICLES.length})`,
+                    `Browse all studies (${SOLAR_SCIENTIFIC_ARTICLES.length})`
+                  )}
+                </span>
+                <ArrowIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {SOLAR_SCIENTIFIC_ARTICLES.slice(0, 4).map((article) => (
+                <Link
+                  key={article.id}
+                  to="/news"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="group bg-white border border-slate-200 hover:border-amber-400 rounded-2xl p-5 flex flex-col justify-between gap-3 transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500">
+                      <span className="text-amber-800">{article.hubCategoryLabelAr}</span>
+                      <span>{t(`${article.readMinutes} دقيقة قراءة`, `${article.readMinutes} min read`)}</span>
+                    </div>
+                    <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-950 group-hover:text-amber-900 transition-colors leading-snug">
+                      {article.titleAr}
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                      {article.abstractAr}
+                    </p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0 truncate">
+                      <span className="text-slate-500">{article.keyMetricLabelAr}: </span>
+                      <span className="font-extrabold text-slate-900" dir="ltr">{article.keyMetricValue}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-800 whitespace-nowrap shrink-0">
+                      <span>{t('قراءة الدراسة', 'Read study')}</span>
+                      <ArrowIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {/* Prominent Red Mandatory Licensed Contractor Warning */}
           <div
